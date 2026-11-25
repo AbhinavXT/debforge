@@ -16,7 +16,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
@@ -35,6 +36,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withTimeoutOrNull
+import com.abhinavxt.debforge.player.session.VideoSession
 
 /**
  * Keeps the player's sound going after the user leaves it (Home, another
@@ -47,16 +52,38 @@ import kotlinx.coroutines.launch
  * session around it: Media3 then shows the media notification, keeps the
  * process in the foreground while playing, and wires lock-screen, Bluetooth
  * and headset controls.
+ *
+ * A car (Android Auto) binds the service and keeps it alive past its stop, holding on to the session it was given at
+ * first. So the audio session, once there, lives until the service is destroyed and only its player is swapped: the
+ * handed-over one ([attach]) or an [IdlePlayer] ([detach]). A video gets a session of its own that a car never sees.
+ * Without a binding a stop destroys the service right after [detach].
  */
 @OptIn(UnstableApi::class)
 @AndroidEntryPoint
-class BackgroundPlaybackService : MediaSessionService() {
+class BackgroundPlaybackService : MediaLibraryService() {
 
     @Inject lateinit var settings: SettingsStore
     @Inject lateinit var audio: AudioPlayer
     @Inject lateinit var audioLists: AudioLists
 
-    private var session: MediaSession? = null
+    @Inject lateinit var video: VideoSession
+
+    /** The audio session; made with the first audio, or for a car that binds before any. */
+    private var library: MediaLibrarySession? = null
+    /** The session of a video in the background. */
+    private var videoSession: MediaLibrarySession? = null
+    /** The player handed over and in use; null while the service is only bound, or ending. */
+    private var attached: Player? = null
+    private val idle by lazy { IdlePlayer { playFromIdle() } }
+    /** The session of [attached]. */
+    private val session: MediaLibrarySession? get() = if (attached == null) null else if (isAudio) library else videoSession
+
+    /** A player is handed over, so the service is started, not merely bound by a car. */
+    val isUp: Boolean get() = attached != null
+
+    /** A live session answers media keys. */
+    val hasSession: Boolean get() = library != null || videoSession != null
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** The video's notification: a TV returns to its player screen, a phone or tablet to the app's watch page. */
@@ -76,21 +103,29 @@ class BackgroundPlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         BackgroundPlayback.service = this
-        val player = BackgroundPlayback.player ?: return // onStartCommand ends the service (after any required startForeground)
+        attach() // nothing handed over: onStartCommand ends the service (after any required startForeground), or a car only binds
+    }
+
+    /** Puts the handed-over player into its session, in place of what was there. */
+    private fun attach() {
+        val player = BackgroundPlayback.player
+        if (player === attached) return
+        detach()
+        if (player == null) return
         // Tapping the notification returns to the player where it left off
         // (audio: the app with "now playing" open).
-        val open = PendingIntent.getActivity(
-            this, 0,
-            BackgroundPlayback.openIntent ?: videoOpenIntent(),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
+        val open = openIntent(BackgroundPlayback.openIntent ?: videoOpenIntent())
         // The audio player (it sets openIntent) gets skip, favourite, sleep and speed buttons by choice; video gets skip.
         isAudio = BackgroundPlayback.openIntent != null
-        session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(ButtonCallback()).build()
-            .also { addSession(it) }
+        attached = player
+        val job = Job(scope.coroutineContext[Job])
+        handed = job
         if (isAudio) {
-            scope.launch { settings.keepPlayingSwipedFlow.collect { keepPlayingSwiped = it } }
-            scope.launch {
+            val kept = library
+            if (kept == null) library = newSession(player, open, AUDIO_SESSION_ID)
+            else { kept.setSessionActivity(open); kept.player = player }
+            scope.launch(job) { settings.keepPlayingSwipedFlow.collect { keepPlayingSwiped = it } }
+            scope.launch(job) {
                 combine(
                     settings.audioSkipSecondsFlow, settings.notificationButtonsFlow,
                     audio.state.map { AudioButtonState(it.track?.id, it.track?.youtube == null, it.speed, it.sleepLeftMs != null || it.sleepAtEnd) }.distinctUntilChanged(),
@@ -99,6 +134,7 @@ class BackgroundPlaybackService : MediaSessionService() {
                     .collect { applyButtons(it) }
             }
         } else {
+            videoSession = newSession(player, open, VIDEO_SESSION_ID)
             val listener = object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) {
                     if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_AVAILABLE_COMMANDS_CHANGED)) applyButtons(videoButtons())
@@ -106,10 +142,57 @@ class BackgroundPlaybackService : MediaSessionService() {
             }
             player.addListener(listener)
             videoListener = listener
-            scope.launch { settings.audioSkipSecondsFlow.collect { currentSeconds = validSkipSeconds(it); applyButtons(videoButtons()) } }
+            scope.launch(job) { settings.audioSkipSecondsFlow.collect { currentSeconds = validSkipSeconds(it); applyButtons(videoButtons()) } }
         }
     }
 
+    /** Lets go of the handed-over player (its owner may release it next). The audio session stays, idle; a video's ends. */
+    fun detach() {
+        val player = attached ?: return
+        handed?.cancel()
+        handed = null
+        videoListener?.let { player.removeListener(it) }
+        videoListener = null
+        swipeListener?.let { player.removeListener(it) }
+        swipeListener = null
+        keepPlayingSwiped = false
+        attached = null
+        currentButtons = ImmutableList.of()
+        if (isAudio) library?.let { it.player = idle; it.setMediaButtonPreferences(currentButtons) }
+        else videoSession?.let { videoSession = null; removeSession(it); it.release() }
+    }
+
+    private fun openIntent(intent: Intent): PendingIntent =
+        PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    private fun newSession(player: Player, open: PendingIntent, id: String): MediaLibrarySession =
+        MediaLibrarySession.Builder(this, player, SessionCallback()).setId(id).setSessionActivity(open).build().also { addSession(it) }
+
+    /** The audio session for a car, idle when no audio was handed over. */
+    private fun libraryForCar(): MediaLibrarySession = library ?: newSession(
+        idle,
+        openIntent(Intent(this, com.abhinavxt.debforge.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)),
+        AUDIO_SESSION_ID
+    ).also { library = it }
+
+    private var idleStart: Job? = null
+
+    /** Play pressed on the idle session: resumes the saved queue, as [MediaButtonResumeReceiver] does. */
+    private fun playFromIdle() {
+        if (idleStart?.isActive == true || video.player != null) return // a video is open: never start audio over it
+        idleStart = scope.launch {
+            try {
+                val started = withTimeoutOrNull(IDLE_START_TIMEOUT_MS) { audio.playFromMediaKey(WidgetAction.TOGGLE) }
+                if (started != true) audio.abandonFailedStart()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("BackgroundPlayback", "Could not resume", e)
+            }
+        }
+    }
+
+    private var handed: Job? = null
     private var isAudio = false
     @Volatile private var keepPlayingSwiped = false
     private var videoListener: Player.Listener? = null
@@ -131,7 +214,8 @@ class BackgroundPlaybackService : MediaSessionService() {
             startForegroundPlaceholder()
             BackgroundPlayback.foregroundStart.onForeground()
         }
-        if (session == null || stopRequested) { // no player was handed over, or it was cleared meanwhile
+        if (stopRequested) detach() else attach()
+        if (session == null) { // no player was handed over, or it was cleared meanwhile
             if (!foregroundRequired) runCatching { startForegroundPlaceholder() } // Media3 may have started us in the foreground
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -182,12 +266,19 @@ class BackgroundPlaybackService : MediaSessionService() {
      * first notification is up: stopping before that kills the app. A placeholder satisfies that debt first.
      */
     fun stopSafely() {
-        runCatching { startForegroundPlaceholder() }
+        if (isUp) runCatching { startForegroundPlaceholder() } // only bound: nothing is owed
+        detach()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+
+    /** All sessions share one notification: the idle audio session must not take down a video's. */
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        val active = this.session
+        if (active == null || session === active) super.onUpdateNotification(session, startInForegroundRequired)
+    }
 
     /**
      * Swiped away from recents: stop the sound with it, unless audio is playing and the user chose to keep it going
@@ -215,21 +306,21 @@ class BackgroundPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        // The player belongs to the activity: release only the session.
-        videoListener?.let { session?.player?.removeListener(it) }
-        swipeListener?.let { session?.player?.removeListener(it) }
-        session?.let {
+        // The player belongs to the activity: release only the sessions.
+        detach()
+        library?.let {
             removeSession(it)
             it.release()
         }
-        session = null
+        library = null
+        idle.release()
         scope.cancel()
         if (BackgroundPlayback.service === this) BackgroundPlayback.service = null
         super.onDestroy()
     }
 
     /** Lets every controller (notification, lock screen, Bluetooth) use the custom button commands. */
-    private inner class ButtonCallback : MediaSession.Callback {
+    private inner class SessionCallback : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().apply {
                 ButtonCommands.ALL.forEach { add(it) }
@@ -237,7 +328,7 @@ class BackgroundPlaybackService : MediaSessionService() {
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
                 .setAvailablePlayerCommands(playerCommandsFor(controller.packageName, packageName))
-                .setMediaButtonPreferences(currentButtons)
+                .setMediaButtonPreferences(if (session === this@BackgroundPlaybackService.session) currentButtons else ImmutableList.of())
                 .build()
         }
 
@@ -352,6 +443,9 @@ private fun skipIcon(seconds: Int, forward: Boolean): Int = when (seconds) {
     else -> if (forward) CommandButton.ICON_SKIP_FORWARD_10 else CommandButton.ICON_SKIP_BACK_10
 }
 
+private const val AUDIO_SESSION_ID = "" // Media3's default
+private const val VIDEO_SESSION_ID = "background_video"
+private const val IDLE_START_TIMEOUT_MS = 8_000L
 private const val PLACEHOLDER_GRACE_MS = 3_000L
 
 /** Hand-over of the activity's player to [BackgroundPlaybackService]. */
@@ -394,7 +488,7 @@ object BackgroundPlayback {
     /** Stops the service, or, while its foreground start is still pending, has it stop itself right after. */
     fun stop(context: Context) {
         when (stopAction(foregroundStart.requestStop(), service != null)) {
-            StopAction.DEFER -> Unit
+            StopAction.DEFER -> service?.detach() ?: Unit // the player may be released before the stop happens
             StopAction.STOP_SERVICE -> context.stopService(Intent(context, BackgroundPlaybackService::class.java))
             StopAction.STOP_FROM_SERVICE -> service?.stopSafely() ?: context.stopService(Intent(context, BackgroundPlaybackService::class.java))
         }

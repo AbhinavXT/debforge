@@ -30,7 +30,7 @@ class MediaButtonResumeReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_MEDIA_BUTTON) return
-        if (BackgroundPlayback.service != null) return // its live session handles keys; never act twice
+        if (BackgroundPlayback.service?.hasSession == true) return // its live session handles keys; never act twice
         // Unparcelling another app's extras may throw.
         val key = runCatching { IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java) }.getOrNull() ?: return
         // A video has a player exactly while it has a session of its own, or the service's.

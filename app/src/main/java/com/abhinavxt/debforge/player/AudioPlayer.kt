@@ -1293,7 +1293,7 @@ class AudioPlayer @Inject constructor(
      * Play) must bring the service and session back first, or nothing shows a notification. False: Android refused.
      */
     private fun ensureService(p: ExoPlayer): Boolean {
-        if (BackgroundPlayback.service != null) return true
+        if (BackgroundPlayback.service?.isUp == true) return true // bound by a car but not started is not enough
         pauseBackgroundedVideo()
         setOpenIntent()
         BackgroundPlayback.player = p
