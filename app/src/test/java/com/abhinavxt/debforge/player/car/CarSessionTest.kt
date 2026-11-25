@@ -54,6 +54,8 @@ class CarSessionTest {
     @get:Rule val hilt = HiltAndroidRule(this)
     @Inject lateinit var downloads: DownloadDao
     @Inject lateinit var audio: AudioPlayer
+    @Inject lateinit var carLibrary: CarLibrary
+    @Inject lateinit var historyDao: com.abhinavxt.debforge.data.history.HistoryDao
 
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
     private lateinit var control: ServiceController<BackgroundPlaybackService>
@@ -230,7 +232,7 @@ class CarSessionTest {
         assertEquals(1, browser.getChildren("groups:FOLDERS", 0, 50, null).await().value?.size)
         val album = browser.getChildren("groups:ALBUMS", 0, 50, null).await().value!!.single()
         assertEquals(3, browser.getChildren(album.mediaId, 0, 50, null).await().value?.size)
-        assertEquals(listOf("favourites"), browser.getChildren("playlists", 0, 50, null).await().value?.map { it.mediaId })
+        assertEquals(listOf("favourites", "smart:recent", "smart:never"), browser.getChildren("playlists", 0, 50, null).await().value?.map { it.mediaId })
         assertEquals(0, browser.getChildren("podcasts", 0, 50, null).await().value?.size)
         assertNotSame(0, browser.getChildren("nonsense", 0, 50, null).await().resultCode)
         assertNotSame(0, browser.getChildren("podcast:xx", 0, 50, null).await().resultCode)
@@ -259,6 +261,17 @@ class CarSessionTest {
         assertEquals(audio.state.value.queue.map { it.id }, (0 until 3).map { exo.getMediaItemAt(it).mediaId })
         browser.release()
         idle()
+    }
+
+    @Test fun playlistsOfferOnlyNonEmptySmartLists() = runBlocking {
+        assertEquals(listOf("favourites"), carLibrary.children("playlists")!!.map { it.mediaId })
+        seedTracks(2)
+        assertEquals(listOf("favourites", "smart:recent", "smart:never"), carLibrary.children("playlists")!!.map { it.mediaId })
+        historyDao.upsert(com.abhinavxt.debforge.data.history.HistoryEntity("id0", "AUDIO", "LOCAL", null, "s", null, null, "t", null, null, 0, 0, 1, 2))
+        assertEquals(listOf("favourites", "smart:most", "smart:recent", "smart:never"), carLibrary.children("playlists")!!.map { it.mediaId })
+        assertEquals(1, carLibrary.children("smart:most")!!.size)
+        assertEquals(1, carLibrary.children("smart:never")!!.size)
+        Unit
     }
 
     private fun waitFor(done: () -> Boolean) {

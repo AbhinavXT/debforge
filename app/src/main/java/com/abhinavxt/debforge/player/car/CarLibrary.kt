@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.abhinavxt.debforge.R
+import com.abhinavxt.debforge.data.history.HistoryKind
 import com.abhinavxt.debforge.data.history.PlayHistory
 import com.abhinavxt.debforge.data.local.DownloadDao
 import com.abhinavxt.debforge.data.local.DownloadEntity
@@ -28,11 +29,15 @@ import com.abhinavxt.debforge.ui.media.AudioGroup
 import com.abhinavxt.debforge.ui.media.BrowseMode
 import com.abhinavxt.debforge.ui.media.GroupMarker
 import com.abhinavxt.debforge.ui.media.PlaylistRow
+import com.abhinavxt.debforge.ui.media.SMART_LISTS
+import com.abhinavxt.debforge.ui.media.SMART_MOST
+import com.abhinavxt.debforge.ui.media.SMART_RECENT
 import com.abhinavxt.debforge.ui.media.YouTubeLocals
 import com.abhinavxt.debforge.ui.media.displayTitle
 import com.abhinavxt.debforge.ui.media.groupsOf
 import com.abhinavxt.debforge.ui.media.mixedQueueFor
 import com.abhinavxt.debforge.ui.media.playlistRows
+import com.abhinavxt.debforge.ui.media.smartList
 import com.abhinavxt.debforge.ui.media.tracksOf
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +90,7 @@ class CarLibrary @Inject constructor(
                 folder("$GROUPS${BrowseMode.FOLDERS}", context.getString(R.string.media_browse_folders))
             )
             parent == PLAYLISTS -> listOf(folder(FAVOURITES, context.getString(R.string.media_list_favourites))) +
-                lists.snapshot().playlists.map { folder(PLAYLIST + it.id, it.name) }
+                lists.snapshot().playlists.map { folder(PLAYLIST + it.id, it.name) } + smartFolders()
             parent.startsWith(GROUPS) -> {
                 val mode = modeOf(parent.removePrefix(GROUPS)) ?: return@withContext null
                 groupsOf(audioRows(), mode, downloadRoot()).map { folder("$GROUP$mode:${it.key}", groupTitle(it, mode)) }
@@ -159,10 +164,27 @@ class CarLibrary @Inject constructor(
     private suspend fun trackRows(parent: String): List<DownloadEntity>? = when {
         parent == TRACKS -> audioRows()
         parent == FAVOURITES -> lists.snapshot().favourites.let { favs -> audioRows().filter { it.id in favs } }
+        parent in SMART_LISTS -> smartList(audioRows(), parent, audioPlays())
         parent.startsWith(GROUP) -> parent.removePrefix(GROUP).let { g ->
             modeOf(g.substringBefore(':'))?.let { tracksOf(audioRows(), it, g.substringAfter(':'), downloadRoot()) }
         }
         else -> null
+    }
+
+    /** Play count per audio history id, as the Media screen counts it. */
+    private suspend fun audioPlays() = history.all().filter { it.kind == HistoryKind.AUDIO }.associate { it.itemId to it.playCount }
+
+    /** Most played, Recently added and Never played, those that have tracks. */
+    private suspend fun smartFolders(): List<MediaItem> {
+        val rows = audioRows()
+        val plays = audioPlays()
+        return SMART_LISTS.filter { smartList(rows, it, plays).orEmpty().isNotEmpty() }.map { id ->
+            folder(id, context.getString(when (id) {
+                SMART_MOST -> R.string.media_list_most_played
+                SMART_RECENT -> R.string.media_list_recently_added
+                else -> R.string.media_list_never_played
+            }))
+        }
     }
 
     private suspend fun playlist(parent: String): List<PlaylistRow>? {
