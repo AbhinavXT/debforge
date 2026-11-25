@@ -24,6 +24,11 @@
     <!-- Exact wake-up at the start of the download schedule (user-granted). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- Android Auto's signature is checked before it may browse (CarAccess). -->
+    <queries>
+        <package android:name="com.google.android.projection.gearhead" />
+    </queries>
+
     <application
         android:name=".DebForgeApp"
         android:allowBackup="true"
@@ -180,9 +185,16 @@
             android:exported="true"
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
                 <action android:name="androidx.media3.session.MediaSessionService" />
+                <!-- Android Auto, which still browses through the platform API. -->
+                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
 
         <!-- Headset / Bluetooth / lock-screen Play after the app was closed resumes the last audio.
              The only MEDIA_BUTTON receiver allowed: Media3 throws when it finds two. -->
