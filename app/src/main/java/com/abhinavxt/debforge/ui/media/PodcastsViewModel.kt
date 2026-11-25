@@ -1,8 +1,6 @@
 package com.abhinavxt.debforge.ui.media
 
-import kotlinx.coroutines.withContext
 import android.content.Context
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.local.DownloadDao
@@ -11,7 +9,6 @@ import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.podcast.PodcastFetchException
 import com.abhinavxt.debforge.data.podcast.PodcastHit
 import com.abhinavxt.debforge.data.podcast.PodcastSearch
-import com.abhinavxt.debforge.data.podcast.podcastTrackId
 import com.abhinavxt.debforge.data.subscriptions.AutoDownload
 import com.abhinavxt.debforge.data.subscriptions.FeedItemEntity
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionEntity
@@ -22,9 +19,8 @@ import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.download.podcast.PodcastEnqueuer
 import com.abhinavxt.debforge.download.youtube.EnqueueResult
 import com.abhinavxt.debforge.player.AudioPlayer
-import com.abhinavxt.debforge.player.AudioTrack
 import com.abhinavxt.debforge.player.EnqueueOutcome
-import com.abhinavxt.debforge.player.audioTrackFor
+import com.abhinavxt.debforge.player.podcastTrack
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -195,21 +191,7 @@ class PodcastsViewModel @Inject constructor(
     private val _messages = Channel<PodcastMessage>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()
 
-    /** The track for an episode: the downloaded file when there is one, else the stream. Null without a playable url. */
-    private suspend fun trackFor(sub: SubscriptionEntity, item: FeedItemEntity): AudioTrack? {
-        val url = item.mediaUrl ?: return null
-        downloadDao.getById(DirectLinkParser.itemId(url))
-            ?.takeIf { it.state == DownloadState.COMPLETED }
-            ?.let { withContext(Dispatchers.IO) { audioTrackFor(context, it) } }
-            // Episodes downloaded before covers were saved have no artwork file; fall back to the feed's image.
-            ?.let { t -> if (t.artworkFile == null) t.copy(artworkUrl = item.thumbUrl ?: sub.artworkUrl) else t }
-            ?.let { return it }
-        val uri = Uri.parse(url).takeIf { it.scheme == "http" || it.scheme == "https" } ?: return null
-        return AudioTrack(
-            id = podcastTrackId(sub.url, item.itemKey), uri = uri, title = item.title, artist = sub.title,
-            artworkFile = null, artworkUrl = item.thumbUrl ?: sub.artworkUrl
-        )
-    }
+    private suspend fun trackFor(sub: SubscriptionEntity, item: FeedItemEntity) = podcastTrack(context, downloadDao, sub, item)
 
     /** Streams (or plays the downloaded file of) [item], replacing the queue with just that episode. */
     fun play(sub: SubscriptionEntity, item: FeedItemEntity) {

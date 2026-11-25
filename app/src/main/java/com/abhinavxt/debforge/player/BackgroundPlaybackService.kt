@@ -40,6 +40,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withTimeoutOrNull
 import com.abhinavxt.debforge.player.session.VideoSession
+import com.abhinavxt.debforge.player.car.CarAccess
+import com.abhinavxt.debforge.player.car.CarLibrary
+import com.abhinavxt.debforge.player.car.pageOf
+import androidx.media3.common.MediaItem
+import androidx.media3.session.LibraryResult
+import com.google.common.util.concurrent.SettableFuture
+import android.os.Process
+import android.os.IBinder
 
 /**
  * Keeps the player's sound going after the user leaves it (Home, another
@@ -67,6 +75,7 @@ class BackgroundPlaybackService : MediaLibraryService() {
     @Inject lateinit var audioLists: AudioLists
 
     @Inject lateinit var video: VideoSession
+    @Inject lateinit var carLibrary: CarLibrary
 
     /** The audio session; made with the first audio, or for a car that binds before any. */
     private var library: MediaLibrarySession? = null
@@ -272,7 +281,17 @@ class BackgroundPlaybackService : MediaLibraryService() {
         stopSelf()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+    /** Set while a legacy browser (Android Auto) binds: Media3 asks for its session without saying who it is. */
+    private var legacyBind = false
+
+    override fun onBind(intent: Intent?): IBinder? {
+        // That binder is cached for the life of the service, so it must be the audio session's, whatever is playing.
+        legacyBind = intent?.action == android.service.media.MediaBrowserService.SERVICE_INTERFACE
+        return try { super.onBind(intent) } finally { legacyBind = false }
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
+        if (legacyBind || (controllerInfo.uid != Process.myUid() && CarAccess.mayBrowse(this, controllerInfo))) libraryForCar() else session
 
     /** All sessions share one notification: the idle audio session must not take down a video's. */
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
@@ -322,15 +341,74 @@ class BackgroundPlaybackService : MediaLibraryService() {
     /** Lets every controller (notification, lock screen, Bluetooth) use the custom button commands. */
     private inner class SessionCallback : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().apply {
+            val browse = session === library && CarAccess.mayBrowse(this@BackgroundPlaybackService, controller)
+            val commands = (if (browse) MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
+                else MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS).buildUpon().apply {
                 ButtonCommands.ALL.forEach { add(it) }
             }.build()
+            var playerCommands = playerCommandsFor(controller.packageName, packageName)
+            if (browse) playerCommands = playerCommands.buildUpon().add(Player.COMMAND_SET_MEDIA_ITEM).build() // answered by onSetMediaItems
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
-                .setAvailablePlayerCommands(playerCommandsFor(controller.packageName, packageName))
+                .setAvailablePlayerCommands(playerCommands)
                 .setMediaButtonPreferences(if (session === this@BackgroundPlaybackService.session) currentButtons else ImmutableList.of())
                 .build()
         }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?
+        ): ListenableFuture<LibraryResult<MediaItem>> = Futures.immediateFuture(LibraryResult.ofItem(carLibrary.root, params)) // at once: the main thread waits for it
+
+        override fun onGetChildren(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = libraryResult {
+            carLibrary.children(parentId)?.let { LibraryResult.ofItemList(pageOf(it, page, pageSize), params) }
+        }
+
+        override fun onGetItem(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String
+        ): ListenableFuture<LibraryResult<MediaItem>> = libraryResult { carLibrary.item(mediaId)?.let { LibraryResult.ofItem(it, null) } }
+
+        /** Runs [load] off this call; null or a failure is reported as an error, never thrown at the car. */
+        private fun <T : Any> libraryResult(load: suspend () -> LibraryResult<T>?): ListenableFuture<LibraryResult<T>> {
+            val future = SettableFuture.create<LibraryResult<T>>()
+            scope.launch {
+                future.set(
+                    try {
+                        load() ?: LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
+                    } catch (e: Exception) {
+                        if (e is CancellationException) { future.cancel(false); throw e }
+                        android.util.Log.w("BackgroundPlayback", "Could not browse", e)
+                        LibraryResult.ofError(SessionError.ERROR_UNKNOWN)
+                    }
+                )
+            }
+            return future
+        }
+
+        /** "Play this id": [AudioPlayer] starts it, with its own queue. The failed future keeps Media3 from writing items to the player. */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val id = (mediaItems.getOrNull(startIndex) ?: mediaItems.firstOrNull())?.mediaId
+            if (id != null && mediaSession === library && CarAccess.mayBrowse(this@BackgroundPlaybackService, controller)) {
+                scope.launch {
+                    try {
+                        if (!carLibrary.play(id)) android.util.Log.w("BackgroundPlayback", "Nothing to play for the car's request")
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("BackgroundPlayback", "Could not play the car's request", e)
+                    }
+                }
+            }
+            return Futures.immediateFailedFuture(UnsupportedOperationException("AudioPlayer owns the queue"))
+        }
+
+        /** Nobody edits the queue through the session. */
+        override fun onAddMediaItems(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>
+        ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFailedFuture(UnsupportedOperationException("AudioPlayer owns the queue"))
 
         override fun onCustomCommand(
             session: MediaSession, controller: MediaSession.ControllerInfo, customCommand: SessionCommand, args: Bundle
