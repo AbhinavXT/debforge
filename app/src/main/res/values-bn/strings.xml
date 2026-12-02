@@ -1267,6 +1267,8 @@
     <string name="set_sponsorblock_detail">YouTube ভিডিওর স্পনসর অংশ বাদ দেয়। ভিডিও ID-র একটি ছোট হ্যাশ sponsor.ajay.app-এ পাঠায়।</string>
     <string name="set_yt_autoplay">সম্পর্কিত ভিডিও অটোপ্লে</string>
     <string name="set_yt_autoplay_detail">স্ট্রিম করা YouTube সারি শেষ হলে একটি সম্পর্কিত ভিডিও অডিও হিসেবে চলতে থাকে।</string>
+    <string name="set_yt_trending">ডিসকভারে ট্রেন্ডিং দেখান</string>
+    <string name="set_yt_trending_detail">বন্ধ থাকলে ডিসকভার > YouTube-এ ট্রেন্ডিং ভিডিও দেখানো বা লোড করা হয় না।</string>
     <string name="set_sb_sponsor">স্পনসর</string>
     <string name="set_sb_selfpromo">নিজের প্রচার</string>
     <string name="set_sb_interaction">ইন্টারঅ্যাকশন রিমাইন্ডার</string>

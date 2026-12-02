@@ -1371,6 +1371,8 @@
     <string name="set_sponsorblock_detail">Пропускает рекламные фрагменты в видео YouTube. Отправляет на sponsor.ajay.app короткий хеш ID видео.</string>
     <string name="set_yt_autoplay">Автовоспроизведение похожих видео</string>
     <string name="set_yt_autoplay_detail">Когда очередь YouTube из потоков заканчивается, похожее видео продолжает играть как аудио.</string>
+    <string name="set_yt_trending">Показывать популярное в Обзоре</string>
+    <string name="set_yt_trending_detail">Выкл.: в Обзоре > YouTube нет популярных видео, и они не загружаются.</string>
     <string name="set_sb_sponsor">Реклама</string>
     <string name="set_sb_selfpromo">Самореклама</string>
     <string name="set_sb_interaction">Призыв к действию</string>

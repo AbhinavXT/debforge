@@ -556,6 +556,7 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
         val sponsorBlock by viewModel.sponsorBlock.collectAsStateWithLifecycle()
         val sponsorCategories by viewModel.sponsorCategories.collectAsStateWithLifecycle()
         val youTubeAutoplay by viewModel.youTubeAutoplay.collectAsStateWithLifecycle()
+        val showTrending by viewModel.showTrending.collectAsStateWithLifecycle()
         SectionCard(modifier = Modifier.padding(top = 8.dp)) {
             YouTubeQualityRow(current = youTubeQuality, onPick = viewModel::setYouTubeQuality)
             RowDivider()
@@ -600,6 +601,14 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 subtitle = stringResource(R.string.set_yt_autoplay_detail),
                 checked = youTubeAutoplay,
                 onChange = viewModel::setYouTubeAutoplay
+            )
+            RowDivider()
+            SwitchSettingRow(
+                icon = Icons.Rounded.SkipNext,
+                title = stringResource(R.string.set_yt_trending),
+                subtitle = stringResource(R.string.set_yt_trending_detail),
+                checked = showTrending,
+                onChange = viewModel::setShowTrending
             )
         }
     }

@@ -1319,6 +1319,8 @@
     <string name="set_sponsorblock_detail">Salta los segmentos de patrocinio en los vídeos de YouTube. Envía un hash corto del ID del vídeo a sponsor.ajay.app.</string>
     <string name="set_yt_autoplay">Reproducir vídeos relacionados automáticamente</string>
     <string name="set_yt_autoplay_detail">Cuando termina una cola de YouTube en streaming, sigue con un vídeo relacionado como audio.</string>
+    <string name="set_yt_trending">Mostrar tendencias en Descubrir</string>
+    <string name="set_yt_trending_detail">Desactivado: Descubrir > YouTube no muestra ni carga vídeos en tendencia.</string>
     <string name="set_sb_sponsor">Patrocinio</string>
     <string name="set_sb_selfpromo">Autopromoción</string>
     <string name="set_sb_interaction">Recordatorio de interacción</string>

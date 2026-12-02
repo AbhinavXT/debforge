@@ -70,6 +70,7 @@ val SETTINGS_INDEX: List<SettingEntry> = run {
         e(YOUTUBE, R.string.set_yt_quality, R.string.set_yt_quality_detail),
         e(YOUTUBE, R.string.set_sponsorblock, R.string.set_sponsorblock_detail),
         e(YOUTUBE, R.string.set_yt_autoplay, R.string.set_yt_autoplay_detail),
+        e(YOUTUBE, R.string.set_yt_trending, R.string.set_yt_trending_detail),
         e(CONNECTIONS, R.string.trakt_title, R.string.trakt_detail),
         e(CONNECTIONS, R.string.os_title), e(CONNECTIONS, R.string.os_fetch_on_download, R.string.os_fetch_on_download_detail),
         e(CONNECTIONS, R.string.sources_title, R.string.sources_detail),

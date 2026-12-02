@@ -1267,6 +1267,8 @@
     <string name="set_sponsorblock_detail">Überspringt Sponsorenabschnitte in YouTube-Videos. Sendet einen kurzen Hash der Video-ID an sponsor.ajay.app.</string>
     <string name="set_yt_autoplay">Ähnliche Videos automatisch abspielen</string>
     <string name="set_yt_autoplay_detail">Wenn eine gestreamte YouTube-Warteschlange endet, läuft ein ähnliches Video als Audio weiter.</string>
+    <string name="set_yt_trending">Trends in Entdecken anzeigen</string>
+    <string name="set_yt_trending_detail">Aus: Entdecken > YouTube zeigt keine Trend-Videos und lädt sie nicht.</string>
     <string name="set_sb_sponsor">Sponsor</string>
     <string name="set_sb_selfpromo">Eigenwerbung</string>
     <string name="set_sb_interaction">Interaktionshinweis</string>

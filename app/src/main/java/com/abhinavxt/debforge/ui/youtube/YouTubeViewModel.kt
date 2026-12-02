@@ -244,6 +244,11 @@ class YouTubeViewModel @Inject constructor(
         trendingStarted = true
         viewModelScope.launch {
             try {
+                if (!settings.showTrendingFlow.first()) {
+                    _trending.value = emptyList()
+                    trendingStarted = false
+                    return@launch
+                }
                 _trending.value = resolver.trending()
             } catch (e: CancellationException) {
                 trendingStarted = false

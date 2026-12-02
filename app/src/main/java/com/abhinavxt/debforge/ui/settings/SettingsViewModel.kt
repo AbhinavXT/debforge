@@ -252,9 +252,14 @@ class SettingsViewModel @Inject constructor(
     fun setSponsorBlock(v: Boolean) = viewModelScope.launch { settingsStore.setSponsorBlockEnabled(v) }
 
     val youTubeAutoplay: StateFlow<Boolean> = settingsStore.youTubeAutoplayFlow.stateIn(
-        viewModelScope, SharingStarted.WhileSubscribed(5_000), true
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), false
     )
     fun setYouTubeAutoplay(v: Boolean) = viewModelScope.launch { settingsStore.setYouTubeAutoplay(v) }
+
+    val showTrending: StateFlow<Boolean> = settingsStore.showTrendingFlow.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), true
+    )
+    fun setShowTrending(v: Boolean) = viewModelScope.launch { settingsStore.setShowTrending(v) }
 
     val evenOutVolume: StateFlow<Boolean> = settingsStore.evenOutVolumeFlow.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), false

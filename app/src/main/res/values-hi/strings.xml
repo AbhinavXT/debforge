@@ -1267,6 +1267,8 @@
     <string name="set_sponsorblock_detail">YouTube वीडियो में स्पॉन्सर वाले हिस्से छोड़ता है। वीडियो ID का छोटा हैश sponsor.ajay.app को भेजता है।</string>
     <string name="set_yt_autoplay">संबंधित वीडियो ऑटोप्ले करें</string>
     <string name="set_yt_autoplay_detail">स्ट्रीम की गई YouTube कतार खत्म होने पर एक संबंधित वीडियो ऑडियो के रूप में चलता रहता है।</string>
+    <string name="set_yt_trending">डिस्कवर में ट्रेंडिंग दिखाएँ</string>
+    <string name="set_yt_trending_detail">बंद होने पर डिस्कवर > YouTube में ट्रेंडिंग वीडियो न दिखते हैं, न लोड होते हैं।</string>
     <string name="set_sb_sponsor">स्पॉन्सर</string>
     <string name="set_sb_selfpromo">खुद का प्रचार</string>
     <string name="set_sb_interaction">इंटरैक्शन रिमाइंडर</string>

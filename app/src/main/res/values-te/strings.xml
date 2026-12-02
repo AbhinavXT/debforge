@@ -1267,6 +1267,8 @@
     <string name="set_sponsorblock_detail">YouTube వీడియోల్లో స్పాన్సర్ భాగాలను దాటవేస్తుంది. వీడియో ID యొక్క చిన్న హాష్‌ను sponsor.ajay.app కి పంపుతుంది.</string>
     <string name="set_yt_autoplay">సంబంధిత వీడియోలను ఆటోప్లే చేయండి</string>
     <string name="set_yt_autoplay_detail">స్ట్రీమ్ చేసిన YouTube క్యూ ముగిసినప్పుడు, సంబంధిత వీడియో ఆడియోగా కొనసాగుతుంది.</string>
+    <string name="set_yt_trending">డిస్కవర్‌లో ట్రెండింగ్ చూపించు</string>
+    <string name="set_yt_trending_detail">ఆఫ్ చేస్తే డిస్కవర్ > YouTube లో ట్రెండింగ్ వీడియోలు చూపబడవు, లోడ్ కావు.</string>
     <string name="set_sb_sponsor">స్పాన్సర్</string>
     <string name="set_sb_selfpromo">స్వీయ ప్రచారం</string>
     <string name="set_sb_interaction">ఇంటరాక్షన్ రిమైండర్</string>

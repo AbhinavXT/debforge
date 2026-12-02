@@ -1319,6 +1319,8 @@
     <string name="set_sponsorblock_detail">Pula os trechos de patrocínio nos vídeos do YouTube. Envia um hash curto do ID do vídeo para sponsor.ajay.app.</string>
     <string name="set_yt_autoplay">Reproduzir vídeos relacionados automaticamente</string>
     <string name="set_yt_autoplay_detail">Quando uma fila do YouTube em streaming termina, um vídeo relacionado continua como áudio.</string>
+    <string name="set_yt_trending">Mostrar tendências em Descobrir</string>
+    <string name="set_yt_trending_detail">Desativado: Descobrir > YouTube não mostra nem carrega vídeos em alta.</string>
     <string name="set_sb_sponsor">Patrocínio</string>
     <string name="set_sb_selfpromo">Autopromoção</string>
     <string name="set_sb_interaction">Lembrete de interação</string>

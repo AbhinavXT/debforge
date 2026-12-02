@@ -1319,6 +1319,8 @@
     <string name="set_sponsorblock_detail">Passe les segments sponsorisés des vidéos YouTube. Envoie un court hachage de l’ID de la vidéo à sponsor.ajay.app.</string>
     <string name="set_yt_autoplay">Lecture automatique des vidéos similaires</string>
     <string name="set_yt_autoplay_detail">Quand une file YouTube en streaming se termine, une vidéo similaire continue en audio.</string>
+    <string name="set_yt_trending">Afficher les tendances dans Découvrir</string>
+    <string name="set_yt_trending_detail">Désactivé : Découvrir > YouTube n’affiche ni ne charge les vidéos tendance.</string>
     <string name="set_sb_sponsor">Sponsor</string>
     <string name="set_sb_selfpromo">Autopromotion</string>
     <string name="set_sb_interaction">Rappel d’interaction</string>

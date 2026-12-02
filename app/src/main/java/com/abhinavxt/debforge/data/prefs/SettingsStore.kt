@@ -62,6 +62,7 @@ class SettingsStore @Inject constructor(
     private val keyVideoFullScreen = booleanPreferencesKey("video_full_screen")
     private val keyAutoSkipIntro = booleanPreferencesKey("auto_skip_intro")
     private val keyYouTubeAutoplay = booleanPreferencesKey("youtube_autoplay")
+    private val keyShowTrending = booleanPreferencesKey("show_trending")
     private val keySponsorBlock = booleanPreferencesKey("sponsorblock_enabled")
     private val keySponsorCategories = stringPreferencesKey("sponsorblock_categories")
     private val keyEvenOutVolume = booleanPreferencesKey("audio_even_out_volume")
@@ -244,9 +245,13 @@ class SettingsStore @Inject constructor(
     val sponsorBlockEnabledFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keySponsorBlock] ?: false }
     suspend fun setSponsorBlockEnabled(v: Boolean) = context.settingsDataStore.edit { it[keySponsorBlock] = v }
 
-    /** Streamed YouTube audio carries on with a related video when the queue ends. On by default. */
+    /** Streamed YouTube audio carries on with a related video when the queue ends. Off by default. */
     val youTubeAutoplayFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyYouTubeAutoplay] ?: false }
     suspend fun setYouTubeAutoplay(v: Boolean) = context.settingsDataStore.edit { it[keyYouTubeAutoplay] = v }
+
+    /** Discover > YouTube lists trending videos. On by default; off also skips the network call. */
+    val showTrendingFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyShowTrending] ?: true }
+    suspend fun setShowTrending(v: Boolean) = context.settingsDataStore.edit { it[keyShowTrending] = v }
 
     /** SponsorBlock category names, comma separated in storage. */
     val sponsorBlockCategoriesFlow: Flow<Set<String>> = context.settingsDataStore.data.map { p ->
@@ -432,7 +437,7 @@ class SettingsStore @Inject constructor(
     private val backupBooleans get() = listOf(
         keyDynamicColor, keyPosterView, keyOrganize, keyWifiOnly, keyChargingOnly,
         keyScheduleOn, keyAutoUpdate, keyRemoveAfter, keyPureBlack, keyShowExtras, keyClipboardOffer, keyAdBlock,
-        keyInternalPlayer, keyAutoplayNext, keyPip, keyAutoSkipIntro, keySponsorBlock, keyYouTubeAutoplay, keyNightMode, keyEvenOutVolume, keyStreamPreviews,
+        keyInternalPlayer, keyAutoplayNext, keyPip, keyAutoSkipIntro, keySponsorBlock, keyYouTubeAutoplay, keyShowTrending, keyNightMode, keyEvenOutVolume, keyStreamPreviews,
         keyPlayerArtColor, keyPlayerGestures, keyPlayerShowRemaining, keyPlayerBackground, keyKeepPlayingSwiped, keySkipSilence, keyHistoryPaused, keyVideoFullScreen,
         keyFetchSubsOnDownload, keyAddOnlyIfCached
     )

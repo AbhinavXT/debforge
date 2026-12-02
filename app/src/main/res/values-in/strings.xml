@@ -1215,6 +1215,8 @@
     <string name="set_sponsorblock_detail">Melewati bagian sponsor di video YouTube. Mengirim hash singkat ID video ke sponsor.ajay.app.</string>
     <string name="set_yt_autoplay">Putar otomatis video terkait</string>
     <string name="set_yt_autoplay_detail">Saat antrean YouTube yang distreaming habis, video terkait terus diputar sebagai audio.</string>
+    <string name="set_yt_trending">Tampilkan yang sedang tren di Jelajahi</string>
+    <string name="set_yt_trending_detail">Mati: Jelajahi > YouTube tidak menampilkan atau memuat video yang sedang tren.</string>
     <string name="set_sb_sponsor">Sponsor</string>
     <string name="set_sb_selfpromo">Promosi diri</string>
     <string name="set_sb_interaction">Pengingat interaksi</string>
