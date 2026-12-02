@@ -25,7 +25,12 @@ data class SubscriptionEntity(
     val since: Long,
     val etag: String? = null,
     val lastModified: String? = null,
-    @ColumnInfo(defaultValue = "0") val lastChecked: Long = 0
+    @ColumnInfo(defaultValue = "0") val lastChecked: Long = 0,
+    /** Per-channel filters: items they reject are never new (see [com.abhinavxt.debforge.domain.ChannelFilter]). */
+    @ColumnInfo(defaultValue = "0") val hideShorts: Boolean = false,
+    val minMinutes: Int? = null,
+    val maxMinutes: Int? = null,
+    val titleContains: String? = null
 )
 
 /** One video or episode of a subscription. */

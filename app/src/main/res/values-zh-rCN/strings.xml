@@ -1208,6 +1208,11 @@
     <string name="export_subs_failed">无法保存该文件。</string>
     <string name="yt_new">新</string>
     <string name="yt_new_mark_seen">全部标为已看</string>
+    <string name="yt_channel_filters">筛选</string>
+    <string name="yt_filter_hide_shorts">隐藏 Shorts</string>
+    <string name="yt_filter_min">最短时长（分钟）</string>
+    <string name="yt_filter_max">最长时长（分钟）</string>
+    <string name="yt_filter_title">标题必须包含</string>
     <string name="yt_new_caught_up">你已看完全部</string>
     <string name="set_following">关注</string>
     <string name="set_following_none">还没有。在资料库中关注剧集，或在 YouTube 标签页关注频道。</string>

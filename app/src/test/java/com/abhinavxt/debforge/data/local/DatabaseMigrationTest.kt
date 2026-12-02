@@ -134,6 +134,24 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun subscriptionsFromV17HaveNoFilters() {
+        val name = create(17) { db ->
+            db.execSQL("INSERT INTO subscriptions (kind, url, title, autoDownload, since, lastChecked) VALUES ('YT_CHANNEL', 'u', 'Chan', 'OFF', 5, 0)")
+        }
+        val room = openWithRoom(name)
+        try {
+            val s = runBlocking { room.subscriptionDao().all() }.single()
+            assertEquals("Chan", s.title)
+            assertEquals(false, s.hideShorts)
+            assertNull(s.minMinutes)
+            assertNull(s.maxMinutes)
+            assertNull(s.titleContains)
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
     fun watchesFromV16AreNotMuted() {
         val name = create(16) { db ->
             db.execSQL("INSERT INTO watches (provider, jobRef, name, createdAt, notifyOnly) VALUES ('TORBOX', 'j1', 'Show', 5, 1)")

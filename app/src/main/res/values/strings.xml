@@ -1262,6 +1262,11 @@
     <string name="export_subs_failed">Couldn\'t save that file.</string>
     <string name="yt_new">New</string>
     <string name="yt_new_mark_seen">Mark all seen</string>
+    <string name="yt_channel_filters">Filters</string>
+    <string name="yt_filter_hide_shorts">Hide Shorts</string>
+    <string name="yt_filter_min">Shortest (minutes)</string>
+    <string name="yt_filter_max">Longest (minutes)</string>
+    <string name="yt_filter_title">Title must contain</string>
     <string name="yt_new_caught_up">You\'re all caught up</string>
     <string name="set_following">Following</string>
     <string name="set_following_none">None yet. Follow a show in the Library or a channel on the YouTube tab.</string>

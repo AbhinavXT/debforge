@@ -191,6 +191,15 @@ class YouTubeViewModel @Inject constructor(
         .map { list -> list.map { it.url }.toSet() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
 
+    /** The followed channels by canonical url, for the channel filters dialog. */
+    val followedSubs: StateFlow<Map<String, com.abhinavxt.debforge.data.subscriptions.SubscriptionEntity>> = subscriptions.subscriptions
+        .map { list -> list.associateBy { it.url } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun setChannelFilters(id: Long, hideShorts: Boolean, min: Int?, max: Int?, contains: String?) {
+        viewModelScope.launch { subscriptions.setFilters(id, hideShorts, min, max, contains) }
+    }
+
     private val _followBusy = MutableStateFlow<String?>(null)
     /** The channel url (as the page was opened) whose follow request is running (reading the channel's feed). */
     val followBusy: StateFlow<String?> = _followBusy.asStateFlow()

@@ -7,6 +7,7 @@ import com.abhinavxt.debforge.data.podcast.PodcastFetchException
 import com.abhinavxt.debforge.data.podcast.PodcastFetchResult
 import com.abhinavxt.debforge.data.podcast.PodcastFetcher
 import com.abhinavxt.debforge.data.youtube.YouTubeResolver
+import com.abhinavxt.debforge.domain.ChannelFilter
 import com.abhinavxt.debforge.domain.FeedPlanner
 import com.abhinavxt.debforge.domain.YouTubeChannelLinks
 import com.abhinavxt.debforge.download.follow.FollowJobService
@@ -132,6 +133,14 @@ class SubscriptionRepository @Inject constructor(
     suspend fun unfollow(id: Long) {
         dao.delete(id)
         syncJob()
+    }
+
+    /** Saves the channel's filters; unseen items they now reject are marked seen, so they leave the New row and the badges. */
+    suspend fun setFilters(id: Long, hideShorts: Boolean, min: Int?, max: Int?, contains: String?) {
+        dao.setFilters(id, hideShorts, min, max, contains?.trim()?.ifEmpty { null })
+        val sub = dao.get(id) ?: return
+        dao.items(id).filter { it.isNew && !ChannelFilter.allows(sub, it.title, it.mediaUrl, it.durationSec) }
+            .forEach { dao.markSeen(id, it.itemKey) }
     }
 
     suspend fun setAutoDownload(id: Long, mode: AutoDownload) = dao.setAutoDownload(id, mode)

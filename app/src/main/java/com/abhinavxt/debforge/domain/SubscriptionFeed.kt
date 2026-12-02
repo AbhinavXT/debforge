@@ -17,6 +17,24 @@ data class FeedEntry(
     val thumbUrl: String? = null,
 )
 
+/** A channel's filters decide which items may count as new. Pure. */
+object ChannelFilter {
+    /** A video of at most this long is a Short (only when its duration is known). */
+    const val SHORT_MAX_SEC = 60L
+
+    /** True when the item passes [sub]'s filters. An unknown duration (null or 0) is never a Short and passes the length limits. */
+    fun allows(sub: SubscriptionEntity, title: String, url: String?, durationSec: Long?): Boolean {
+        val d = durationSec?.takeIf { it > 0 }
+        if (sub.hideShorts && ((url?.contains("/shorts/") == true) || (d != null && d <= SHORT_MAX_SEC))) return false
+        if (d != null) {
+            if (sub.minMinutes != null && d < sub.minMinutes * 60L) return false
+            if (sub.maxMinutes != null && d > sub.maxMinutes * 60L) return false
+        }
+        val word = sub.titleContains?.trim().orEmpty()
+        return word.isEmpty() || title.contains(word, ignoreCase = true)
+    }
+}
+
 /** Decides which feed entries are new and which of them to download. Pure. */
 object FeedPlanner {
     /** Auto-downloads per subscription per check; the rest stay in the New row. */
@@ -39,7 +57,8 @@ object FeedPlanner {
             FeedItemEntity(
                 subId = sub.id, itemKey = it.key, title = it.title, mediaUrl = it.url, publishedAt = published,
                 durationSec = it.durationSec, thumbUrl = it.thumbUrl,
-                isNew = !initial && it.key !in known && published != UNKNOWN_DATE && published > sub.since, queued = false,
+                isNew = !initial && it.key !in known && published != UNKNOWN_DATE && published > sub.since &&
+                    ChannelFilter.allows(sub, it.title, it.url, it.durationSec), queued = false,
             )
         }
         val download = if (sub.autoDownload == AutoDownload.OFF) emptyList()

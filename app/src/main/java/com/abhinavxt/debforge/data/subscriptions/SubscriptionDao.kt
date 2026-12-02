@@ -32,6 +32,9 @@ interface SubscriptionDao {
     @Query("UPDATE subscriptions SET autoDownload = :mode WHERE id = :id")
     suspend fun setAutoDownload(id: Long, mode: AutoDownload)
 
+    @Query("UPDATE subscriptions SET hideShorts = :hideShorts, minMinutes = :min, maxMinutes = :max, titleContains = :contains WHERE id = :id")
+    suspend fun setFilters(id: Long, hideShorts: Boolean, min: Int?, max: Int?, contains: String?)
+
     @Query("UPDATE subscriptions SET etag = :etag, lastModified = :lastModified, lastChecked = :checkedAt WHERE id = :id")
     suspend fun markChecked(id: Long, etag: String?, lastModified: String?, checkedAt: Long)
 

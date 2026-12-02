@@ -190,6 +190,11 @@ fun YouTubeScreen(
     val caughtUp by viewModel.caughtUp.collectAsStateWithLifecycle()
     val followedUrls by viewModel.followedUrls.collectAsStateWithLifecycle()
     val followBusy by viewModel.followBusy.collectAsStateWithLifecycle()
+    val followedSubs by viewModel.followedSubs.collectAsStateWithLifecycle()
+    var filtersFor by remember { mutableStateOf<String?>(null) }
+    followedSubs[filtersFor]?.let { sub ->
+        ChannelFiltersDialog(sub, { s, mn, mx, w -> viewModel.setChannelFilters(sub.id, s, mn, mx, w) }, { filtersFor = null })
+    }
     val canonicalByPage by viewModel.canonicalByPage.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -361,6 +366,7 @@ fun YouTubeScreen(
                     followBusy = followBusy,
                     canonicalByPage = canonicalByPage,
                     onToggleFollow = viewModel::toggleFollow,
+                    onEditFilters = { filtersFor = it },
                 )
             }
         }
@@ -416,6 +422,7 @@ internal fun YouTubeContent(
     followBusy: String? = null,
     canonicalByPage: Map<String, String> = emptyMap(),
     onToggleFollow: (String) -> Unit = {},
+    onEditFilters: (String) -> Unit = {},
     onOpenRelated: (YouTubeSearchResult) -> Unit = {},
     onAddToQueue: (YouTubeSearchResult) -> Unit = {},
     onClosePreview: () -> Unit = {},
@@ -436,7 +443,7 @@ internal fun YouTubeContent(
         when (state) {
             YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew)
             YouTubeUi.Resolving -> Skeleton()
-            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, resultsList, onDownloadResult, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow)
+            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, resultsList, onDownloadResult, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
             is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview)
             is YouTubeUi.Playlist -> PlaylistState(state, onReset, onToggle, onSelectAll, onQuality, onDownloadPlaylist, onCancelBatch, onChannel)
             is YouTubeUi.Error -> MessageState(
@@ -535,6 +542,7 @@ private fun ResultsState(
     followBusy: String?,
     canonicalByPage: Map<String, String>,
     onToggleFollow: (String) -> Unit,
+    onEditFilters: (String) -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     val followFocus = remember { FocusRequester() }
@@ -591,6 +599,7 @@ private fun ResultsState(
                 val followBusy = followBusy == channelUrl
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(r.query, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+                    if (following && canonical != null) TextButton(onClick = { onEditFilters(canonical) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_channel_filters)) }
                     val btnMod = Modifier.heightIn(min = 48.dp).focusRequester(followFocus)
                         .focusProperties { down = if (r.items.isEmpty()) FocusRequester.Default else firstRow }
                     val label: @Composable () -> Unit = {

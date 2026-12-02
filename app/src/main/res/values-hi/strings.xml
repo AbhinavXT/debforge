@@ -1260,6 +1260,11 @@
     <string name="export_subs_failed">वह फ़ाइल सहेजी नहीं जा सकी।</string>
     <string name="yt_new">नया</string>
     <string name="yt_new_mark_seen">सभी देखे हुए मार्क करें</string>
+    <string name="yt_channel_filters">फ़िल्टर</string>
+    <string name="yt_filter_hide_shorts">Shorts छिपाएँ</string>
+    <string name="yt_filter_min">सबसे छोटा (मिनट)</string>
+    <string name="yt_filter_max">सबसे लंबा (मिनट)</string>
+    <string name="yt_filter_title">शीर्षक में होना चाहिए</string>
     <string name="yt_new_caught_up">आप सब देख चुके हैं</string>
     <string name="set_following">फ़ॉलो किए गए</string>
     <string name="set_following_none">अभी कुछ नहीं। लाइब्रेरी में कोई शो या YouTube टैब में कोई चैनल फ़ॉलो करें।</string>

@@ -1260,6 +1260,11 @@
     <string name="export_subs_failed">Dosya kaydedilemedi.</string>
     <string name="yt_new">Yeni</string>
     <string name="yt_new_mark_seen">Tümünü görüldü işaretle</string>
+    <string name="yt_channel_filters">Filtreler</string>
+    <string name="yt_filter_hide_shorts">Shorts videolarını gizle</string>
+    <string name="yt_filter_min">En kısa (dakika)</string>
+    <string name="yt_filter_max">En uzun (dakika)</string>
+    <string name="yt_filter_title">Başlık şunu içermeli</string>
     <string name="yt_new_caught_up">Hepsini gördünüz</string>
     <string name="set_following">Takip edilenler</string>
     <string name="set_following_none">Henüz yok. Kitaplıkta bir diziyi veya YouTube sekmesinde bir kanalı takip et.</string>

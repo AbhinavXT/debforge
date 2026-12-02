@@ -1260,6 +1260,11 @@
     <string name="export_subs_failed">ती फाइल जतन करता आली नाही.</string>
     <string name="yt_new">नवीन</string>
     <string name="yt_new_mark_seen">सर्व पाहिलेले म्हणून चिन्हांकित करा</string>
+    <string name="yt_channel_filters">फिल्टर</string>
+    <string name="yt_filter_hide_shorts">Shorts लपवा</string>
+    <string name="yt_filter_min">सर्वात लहान (मिनिटे)</string>
+    <string name="yt_filter_max">सर्वात मोठा (मिनिटे)</string>
+    <string name="yt_filter_title">शीर्षकात असणे आवश्यक</string>
     <string name="yt_new_caught_up">तुम्ही सर्व पाहिले आहे</string>
     <string name="set_following">फॉलो केलेले</string>
     <string name="set_following_none">अजून काही नाही. लायब्ररीत एखादा शो किंवा YouTube टॅबमध्ये एखादे चॅनल फॉलो करा.</string>

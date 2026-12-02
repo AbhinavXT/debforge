@@ -1260,6 +1260,11 @@
     <string name="export_subs_failed">ఆ ఫైల్‌ను సేవ్ చేయలేకపోయాం.</string>
     <string name="yt_new">కొత్త</string>
     <string name="yt_new_mark_seen">అన్నీ చూసినవిగా గుర్తించండి</string>
+    <string name="yt_channel_filters">ఫిల్టర్లు</string>
+    <string name="yt_filter_hide_shorts">Shorts దాచు</string>
+    <string name="yt_filter_min">తక్కువ నిడివి (నిమిషాలు)</string>
+    <string name="yt_filter_max">ఎక్కువ నిడివి (నిమిషాలు)</string>
+    <string name="yt_filter_title">శీర్షికలో ఉండాలి</string>
     <string name="yt_new_caught_up">మీరు అన్నీ చూసేశారు</string>
     <string name="set_following">ఫాలో అవుతున్నవి</string>
     <string name="set_following_none">ఇంకా ఏమీ లేదు. లైబ్రరీలో ఒక షోను లేదా YouTube ట్యాబ్‌లో ఒక ఛానల్‌ను ఫాలో చేయండి.</string>

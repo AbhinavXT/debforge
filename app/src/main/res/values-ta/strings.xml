@@ -1260,6 +1260,11 @@
     <string name="export_subs_failed">அந்தக் கோப்பைச் சேமிக்க முடியவில்லை.</string>
     <string name="yt_new">புதியது</string>
     <string name="yt_new_mark_seen">அனைத்தையும் பார்த்ததாகக் குறி</string>
+    <string name="yt_channel_filters">வடிகட்டிகள்</string>
+    <string name="yt_filter_hide_shorts">Shorts-ஐ மறை</string>
+    <string name="yt_filter_min">குறைந்தபட்ச நீளம் (நிமிடங்கள்)</string>
+    <string name="yt_filter_max">அதிகபட்ச நீளம் (நிமிடங்கள்)</string>
+    <string name="yt_filter_title">தலைப்பில் இருக்க வேண்டியது</string>
     <string name="yt_new_caught_up">அனைத்தையும் பார்த்துவிட்டீர்கள்</string>
     <string name="set_following">பின்தொடர்பவை</string>
     <string name="set_following_none">இன்னும் எதுவும் இல்லை. நூலகத்தில் ஒரு நிகழ்ச்சியை அல்லது YouTube தாவலில் ஒரு சேனலைப் பின்தொடரவும்.</string>
