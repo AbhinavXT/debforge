@@ -242,6 +242,21 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Writes the followed channels (not podcasts) to [uri] as a Takeout subscriptions.csv; the result arrives as a toast. */
+    fun exportSubscriptions(uri: android.net.Uri) {
+        appScope.launch {
+            val rows = channels.value.mapNotNull { c -> com.abhinavxt.debforge.domain.SubscriptionExport.channelId(c.url)?.let { c.url to c.title } }
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    appContext.contentResolver.openOutputStream(uri, "wt")?.use { it.write(com.abhinavxt.debforge.domain.SubscriptionExport.csv(rows).toByteArray()) } ?: error("no stream")
+                }
+                toast(appContext.getString(com.abhinavxt.debforge.R.string.export_subs_done, rows.size))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+                toast(appContext.getString(com.abhinavxt.debforge.R.string.export_subs_failed))
+            }
+        }
+    }
+
     private suspend fun toast(msg: String) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
         android.widget.Toast.makeText(appContext, msg, android.widget.Toast.LENGTH_LONG).show()
     }

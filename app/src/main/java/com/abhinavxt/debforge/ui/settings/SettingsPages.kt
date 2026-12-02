@@ -219,6 +219,18 @@ private fun LazyListScope.homeItems(viewModel: SettingsViewModel, actions: Setti
                 onClick = { pickSubs.launch(arrayOf("*/*")) }
             )
             RowDivider()
+            val saveSubs = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
+            ) { uri ->
+                if (uri != null) viewModel.exportSubscriptions(uri)
+            }
+            SettingRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.export_subs),
+                subtitle = stringResource(R.string.export_subs_hint),
+                onClick = { saveSubs.launch("subscriptions.csv") }
+            )
+            RowDivider()
             TmdbKeyRow(
                 hasUserKey = tmdbKey.isNotBlank(),
                 enabled = postersEnabled,

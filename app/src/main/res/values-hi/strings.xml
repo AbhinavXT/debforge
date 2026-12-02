@@ -1254,6 +1254,10 @@
         <item quantity="other">%d चैनल आयात हो रहे हैं…</item>
     </plurals>
     <string name="import_subs_result">आयात किए गए %1$d, पहले से फ़ॉलो किए गए %2$d, विफल %3$d।</string>
+    <string name="export_subs">YouTube सदस्यताएँ निर्यात करें</string>
+    <string name="export_subs_hint">आप जिन चैनलों को फ़ॉलो करते हैं उन्हें subscriptions.csv फ़ाइल में सहेजें।</string>
+    <string name="export_subs_done">%1$d चैनल निर्यात हुए</string>
+    <string name="export_subs_failed">वह फ़ाइल सहेजी नहीं जा सकी।</string>
     <string name="yt_new">नया</string>
     <string name="yt_new_mark_seen">सभी देखे हुए मार्क करें</string>
     <string name="set_following">फ़ॉलो किए गए</string>

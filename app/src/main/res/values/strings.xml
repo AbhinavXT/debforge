@@ -1256,6 +1256,10 @@
         <item quantity="other">Importing %d channels…</item>
     </plurals>
     <string name="import_subs_result">Imported %1$d, already followed %2$d, failed %3$d.</string>
+    <string name="export_subs">Export YouTube subscriptions</string>
+    <string name="export_subs_hint">Save the channels you follow as a subscriptions.csv file.</string>
+    <string name="export_subs_done">Exported %1$d channels</string>
+    <string name="export_subs_failed">Couldn\'t save that file.</string>
     <string name="yt_new">New</string>
     <string name="yt_new_mark_seen">Mark all seen</string>
     <string name="set_following">Following</string>

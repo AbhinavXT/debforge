@@ -1358,6 +1358,10 @@
         <item quantity="other">Импорт %d канала…</item>
     </plurals>
     <string name="import_subs_result">Импортировано: %1$d, уже в подписках: %2$d, ошибок: %3$d.</string>
+    <string name="export_subs">Экспорт подписок YouTube</string>
+    <string name="export_subs_hint">Сохраняет отслеживаемые каналы в файл subscriptions.csv.</string>
+    <string name="export_subs_done">Экспортировано каналов: %1$d</string>
+    <string name="export_subs_failed">Не удалось сохранить файл.</string>
     <string name="yt_new">Новое</string>
     <string name="yt_new_mark_seen">Отметить всё просмотренным</string>
     <string name="set_following">Подписки</string>

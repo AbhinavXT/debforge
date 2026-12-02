@@ -1254,6 +1254,10 @@
         <item quantity="other">%d ఛానెల్‌లు దిగుమతి అవుతున్నాయి…</item>
     </plurals>
     <string name="import_subs_result">దిగుమతి అయినవి %1$d, ఇప్పటికే ఫాలో అవుతున్నవి %2$d, విఫలమైనవి %3$d.</string>
+    <string name="export_subs">YouTube సబ్‌స్క్రిప్షన్‌లను ఎగుమతి చేయండి</string>
+    <string name="export_subs_hint">మీరు ఫాలో అవుతున్న ఛానెల్‌లను subscriptions.csv ఫైల్‌గా సేవ్ చేయండి.</string>
+    <string name="export_subs_done">%1$d ఛానెల్‌లు ఎగుమతి అయ్యాయి</string>
+    <string name="export_subs_failed">ఆ ఫైల్‌ను సేవ్ చేయలేకపోయాం.</string>
     <string name="yt_new">కొత్త</string>
     <string name="yt_new_mark_seen">అన్నీ చూసినవిగా గుర్తించండి</string>
     <string name="set_following">ఫాలో అవుతున్నవి</string>

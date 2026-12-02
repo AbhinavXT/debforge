@@ -1254,6 +1254,10 @@
         <item quantity="other">%d Kanäle werden importiert…</item>
     </plurals>
     <string name="import_subs_result">Importiert: %1$d, bereits gefolgt: %2$d, fehlgeschlagen: %3$d.</string>
+    <string name="export_subs">YouTube-Abos exportieren</string>
+    <string name="export_subs_hint">Speichert die gefolgten Kanäle als Datei subscriptions.csv.</string>
+    <string name="export_subs_done">%1$d Kanäle exportiert</string>
+    <string name="export_subs_failed">Die Datei konnte nicht gespeichert werden.</string>
     <string name="yt_new">Neu</string>
     <string name="yt_new_mark_seen">Alle als gesehen markieren</string>
     <string name="set_following">Gefolgt</string>
