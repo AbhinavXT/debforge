@@ -153,6 +153,13 @@
     <string name="dl_cd_play">Putar %1$s</string>
     <string name="dl_cd_open">Buka %1$s</string>
     <string name="dl_cd_more">Tindakan lain untuk %1$s</string>
+    <string name="dl_select">Pilih</string>
+    <string name="dl_stop">Hentikan</string>
+    <string name="dl_stop_all">Hentikan semua</string>
+    <string name="dl_delete">Hapus</string>
+    <string name="dl_delete_all">Hapus semua</string>
+    <string name="dl_delete_title">Hapus unduhan?</string>
+    <string name="dl_delete_body">Hapus %1$s dari Unduhan, termasuk data yang sebagian terunduh? Tindakan ini tidak dapat dibatalkan.</string>
     <string name="wait_network">Menunggu jaringan</string>
     <string name="wait_wifi">Menunggu Wi-Fi</string>
     <string name="wait_charger">Menunggu pengisi daya</string>

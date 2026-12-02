@@ -157,6 +157,13 @@
     <string name="dl_cd_play">Lire %1$s</string>
     <string name="dl_cd_open">Ouvrir %1$s</string>
     <string name="dl_cd_more">Plus d\'actions pour %1$s</string>
+    <string name="dl_select">Sélectionner</string>
+    <string name="dl_stop">Arrêter</string>
+    <string name="dl_stop_all">Tout arrêter</string>
+    <string name="dl_delete">Supprimer</string>
+    <string name="dl_delete_all">Tout supprimer</string>
+    <string name="dl_delete_title">Supprimer les téléchargements ?</string>
+    <string name="dl_delete_body">Supprimer %1$s des téléchargements, y compris les données partielles ? Cette action est irréversible.</string>
     <string name="wait_network">En attente du réseau</string>
     <string name="wait_wifi">En attente du Wi-Fi</string>
     <string name="wait_charger">En attente du chargeur</string>

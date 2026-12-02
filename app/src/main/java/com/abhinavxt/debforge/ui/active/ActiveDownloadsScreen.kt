@@ -43,7 +43,21 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Share
 import android.widget.Toast
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.abhinavxt.debforge.ui.pluralRes
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
@@ -82,6 +96,7 @@ import com.abhinavxt.debforge.ui.components.IconBadge
 import com.abhinavxt.debforge.ui.components.MessageState
 import com.abhinavxt.debforge.ui.components.ScreenHeader
 
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, viewModel: ActiveDownloadsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -94,14 +109,88 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
     val running = grouped[DownloadState.DOWNLOADING].orEmpty()
     val totalSpeed = running.filterNot { it.waitingForNetwork || it.finishing }.sumOf { it.bytesPerSecond.coerceAtLeast(0) }
 
+    // Multi-select, as in the Library. Empty = not selecting.
+    var selectedRaw by remember { mutableStateOf(setOf<String>()) }
+    val selected = remember(state.rows, selectedRaw) { liveSelection(state.rows, selectedRaw) }
+    val selecting = selected.isNotEmpty()
+    var menu by remember { mutableStateOf(false) }
+    // Pending delete confirmation: ids to cancel.
+    var confirmDelete by remember { mutableStateOf<Set<String>?>(null) }
+    BackHandler(enabled = selecting) { selectedRaw = emptySet() }
+    val toggle = { id: String -> selectedRaw = if (id in selected) selected - id else selected + id }
+
     Scaffold(
         topBar = {
-            ScreenHeader(
-                title = stringResource(R.string.tab_downloads),
-                subtitle = if (totalSpeed > 0) "↓ ${formatSpeed(totalSpeed)}" else null
-            ) { HeaderNavActions(onOpenSettings) }
+            if (selecting) {
+                TopAppBar(
+                    title = {
+                        val full = stringResource(R.string.browse_selected, selected.size)
+                        Text(selected.size.toString(), maxLines = 1, modifier = Modifier.semantics { contentDescription = full })
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        titleContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ),
+                    navigationIcon = {
+                        IconButton(onClick = { selectedRaw = emptySet() }) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browse_cancel_selection))
+                        }
+                    },
+                    actions = {
+                        if (selected.size < state.rows.size) {
+                            IconButton(onClick = { selectedRaw = state.rows.map { it.id }.toSet() }) {
+                                Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.browse_select_all))
+                            }
+                        }
+                        val stoppable = idsToStop(state.rows, selected)
+                        if (stoppable.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.stop(stoppable); selectedRaw = emptySet() }) {
+                                Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.dl_stop))
+                            }
+                        }
+                        IconButton(onClick = { confirmDelete = selected }) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.dl_delete))
+                        }
+                    }
+                )
+            } else {
+                ScreenHeader(
+                    title = stringResource(R.string.tab_downloads),
+                    subtitle = if (totalSpeed > 0) "↓ ${formatSpeed(totalSpeed)}" else null
+                ) {
+                    if (!state.isEmpty) {
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.browse_more_actions))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.dl_select)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Checklist, contentDescription = null) },
+                                    onClick = { menu = false; selectedRaw = state.rows.map { it.id }.toSet() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.dl_stop_all)) },
+                                    leadingIcon = { Icon(Icons.Rounded.Stop, contentDescription = null) },
+                                    onClick = { menu = false; viewModel.stopAll() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.dl_delete_all)) },
+                                    leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
+                                    onClick = { menu = false; confirmDelete = state.rows.map { it.id }.toSet() }
+                                )
+                            }
+                        }
+                    }
+                    HeaderNavActions(onOpenSettings)
+                }
+            }
         }
     ) { padding ->
+        confirmDelete?.let { ids ->
+            DeleteDialog(ids, onConfirm = { viewModel.delete(ids); confirmDelete = null; selectedRaw = emptySet() }, onDismiss = { confirmDelete = null })
+        }
         if (state.isEmpty) {
             MessageState(
                 icon = Icons.Rounded.Download,
@@ -131,17 +220,47 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
                 item(key = "header-$sectionState", contentType = "header") { Box(Modifier.animateItem()) { SectionHeader(sectionState.title(), rows.size) } }
                 items(rows, key = { it.id }, contentType = { sectionState }) { row ->
                     val m = Modifier.animateItem()
-                    when (sectionState) {
-                        DownloadState.DOWNLOADING -> DownloadingRow(row, viewModel, m)
-                        DownloadState.QUEUED -> QueuedRow(row, viewModel, m)
-                        DownloadState.PAUSED -> PausedRow(row, viewModel, m)
-                        DownloadState.FAILED -> FailedRow(row, viewModel, m)
-                        DownloadState.COMPLETED -> Unit
+                    // Long-press selects; while selecting an overlay turns taps (and the OK key) into toggles.
+                    Box(Modifier.combinedClickable(onClick = {}, onLongClick = { selectedRaw = selected + row.id })) {
+                        when (sectionState) {
+                            DownloadState.DOWNLOADING -> DownloadingRow(row, viewModel, m)
+                            DownloadState.QUEUED -> QueuedRow(row, viewModel, m)
+                            DownloadState.PAUSED -> PausedRow(row, viewModel, m)
+                            DownloadState.FAILED -> FailedRow(row, viewModel, m)
+                            DownloadState.COMPLETED -> Unit
+                        }
+                        if (selecting) {
+                            val picked = row.id in selected
+                            val label = stringResource(R.string.browse_selected_cd)
+                            Box(
+                                Modifier.matchParentSize().padding(horizontal = 12.dp, vertical = 4.dp)
+                                    .clip(MaterialTheme.shapes.large)
+                                    .background(if (picked) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f) else Color.Transparent)
+                                    .semantics { if (picked) contentDescription = label }
+                                    .clickable { toggle(row.id) },
+                                contentAlignment = Alignment.TopEnd
+                            ) {
+                                if (picked) Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun DeleteDialog(ids: Set<String>, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val label = pluralRes(R.plurals.n_files, ids.size, ids.size)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(stringResource(R.string.dl_delete_title)) },
+        text = { Text(stringResource(R.string.dl_delete_body, label)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.dl_delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+    )
 }
 
 private val SECTION_ORDER = listOf(

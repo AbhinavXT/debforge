@@ -155,6 +155,13 @@
     <string name="dl_cd_play">%1$s öğesini oynat</string>
     <string name="dl_cd_open">%1$s öğesini aç</string>
     <string name="dl_cd_more">%1$s için diğer işlemler</string>
+    <string name="dl_select">Seç</string>
+    <string name="dl_stop">Durdur</string>
+    <string name="dl_stop_all">Tümünü durdur</string>
+    <string name="dl_delete">Sil</string>
+    <string name="dl_delete_all">Tümünü sil</string>
+    <string name="dl_delete_title">İndirmeler silinsin mi?</string>
+    <string name="dl_delete_body">%1$s, kısmen indirilen veriler dahil indirmelerden silinsin mi? Bu geri alınamaz.</string>
     <string name="wait_network">Ağ bekleniyor</string>
     <string name="wait_wifi">Wi-Fi bekleniyor</string>
     <string name="wait_charger">Şarj cihazı bekleniyor</string>

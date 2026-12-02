@@ -155,6 +155,13 @@
     <string name="dl_cd_play">%1$s चलाएँ</string>
     <string name="dl_cd_open">%1$s खोलें</string>
     <string name="dl_cd_more">%1$s के और विकल्प</string>
+    <string name="dl_select">चुनें</string>
+    <string name="dl_stop">रोकें</string>
+    <string name="dl_stop_all">सभी रोकें</string>
+    <string name="dl_delete">हटाएँ</string>
+    <string name="dl_delete_all">सभी हटाएँ</string>
+    <string name="dl_delete_title">डाउनलोड हटाएँ?</string>
+    <string name="dl_delete_body">डाउनलोड से %1$s हटाएँ, आंशिक रूप से डाउनलोड किया गया डेटा भी? इसे वापस नहीं किया जा सकता।</string>
     <string name="wait_network">नेटवर्क का इंतज़ार</string>
     <string name="wait_wifi">वाई-फ़ाई का इंतज़ार</string>
     <string name="wait_charger">चार्जर का इंतज़ार</string>

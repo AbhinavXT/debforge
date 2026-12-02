@@ -159,6 +159,13 @@
     <string name="dl_cd_play">Воспроизвести %1$s</string>
     <string name="dl_cd_open">Открыть %1$s</string>
     <string name="dl_cd_more">Другие действия для %1$s</string>
+    <string name="dl_select">Выбрать</string>
+    <string name="dl_stop">Остановить</string>
+    <string name="dl_stop_all">Остановить все</string>
+    <string name="dl_delete">Удалить</string>
+    <string name="dl_delete_all">Удалить все</string>
+    <string name="dl_delete_title">Удалить загрузки?</string>
+    <string name="dl_delete_body">Удалить %1$s из загрузок вместе с частично скачанными данными? Это нельзя отменить.</string>
     <string name="wait_network">Ожидание сети</string>
     <string name="wait_wifi">Ожидание Wi-Fi</string>
     <string name="wait_charger">Ожидание зарядки</string>

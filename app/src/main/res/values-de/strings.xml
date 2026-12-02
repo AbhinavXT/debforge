@@ -155,6 +155,13 @@
     <string name="dl_cd_play">%1$s abspielen</string>
     <string name="dl_cd_open">%1$s öffnen</string>
     <string name="dl_cd_more">Weitere Aktionen für %1$s</string>
+    <string name="dl_select">Auswählen</string>
+    <string name="dl_stop">Stoppen</string>
+    <string name="dl_stop_all">Alle stoppen</string>
+    <string name="dl_delete">Löschen</string>
+    <string name="dl_delete_all">Alle löschen</string>
+    <string name="dl_delete_title">Downloads löschen?</string>
+    <string name="dl_delete_body">%1$s aus den Downloads löschen, einschließlich teilweise geladener Daten? Das lässt sich nicht rückgängig machen.</string>
     <string name="wait_network">Warte auf Netzwerk</string>
     <string name="wait_wifi">Warte auf WLAN</string>
     <string name="wait_charger">Warte auf Ladegerät</string>

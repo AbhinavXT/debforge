@@ -157,6 +157,13 @@
     <string name="dl_cd_play">Reproduzir %1$s</string>
     <string name="dl_cd_open">Abrir %1$s</string>
     <string name="dl_cd_more">Mais ações para %1$s</string>
+    <string name="dl_select">Selecionar</string>
+    <string name="dl_stop">Parar</string>
+    <string name="dl_stop_all">Parar tudo</string>
+    <string name="dl_delete">Excluir</string>
+    <string name="dl_delete_all">Excluir tudo</string>
+    <string name="dl_delete_title">Excluir downloads?</string>
+    <string name="dl_delete_body">Excluir %1$s dos downloads, incluindo dados parciais? Isso não pode ser desfeito.</string>
     <string name="wait_network">Aguardando conexão</string>
     <string name="wait_wifi">Aguardando Wi-Fi</string>
     <string name="wait_charger">Aguardando carregador</string>

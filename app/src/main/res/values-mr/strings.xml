@@ -155,6 +155,13 @@
     <string name="dl_cd_play">%1$s प्ले करा</string>
     <string name="dl_cd_open">%1$s उघडा</string>
     <string name="dl_cd_more">%1$s साठी आणखी क्रिया</string>
+    <string name="dl_select">निवडा</string>
+    <string name="dl_stop">थांबवा</string>
+    <string name="dl_stop_all">सर्व थांबवा</string>
+    <string name="dl_delete">हटवा</string>
+    <string name="dl_delete_all">सर्व हटवा</string>
+    <string name="dl_delete_title">डाउनलोड हटवायचे?</string>
+    <string name="dl_delete_body">डाउनलोडमधून %1$s हटवायचे, अंशतः डाउनलोड केलेल्या डेटासह? हे पूर्ववत करता येणार नाही.</string>
     <string name="wait_network">नेटवर्कची वाट पाहत आहे</string>
     <string name="wait_wifi">Wi-Fi ची वाट पाहत आहे</string>
     <string name="wait_charger">चार्जरची वाट पाहत आहे</string>

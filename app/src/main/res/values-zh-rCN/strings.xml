@@ -153,6 +153,13 @@
     <string name="dl_cd_play">播放 %1$s</string>
     <string name="dl_cd_open">打开 %1$s</string>
     <string name="dl_cd_more">%1$s 的更多操作</string>
+    <string name="dl_select">选择</string>
+    <string name="dl_stop">停止</string>
+    <string name="dl_stop_all">全部停止</string>
+    <string name="dl_delete">删除</string>
+    <string name="dl_delete_all">全部删除</string>
+    <string name="dl_delete_title">删除下载？</string>
+    <string name="dl_delete_body">从下载中删除%1$s，包括已部分下载的数据？此操作无法撤销。</string>
     <string name="wait_network">正在等待网络</string>
     <string name="wait_wifi">正在等待 Wi-Fi</string>
     <string name="wait_charger">正在等待充电</string>

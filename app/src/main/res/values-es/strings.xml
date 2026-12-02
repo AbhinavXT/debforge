@@ -157,6 +157,13 @@
     <string name="dl_cd_play">Reproducir %1$s</string>
     <string name="dl_cd_open">Abrir %1$s</string>
     <string name="dl_cd_more">Más acciones para %1$s</string>
+    <string name="dl_select">Seleccionar</string>
+    <string name="dl_stop">Detener</string>
+    <string name="dl_stop_all">Detener todo</string>
+    <string name="dl_delete">Eliminar</string>
+    <string name="dl_delete_all">Eliminar todo</string>
+    <string name="dl_delete_title">¿Eliminar descargas?</string>
+    <string name="dl_delete_body">¿Eliminar %1$s de Descargas, incluidos los datos parciales? No se puede deshacer.</string>
     <string name="wait_network">Esperando conexión</string>
     <string name="wait_wifi">Esperando Wi-Fi</string>
     <string name="wait_charger">Esperando el cargador</string>

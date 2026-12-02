@@ -155,6 +155,13 @@
     <string name="dl_cd_play">%1$s-ஐ இயக்கு</string>
     <string name="dl_cd_open">%1$s-ஐத் திற</string>
     <string name="dl_cd_more">%1$s-க்கான மேலும் செயல்கள்</string>
+    <string name="dl_select">தேர்ந்தெடு</string>
+    <string name="dl_stop">நிறுத்து</string>
+    <string name="dl_stop_all">அனைத்தையும் நிறுத்து</string>
+    <string name="dl_delete">நீக்கு</string>
+    <string name="dl_delete_all">அனைத்தையும் நீக்கு</string>
+    <string name="dl_delete_title">பதிவிறக்கங்களை நீக்கவா?</string>
+    <string name="dl_delete_body">பதிவிறக்கங்களிலிருந்து %1$s ஐ, பகுதியாக பதிவிறக்கிய தரவுடன் நீக்கவா? இதை மீட்க முடியாது.</string>
     <string name="wait_network">நெட்வொர்க்கிற்காகக் காத்திருக்கிறது</string>
     <string name="wait_wifi">Wi-Fi-க்காகக் காத்திருக்கிறது</string>
     <string name="wait_charger">சார்ஜருக்காகக் காத்திருக்கிறது</string>

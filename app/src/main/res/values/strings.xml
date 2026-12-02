@@ -156,6 +156,13 @@
     <string name="dl_cd_play">Play %1$s</string>
     <string name="dl_cd_open">Open %1$s</string>
     <string name="dl_cd_more">More actions for %1$s</string>
+    <string name="dl_select">Select</string>
+    <string name="dl_stop">Stop</string>
+    <string name="dl_stop_all">Stop all</string>
+    <string name="dl_delete">Delete</string>
+    <string name="dl_delete_all">Delete all</string>
+    <string name="dl_delete_title">Delete downloads?</string>
+    <string name="dl_delete_body">Delete %1$s from Downloads, including partly downloaded data? This can\'t be undone.</string>
     <string name="wait_network">Waiting for network</string>
     <string name="wait_wifi">Waiting for Wi-Fi</string>
     <string name="wait_charger">Waiting for charger</string>

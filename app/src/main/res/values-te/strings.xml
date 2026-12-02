@@ -155,6 +155,13 @@
     <string name="dl_cd_play">%1$s ను ప్లే చేయి</string>
     <string name="dl_cd_open">%1$s ను తెరువు</string>
     <string name="dl_cd_more">%1$s కోసం మరిన్ని చర్యలు</string>
+    <string name="dl_select">ఎంచుకోండి</string>
+    <string name="dl_stop">ఆపండి</string>
+    <string name="dl_stop_all">అన్నీ ఆపండి</string>
+    <string name="dl_delete">తొలగించండి</string>
+    <string name="dl_delete_all">అన్నీ తొలగించండి</string>
+    <string name="dl_delete_title">డౌన్‌లోడ్‌లను తొలగించాలా?</string>
+    <string name="dl_delete_body">డౌన్‌లోడ్‌ల నుండి %1$s ను, పాక్షికంగా డౌన్‌లోడ్ అయిన డేటాతో సహా తొలగించాలా? దీన్ని వెనక్కి తీసుకోలేరు.</string>
     <string name="wait_network">నెట్‌వర్క్ కోసం వేచి ఉంది</string>
     <string name="wait_wifi">Wi-Fi కోసం వేచి ఉంది</string>
     <string name="wait_charger">ఛార్జర్ కోసం వేచి ఉంది</string>

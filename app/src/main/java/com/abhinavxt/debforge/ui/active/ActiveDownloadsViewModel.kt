@@ -54,6 +54,14 @@ data class ActiveUiState(
         get() = rows.groupBy { it.entity.state }
 }
 
+/** Ids a bulk Stop acts on: selected rows still running or waiting (paused and failed ones have nothing to stop). */
+fun idsToStop(rows: List<ActiveRow>, selected: Set<String>): List<String> =
+    rows.filter { it.id in selected && (it.entity.state == DownloadState.DOWNLOADING || it.entity.state == DownloadState.QUEUED) }.map { it.id }
+
+/** The selection that still exists in [rows] (a finished or cancelled download drops out of it). */
+fun liveSelection(rows: List<ActiveRow>, selected: Set<String>): Set<String> =
+    if (selected.isEmpty()) selected else rows.mapTo(HashSet()) { it.id }.intersect(selected)
+
 @HiltViewModel
 class ActiveDownloadsViewModel @Inject constructor(
     private val downloadDao: DownloadDao,
@@ -104,4 +112,9 @@ class ActiveDownloadsViewModel @Inject constructor(
     fun cancel(id: String) { viewModelScope.launch { controller.cancel(id) } }
 
     fun retry(id: String) { viewModelScope.launch { controller.retry(id) } }
+
+    fun stop(ids: List<String>) { ids.forEach { controller.pause(it) } }
+    fun stopAll() { viewModelScope.launch { controller.pauseAll() } }
+    /** Same path as the per-item cancel: removes the job and its partial files. */
+    fun delete(ids: Collection<String>) { ids.forEach { controller.cancel(it) } }
 }
