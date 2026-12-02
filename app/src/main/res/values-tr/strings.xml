@@ -1247,12 +1247,12 @@
     <string name="import_subs">YouTube aboneliklerini içe aktar</string>
     <string name="import_subs_hint">Google Takeout dışa aktarımındaki abonelikler dosyasını seç.</string>
     <string name="import_subs_none">Bu dosyada kanal bulunamadı.</string>
-    <string name="import_subs_nothing_new">Bu kanalları zaten takip ediyorsun.</string>
     <string name="import_subs_failed">Dosya okunamadı.</string>
-    <plurals name="import_subs_done">
-        <item quantity="one">%d kanal içe aktarıldı.</item>
-        <item quantity="other">%d kanal içe aktarıldı.</item>
+    <plurals name="import_subs_start">
+        <item quantity="one">%d kanal içe aktarılıyor…</item>
+        <item quantity="other">%d kanal içe aktarılıyor…</item>
     </plurals>
+    <string name="import_subs_result">İçe aktarılan %1$d, zaten takip edilen %2$d, başarısız %3$d.</string>
     <string name="yt_new">Yeni</string>
     <string name="yt_new_mark_seen">Tümünü görüldü işaretle</string>
     <string name="set_following">Takip edilenler</string>

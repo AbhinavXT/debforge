@@ -1247,12 +1247,12 @@
     <string name="import_subs">YouTube सदस्यता आयात करा</string>
     <string name="import_subs_hint">Google Takeout एक्सपोर्टमधील सदस्यता फाइल निवडा.</string>
     <string name="import_subs_none">त्या फाइलमध्ये कोणतेही चॅनेल सापडले नाहीत.</string>
-    <string name="import_subs_nothing_new">हे चॅनेल आधीच फॉलो केले आहेत.</string>
     <string name="import_subs_failed">ती फाइल वाचता आली नाही.</string>
-    <plurals name="import_subs_done">
-        <item quantity="one">%d चॅनेल आयात केले.</item>
-        <item quantity="other">%d चॅनेल आयात केले.</item>
+    <plurals name="import_subs_start">
+        <item quantity="one">%d चॅनेल आयात होत आहे…</item>
+        <item quantity="other">%d चॅनेल आयात होत आहेत…</item>
     </plurals>
+    <string name="import_subs_result">आयात केले %1$d, आधीच फॉलो केलेले %2$d, अयशस्वी %3$d.</string>
     <string name="yt_new">नवीन</string>
     <string name="yt_new_mark_seen">सर्व पाहिलेले म्हणून चिन्हांकित करा</string>
     <string name="set_following">फॉलो केलेले</string>

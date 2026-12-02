@@ -1247,12 +1247,12 @@
     <string name="import_subs">YouTube సబ్‌స్క్రిప్షన్‌లను దిగుమతి చేయండి</string>
     <string name="import_subs_hint">Google Takeout ఎగుమతిలోని సబ్‌స్క్రిప్షన్ ఫైల్‌ను ఎంచుకోండి.</string>
     <string name="import_subs_none">ఆ ఫైల్‌లో ఛానెల్‌లు ఏవీ దొరకలేదు.</string>
-    <string name="import_subs_nothing_new">ఈ ఛానెల్‌లను ఇప్పటికే ఫాలో అవుతున్నారు.</string>
     <string name="import_subs_failed">ఆ ఫైల్‌ను చదవడం సాధ్యం కాలేదు.</string>
-    <plurals name="import_subs_done">
-        <item quantity="one">%d ఛానెల్ దిగుమతి అయింది.</item>
-        <item quantity="other">%d ఛానెల్‌లు దిగుమతి అయ్యాయి.</item>
+    <plurals name="import_subs_start">
+        <item quantity="one">%d ఛానెల్ దిగుమతి అవుతోంది…</item>
+        <item quantity="other">%d ఛానెల్‌లు దిగుమతి అవుతున్నాయి…</item>
     </plurals>
+    <string name="import_subs_result">దిగుమతి అయినవి %1$d, ఇప్పటికే ఫాలో అవుతున్నవి %2$d, విఫలమైనవి %3$d.</string>
     <string name="yt_new">కొత్త</string>
     <string name="yt_new_mark_seen">అన్నీ చూసినవిగా గుర్తించండి</string>
     <string name="set_following">ఫాలో అవుతున్నవి</string>

@@ -33,4 +33,17 @@ class SubscriptionImportTest {
         }
         assertEquals(listOf(b), SubscriptionImport.channelIds(out.toByteArray().inputStream()))
     }
+
+    @Test fun localizedZipEntryNameAndLargeNeighbour() {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            z.putNextEntry(ZipEntry("Takeout/YouTube/vídeos.json"))
+            z.write(ByteArray(12 * 1024 * 1024) { ' '.code.toByte() }) // larger than the old whole-file cap; deflates to almost nothing
+            z.closeEntry()
+            z.putNextEntry(ZipEntry("Takeout/YouTube y YouTube Music/suscripciones/suscripciones.csv"))
+            z.write("Channel Id,Channel Url,Channel Title\n$a,u,T\n".toByteArray())
+            z.closeEntry()
+        }
+        assertEquals(listOf(a), SubscriptionImport.channelIds(out.toByteArray().inputStream()))
+    }
 }

@@ -19,3 +19,8 @@ annotation class DownloadHttpClient
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ApiHttpClient
+
+/** Marks the process-lifetime CoroutineScope, for work that must outlive any screen. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ApplicationScope

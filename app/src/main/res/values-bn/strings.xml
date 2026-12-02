@@ -1247,12 +1247,12 @@
     <string name="import_subs">YouTube সাবস্ক্রিপশন ইমপোর্ট করুন</string>
     <string name="import_subs_hint">Google Takeout এক্সপোর্ট থেকে সাবস্ক্রিপশন ফাইলটি বেছে নিন।</string>
     <string name="import_subs_none">ওই ফাইলে কোনো চ্যানেল পাওয়া যায়নি।</string>
-    <string name="import_subs_nothing_new">এই চ্যানেলগুলো আগে থেকেই ফলো করা আছে।</string>
     <string name="import_subs_failed">ফাইলটি পড়া যায়নি।</string>
-    <plurals name="import_subs_done">
-        <item quantity="one">%dটি চ্যানেল ইমপোর্ট হয়েছে।</item>
-        <item quantity="other">%dটি চ্যানেল ইমপোর্ট হয়েছে।</item>
+    <plurals name="import_subs_start">
+        <item quantity="one">%dটি চ্যানেল ইমপোর্ট হচ্ছে…</item>
+        <item quantity="other">%dটি চ্যানেল ইমপোর্ট হচ্ছে…</item>
     </plurals>
+    <string name="import_subs_result">ইমপোর্ট হয়েছে %1$d, আগে থেকেই ফলো করা %2$d, ব্যর্থ %3$d।</string>
     <string name="yt_new">নতুন</string>
     <string name="yt_new_mark_seen">সব দেখা হিসেবে চিহ্নিত করুন</string>
     <string name="set_following">ফলো করা</string>

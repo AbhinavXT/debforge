@@ -1196,11 +1196,11 @@
     <string name="import_subs">导入 YouTube 订阅</string>
     <string name="import_subs_hint">选择 Google Takeout 导出中的订阅文件。</string>
     <string name="import_subs_none">该文件中没有找到频道。</string>
-    <string name="import_subs_nothing_new">这些频道已经关注。</string>
     <string name="import_subs_failed">无法读取该文件。</string>
-    <plurals name="import_subs_done">
-        <item quantity="other">已导入 %d 个频道。</item>
+    <plurals name="import_subs_start">
+        <item quantity="other">正在导入 %d 个频道…</item>
     </plurals>
+    <string name="import_subs_result">已导入 %1$d 个，已关注 %2$d 个，失败 %3$d 个。</string>
     <string name="yt_new">新</string>
     <string name="yt_new_mark_seen">全部标为已看</string>
     <string name="set_following">关注</string>

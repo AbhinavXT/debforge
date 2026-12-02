@@ -1196,11 +1196,11 @@
     <string name="import_subs">Impor langganan YouTube</string>
     <string name="import_subs_hint">Pilih file langganan dari ekspor Google Takeout.</string>
     <string name="import_subs_none">Tidak ada kanal di file itu.</string>
-    <string name="import_subs_nothing_new">Kanal-kanal itu sudah diikuti.</string>
     <string name="import_subs_failed">File tidak bisa dibaca.</string>
-    <plurals name="import_subs_done">
-        <item quantity="other">%d kanal diimpor.</item>
+    <plurals name="import_subs_start">
+        <item quantity="other">Mengimpor %d kanal…</item>
     </plurals>
+    <string name="import_subs_result">Diimpor %1$d, sudah diikuti %2$d, gagal %3$d.</string>
     <string name="yt_new">Baru</string>
     <string name="yt_new_mark_seen">Tandai semua sudah dilihat</string>
     <string name="set_following">Diikuti</string>

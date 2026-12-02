@@ -210,7 +210,7 @@ private fun LazyListScope.homeItems(viewModel: SettingsViewModel, actions: Setti
             val pickSubs = androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
             ) { uri ->
-                if (uri != null) viewModel.importSubscriptions(uri) { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+                if (uri != null) viewModel.importSubscriptions(uri)
             }
             SettingRow(
                 icon = Icons.Rounded.NotificationsActive,

@@ -56,7 +56,8 @@ class SettingsViewModel @Inject constructor(
     private val followStore: com.abhinavxt.debforge.data.follow.FollowStore,
     private val subscriptionRepo: com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository,
     private val searchSourceStore: com.abhinavxt.debforge.data.search.SearchSourceStore,
-    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
+    @com.abhinavxt.debforge.di.ApplicationScope private val appScope: kotlinx.coroutines.CoroutineScope
 ) : ViewModel() {
 
     val dynamicColor: StateFlow<Boolean> = settingsStore.dynamicColorFlow.stateIn(
@@ -220,25 +221,29 @@ class SettingsViewModel @Inject constructor(
 
     fun unfollowChannel(id: Long) = viewModelScope.launch { subscriptionRepo.unfollow(id) }
 
-    /** Follows every channel in a Takeout subscriptions file at [uri] that is not followed yet; [onDone] gets the message to show. */
-    fun importSubscriptions(uri: android.net.Uri, onDone: (String) -> Unit) = viewModelScope.launch {
-        val msg = try {
-            val ids = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                appContext.contentResolver.openInputStream(uri)?.use { com.abhinavxt.debforge.domain.SubscriptionImport.channelIds(it) }.orEmpty()
+    /** Follows every channel in a Takeout subscriptions file at [uri] that is not followed yet. Runs app-wide, so leaving Settings doesn't stop it; progress and result arrive as toasts. */
+    fun importSubscriptions(uri: android.net.Uri) {
+        appScope.launch {
+            val ids = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    appContext.contentResolver.openInputStream(uri)?.use { com.abhinavxt.debforge.domain.SubscriptionImport.channelIds(it) }.orEmpty()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+                toast(appContext.getString(com.abhinavxt.debforge.R.string.import_subs_failed)); return@launch
             }
-            if (ids.isEmpty()) appContext.getString(com.abhinavxt.debforge.R.string.import_subs_none) else {
-                var added = 0
-                // shortcut: sequential, two network calls per channel; fine for tens of channels, slow for hundreds.
-                for (id in ids) try {
-                    if (subscriptionRepo.follow(id) is com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository.FollowResult.Followed) added++
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* skip channels that can't be read */ }
-                if (added == 0) appContext.getString(com.abhinavxt.debforge.R.string.import_subs_nothing_new)
-                else appContext.resources.getQuantityString(com.abhinavxt.debforge.R.plurals.import_subs_done, added, added)
-            }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
-            appContext.getString(com.abhinavxt.debforge.R.string.import_subs_failed)
+            if (ids.isEmpty()) { toast(appContext.getString(com.abhinavxt.debforge.R.string.import_subs_none)); return@launch }
+            toast(appContext.resources.getQuantityString(com.abhinavxt.debforge.R.plurals.import_subs_start, ids.size, ids.size))
+            var added = 0; var already = 0; var failed = 0
+            // shortcut: sequential, two network calls per channel; fine for tens of channels, slow for hundreds.
+            for (id in ids) try {
+                if (subscriptionRepo.follow(id) is com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository.FollowResult.Followed) added++ else already++
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { failed++ }
+            toast(appContext.getString(com.abhinavxt.debforge.R.string.import_subs_result, added, already, failed))
         }
-        onDone(msg)
+    }
+
+    private suspend fun toast(msg: String) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        android.widget.Toast.makeText(appContext, msg, android.widget.Toast.LENGTH_LONG).show()
     }
 
     val sponsorBlock: StateFlow<Boolean> = settingsStore.sponsorBlockEnabledFlow.stateIn(

@@ -9,23 +9,27 @@ object SubscriptionImport {
     private val csvId = Regex("^\\s*\"?(UC[A-Za-z0-9_-]{22})\"?\\s*,")
     private val jsonId = Regex("\"channelId\"\\s*:\\s*\"(UC[A-Za-z0-9_-]{22})\"")
 
-    /** Distinct channel ids in file order; empty when nothing usable is found. */
+    /** Distinct channel ids in file order; empty when nothing usable is found. Zips are streamed, so a large Takeout is fine. */
     fun channelIds(input: InputStream): List<String> {
-        val bytes = input.readNBytes(MAX_BYTES)
+        val buffered = input.buffered()
+        buffered.mark(4)
+        val head = buffered.readNBytes(2)
+        buffered.reset()
         // A zip starts with "PK".
-        if (bytes.size > 3 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
+        if (head.size == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) {
             val ids = LinkedHashSet<String>()
-            ZipInputStream(bytes.inputStream()).use { zip ->
+            ZipInputStream(buffered).use { zip ->
                 generateSequence { zip.nextEntry }.forEach { e ->
                     val n = e.name.lowercase()
-                    if (!e.isDirectory && "subscription" in n && (n.endsWith(".csv") || n.endsWith(".json"))) {
+                    // Takeout localizes file names, so every csv/json entry is tried; the id patterns ignore other files.
+                    if (!e.isDirectory && (n.endsWith(".csv") || n.endsWith(".json"))) {
                         ids += parseText(zip.readNBytes(MAX_BYTES).toString(Charsets.UTF_8))
                     }
                 }
             }
             return ids.toList()
         }
-        return parseText(bytes.toString(Charsets.UTF_8))
+        return parseText(buffered.readNBytes(MAX_BYTES).toString(Charsets.UTF_8))
     }
 
     fun parseText(text: String): List<String> {

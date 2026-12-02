@@ -1349,14 +1349,14 @@
     <string name="import_subs">Импорт подписок YouTube</string>
     <string name="import_subs_hint">Выберите файл подписок из экспорта Google Takeout.</string>
     <string name="import_subs_none">В этом файле не найдено каналов.</string>
-    <string name="import_subs_nothing_new">Вы уже подписаны на эти каналы.</string>
     <string name="import_subs_failed">Не удалось прочитать файл.</string>
-    <plurals name="import_subs_done">
-        <item quantity="one">Импортирован %d канал.</item>
-        <item quantity="few">Импортировано %d канала.</item>
-        <item quantity="many">Импортировано %d каналов.</item>
-        <item quantity="other">Импортировано %d канала.</item>
+    <plurals name="import_subs_start">
+        <item quantity="one">Импорт %d канала…</item>
+        <item quantity="few">Импорт %d каналов…</item>
+        <item quantity="many">Импорт %d каналов…</item>
+        <item quantity="other">Импорт %d канала…</item>
     </plurals>
+    <string name="import_subs_result">Импортировано: %1$d, уже в подписках: %2$d, ошибок: %3$d.</string>
     <string name="yt_new">Новое</string>
     <string name="yt_new_mark_seen">Отметить всё просмотренным</string>
     <string name="set_following">Подписки</string>
