@@ -260,7 +260,8 @@ class DatabaseMigrationTest {
                 assertEquals(-1L, dao.insert(dup))
                 assertEquals(AutoDownload.OFF, dao.get(id)?.autoDownload)
                 dao.insertItems(listOf(FeedItemEntity(id, "g1", "Ep 1", "https://x/1.mp3", 10, null, null, isNew = true, queued = false)))
-                assertEquals(1, dao.observeNew().first().size)
+                assertTrue(dao.observeNew().first().isEmpty()) // podcasts stay out of the YouTube "New" row
+                assertEquals(1, dao.observeNew(kind = SubscriptionKind.PODCAST).first().size)
                 dao.delete(id)
                 assertTrue(dao.items(id).isEmpty()) // cascade
                 room.sponsorSegmentDao().upsert(SponsorSegmentEntity("vid", "[]", 1))

@@ -66,9 +66,9 @@ interface SubscriptionDao {
             "f.publishedAt AS publishedAt, f.durationSec AS durationSec, f.thumbUrl AS thumbUrl, " +
             "s.title AS subTitle, s.kind AS kind " +
             "FROM feed_items f INNER JOIN subscriptions s ON s.id = f.subId " +
-            "WHERE f.isNew = 1 ORDER BY f.publishedAt DESC LIMIT :limit"
+            "WHERE f.isNew = 1 AND s.kind = :kind ORDER BY f.publishedAt DESC LIMIT :limit"
     )
-    fun observeNew(limit: Int = 30): Flow<List<NewFeedItem>>
+    fun observeNew(limit: Int = 30, kind: SubscriptionKind = SubscriptionKind.YT_CHANNEL): Flow<List<NewFeedItem>>
 
     @Query("SELECT COUNT(*) FROM feed_items WHERE isNew = 1")
     fun observeUnseenCount(): Flow<Int>
