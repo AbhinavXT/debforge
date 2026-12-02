@@ -1005,6 +1005,7 @@
     <string name="yt_mode_audio">অডিও</string>
     <string name="yt_best">সেরা</string>
     <string name="yt_up_next">পরবর্তী</string>
+    <string name="yt_more_like_this">এর মতো আরও</string>
     <string name="player_quality">মান</string>
     <string name="player_quality_failed">মান পরিবর্তন করা যায়নি। আগের মানেই চলছে।</string>
     <string name="player_quality_needs_plan">মান বেছে নিতে TorBox Pro লাগে</string>

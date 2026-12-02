@@ -964,6 +964,7 @@
     <string name="yt_mode_audio">音频</string>
     <string name="yt_best">最佳</string>
     <string name="yt_up_next">接下来</string>
+    <string name="yt_more_like_this">更多类似内容</string>
     <string name="player_quality">画质</string>
     <string name="player_quality_failed">无法更改画质，继续以原画质播放。</string>
     <string name="player_quality_needs_plan">选择画质需要 TorBox Pro</string>

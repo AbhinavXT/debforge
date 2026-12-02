@@ -121,7 +121,9 @@ fun WatchPage(
     var sheet by rememberSaveable { mutableStateOf(false) }
     val onChip: (WatchChip) -> Unit = rememberChipHandler(state, details, actions) { sheet = true }
     val header: LazyListScope.() -> Unit = { item(key = "header") { WatchHeader(state, details, actions, onChip) } }
-    val list: LazyListScope.() -> Unit = { watchList(state, details, actions) }
+    // Recommendations stay hidden until asked for; a new video hides them again.
+    var showRelated by rememberSaveable(state.title, details.related.firstOrNull()?.url) { mutableStateOf(false) }
+    val list: LazyListScope.() -> Unit = { watchList(state, details, actions, showRelated) { showRelated = true } }
     if (details.loading) {
         Box(modifier.fillMaxSize()) { WatchSkeleton() }
         return
@@ -287,9 +289,11 @@ private fun ActionChip(chip: WatchChip, onClick: () -> Unit) {
     )
 }
 
-private fun LazyListScope.watchList(state: VideoUiState, details: WatchDetails, actions: WatchActions) {
+private fun LazyListScope.watchList(state: VideoUiState, details: WatchDetails, actions: WatchActions, showRelated: Boolean, onShowRelated: () -> Unit) {
     when (listKindFor(state, details)) {
-        WatchListKind.RELATED -> {
+        WatchListKind.RELATED -> if (!showRelated) {
+            item(key = "related-more") { MoreLikeThisButton(onShowRelated) }
+        } else {
             item(key = "related-title") { ListTitle(stringResource(R.string.yt_up_next)) }
             items(details.related, key = { it.url }) { r ->
                 BigCard(r.thumbnailUrl, r.durationSec, r.title, r.channel.orEmpty(), { actions.onOpenRelated(r) }, { actions.onAddRelatedToQueue(r) }, avatar = r.channelAvatarUrl, views = r.viewCount)
@@ -340,6 +344,16 @@ private fun BigCard(thumb: String?, durationSec: Long, title: String, channel: S
             }
         }
     }
+}
+
+@Composable
+private fun MoreLikeThisButton(onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    androidx.compose.material3.OutlinedButton(
+        onClick = onClick,
+        interactionSource = source,
+        modifier = Modifier.padding(16.dp).focusRing(source, CircleShape).heightIn(min = 48.dp),
+    ) { Text(stringResource(R.string.yt_more_like_this)) }
 }
 
 @Composable

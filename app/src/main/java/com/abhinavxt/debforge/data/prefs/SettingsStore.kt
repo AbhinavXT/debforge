@@ -245,7 +245,7 @@ class SettingsStore @Inject constructor(
     suspend fun setSponsorBlockEnabled(v: Boolean) = context.settingsDataStore.edit { it[keySponsorBlock] = v }
 
     /** Streamed YouTube audio carries on with a related video when the queue ends. On by default. */
-    val youTubeAutoplayFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyYouTubeAutoplay] ?: true }
+    val youTubeAutoplayFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyYouTubeAutoplay] ?: false }
     suspend fun setYouTubeAutoplay(v: Boolean) = context.settingsDataStore.edit { it[keyYouTubeAutoplay] = v }
 
     /** SponsorBlock category names, comma separated in storage. */

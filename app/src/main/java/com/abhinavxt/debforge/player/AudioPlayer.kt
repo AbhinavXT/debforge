@@ -464,7 +464,7 @@ class AudioPlayer @Inject constructor(
     private val relatedCache = RelatedCache()
 
     // Autoplay: when the last item of a streamed queue becomes current, append a related video (radio style).
-    private var autoplayEnabled = true
+    private var autoplayEnabled = false
     private val autoplayIds = HashSet<String>()
     /**
      * Video ids that played or were picked this session (not persisted), so autoplay does not loop back. Deliberately

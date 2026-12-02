@@ -1058,7 +1058,10 @@ private fun PreviewState(
     }
     // Part of the preview's own scroll (no nested list), so swipe-down-to-close still only starts at the top.
     val upNext: @Composable () -> Unit = {
-        if (p.video.related.isNotEmpty()) {
+        var shown by remember(p.video.id) { mutableStateOf(false) }
+        if (p.video.related.isNotEmpty() && !shown) {
+            OutlinedButton(onClick = { shown = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_more_like_this)) }
+        } else if (p.video.related.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.yt_up_next), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
                 p.video.related.forEach { r -> RelatedRow(r, onClick = { onOpenRelated(r) }, onAddToQueue = onAddToQueue) }
