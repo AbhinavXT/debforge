@@ -1339,6 +1339,17 @@
     <string name="yt_follow">Подписаться</string>
     <string name="yt_following">Вы подписаны</string>
     <string name="yt_follow_failed">Не удалось подписаться на канал. Проверьте подключение и повторите попытку.</string>
+    <string name="import_subs">Импорт подписок YouTube</string>
+    <string name="import_subs_hint">Выберите файл подписок из экспорта Google Takeout.</string>
+    <string name="import_subs_none">В этом файле не найдено каналов.</string>
+    <string name="import_subs_nothing_new">Вы уже подписаны на эти каналы.</string>
+    <string name="import_subs_failed">Не удалось прочитать файл.</string>
+    <plurals name="import_subs_done">
+        <item quantity="one">Импортирован %d канал.</item>
+        <item quantity="few">Импортировано %d канала.</item>
+        <item quantity="many">Импортировано %d каналов.</item>
+        <item quantity="other">Импортировано %d канала.</item>
+    </plurals>
     <string name="yt_new">Новое</string>
     <string name="yt_new_mark_seen">Отметить всё просмотренным</string>
     <string name="set_following">Подписки</string>

@@ -1239,6 +1239,15 @@
     <string name="yt_follow">Follow</string>
     <string name="yt_following">Following</string>
     <string name="yt_follow_failed">Couldn\'t follow this channel. Check your connection and try again.</string>
+    <string name="import_subs">Import YouTube subscriptions</string>
+    <string name="import_subs_hint">Pick the subscriptions file from a Google Takeout export.</string>
+    <string name="import_subs_none">No channels found in that file.</string>
+    <string name="import_subs_nothing_new">Those channels are already followed.</string>
+    <string name="import_subs_failed">Couldn\'t read that file.</string>
+    <plurals name="import_subs_done">
+        <item quantity="one">Imported %d channel.</item>
+        <item quantity="other">Imported %d channels.</item>
+    </plurals>
     <string name="yt_new">New</string>
     <string name="yt_new_mark_seen">Mark all seen</string>
     <string name="set_following">Following</string>

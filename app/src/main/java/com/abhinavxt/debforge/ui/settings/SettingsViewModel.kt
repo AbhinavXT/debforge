@@ -220,6 +220,27 @@ class SettingsViewModel @Inject constructor(
 
     fun unfollowChannel(id: Long) = viewModelScope.launch { subscriptionRepo.unfollow(id) }
 
+    /** Follows every channel in a Takeout subscriptions file at [uri] that is not followed yet; [onDone] gets the message to show. */
+    fun importSubscriptions(uri: android.net.Uri, onDone: (String) -> Unit) = viewModelScope.launch {
+        val msg = try {
+            val ids = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                appContext.contentResolver.openInputStream(uri)?.use { com.abhinavxt.debforge.domain.SubscriptionImport.channelIds(it) }.orEmpty()
+            }
+            if (ids.isEmpty()) appContext.getString(com.abhinavxt.debforge.R.string.import_subs_none) else {
+                var added = 0
+                // shortcut: sequential, two network calls per channel; fine for tens of channels, slow for hundreds.
+                for (id in ids) try {
+                    if (subscriptionRepo.follow(id) is com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository.FollowResult.Followed) added++
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* skip channels that can't be read */ }
+                if (added == 0) appContext.getString(com.abhinavxt.debforge.R.string.import_subs_nothing_new)
+                else appContext.resources.getQuantityString(com.abhinavxt.debforge.R.plurals.import_subs_done, added, added)
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+            appContext.getString(com.abhinavxt.debforge.R.string.import_subs_failed)
+        }
+        onDone(msg)
+    }
+
     val sponsorBlock: StateFlow<Boolean> = settingsStore.sponsorBlockEnabledFlow.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), false
     )

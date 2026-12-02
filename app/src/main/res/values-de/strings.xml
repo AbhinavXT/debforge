@@ -1237,6 +1237,15 @@
     <string name="yt_follow">Folgen</string>
     <string name="yt_following">Gefolgt</string>
     <string name="yt_follow_failed">Dieser Kanal konnte nicht abonniert werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="import_subs">YouTube-Abos importieren</string>
+    <string name="import_subs_hint">Wähle die Abos-Datei aus einem Google-Takeout-Export.</string>
+    <string name="import_subs_none">In dieser Datei wurden keine Kanäle gefunden.</string>
+    <string name="import_subs_nothing_new">Diesen Kanälen folgst du bereits.</string>
+    <string name="import_subs_failed">Die Datei konnte nicht gelesen werden.</string>
+    <plurals name="import_subs_done">
+        <item quantity="one">%d Kanal importiert.</item>
+        <item quantity="other">%d Kanäle importiert.</item>
+    </plurals>
     <string name="yt_new">Neu</string>
     <string name="yt_new_mark_seen">Alle als gesehen markieren</string>
     <string name="set_following">Gefolgt</string>

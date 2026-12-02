@@ -1237,6 +1237,15 @@
     <string name="yt_follow">फ़ॉलो करें</string>
     <string name="yt_following">फ़ॉलो किया</string>
     <string name="yt_follow_failed">इस चैनल को फ़ॉलो नहीं कर सके। कनेक्शन जाँचकर फिर कोशिश करें।</string>
+    <string name="import_subs">YouTube सदस्यताएँ आयात करें</string>
+    <string name="import_subs_hint">Google Takeout एक्सपोर्ट से सदस्यता फ़ाइल चुनें।</string>
+    <string name="import_subs_none">उस फ़ाइल में कोई चैनल नहीं मिला।</string>
+    <string name="import_subs_nothing_new">ये चैनल पहले से फ़ॉलो किए गए हैं।</string>
+    <string name="import_subs_failed">वह फ़ाइल पढ़ी नहीं जा सकी।</string>
+    <plurals name="import_subs_done">
+        <item quantity="one">%d चैनल आयात किया गया।</item>
+        <item quantity="other">%d चैनल आयात किए गए।</item>
+    </plurals>
     <string name="yt_new">नया</string>
     <string name="yt_new_mark_seen">सभी देखे हुए मार्क करें</string>
     <string name="set_following">फ़ॉलो किए गए</string>

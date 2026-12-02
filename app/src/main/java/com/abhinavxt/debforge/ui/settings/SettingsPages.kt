@@ -206,6 +206,19 @@ private fun LazyListScope.homeItems(viewModel: SettingsViewModel, actions: Setti
                 onClick = if (follows.isEmpty() && channels.isEmpty() && podcasts.isEmpty()) null else actions.showFollows
             )
             RowDivider()
+            val context = LocalContext.current
+            val pickSubs = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) viewModel.importSubscriptions(uri) { android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show() }
+            }
+            SettingRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.import_subs),
+                subtitle = stringResource(R.string.import_subs_hint),
+                onClick = { pickSubs.launch(arrayOf("*/*")) }
+            )
+            RowDivider()
             TmdbKeyRow(
                 hasUserKey = tmdbKey.isNotBlank(),
                 enabled = postersEnabled,

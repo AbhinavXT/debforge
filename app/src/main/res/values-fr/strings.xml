@@ -1288,6 +1288,16 @@
     <string name="yt_follow">Suivre</string>
     <string name="yt_following">Suivi</string>
     <string name="yt_follow_failed">Impossible de suivre cette chaîne. Vérifiez votre connexion et réessayez.</string>
+    <string name="import_subs">Importer les abonnements YouTube</string>
+    <string name="import_subs_hint">Choisissez le fichier d\'abonnements d\'un export Google Takeout.</string>
+    <string name="import_subs_none">Aucune chaîne trouvée dans ce fichier.</string>
+    <string name="import_subs_nothing_new">Vous suivez déjà ces chaînes.</string>
+    <string name="import_subs_failed">Impossible de lire ce fichier.</string>
+    <plurals name="import_subs_done">
+        <item quantity="one">%d chaîne importée.</item>
+        <item quantity="many">%d chaînes importées.</item>
+        <item quantity="other">%d chaînes importées.</item>
+    </plurals>
     <string name="yt_new">Nouveau</string>
     <string name="yt_new_mark_seen">Tout marquer comme vu</string>
     <string name="set_following">Suivis</string>

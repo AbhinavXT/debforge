@@ -1237,6 +1237,15 @@
     <string name="yt_follow">பின்தொடர்</string>
     <string name="yt_following">பின்தொடர்கிறீர்கள்</string>
     <string name="yt_follow_failed">இந்தச் சேனலைப் பின்தொடர முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.</string>
+    <string name="import_subs">YouTube சந்தாக்களை இறக்குமதி செய்</string>
+    <string name="import_subs_hint">Google Takeout ஏற்றுமதியிலிருந்து சந்தா கோப்பைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="import_subs_none">அந்தக் கோப்பில் சேனல்கள் எதுவும் இல்லை.</string>
+    <string name="import_subs_nothing_new">இந்தச் சேனல்களை ஏற்கெனவே பின்தொடர்கிறீர்கள்.</string>
+    <string name="import_subs_failed">அந்தக் கோப்பைப் படிக்க முடியவில்லை.</string>
+    <plurals name="import_subs_done">
+        <item quantity="one">%d சேனல் இறக்குமதி செய்யப்பட்டது.</item>
+        <item quantity="other">%d சேனல்கள் இறக்குமதி செய்யப்பட்டன.</item>
+    </plurals>
     <string name="yt_new">புதியது</string>
     <string name="yt_new_mark_seen">அனைத்தையும் பார்த்ததாகக் குறி</string>
     <string name="set_following">பின்தொடர்பவை</string>
