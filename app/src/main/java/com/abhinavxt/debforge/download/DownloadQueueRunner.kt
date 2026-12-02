@@ -169,6 +169,8 @@ class DownloadQueueRunner @Inject constructor(
         if (interruptIfActive(id, Interrupt.CANCEL)) return
         scope.launch {
             val entity = downloadDao.getById(id)
+            // A file that finished meanwhile belongs to Media now: deleting its row would orphan it.
+            if (entity?.state == DownloadState.COMPLETED) return@launch
             chunkDao.deleteForDownload(id)
             downloadDao.delete(id)
             DownloadFiles.deletePart(entity?.partFilePath)

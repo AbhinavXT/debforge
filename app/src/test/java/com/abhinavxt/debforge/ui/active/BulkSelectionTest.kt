@@ -21,9 +21,14 @@ class BulkSelectionTest {
     )
 
     @Test fun stopTakesOnlyRunningAndQueuedSelected() =
-        assertEquals(listOf("d", "q"), idsToStop(rows, setOf("d", "q", "p", "f", "gone")))
+        assertEquals(listOf("q", "d"), idsToStop(rows, setOf("d", "q", "p", "f", "gone")))
 
     @Test fun stopSkipsUnselected() = assertEquals(listOf("q"), idsToStop(rows, setOf("q", "p")))
+
+    @Test fun deleteHandlesRunningLast() = assertEquals(listOf("q", "p", "f", "d"), idsToDelete(rows, setOf("d", "q", "p", "f")))
+
+    @Test fun deleteSkipsFinishedAndGone() =
+        assertEquals(listOf("q"), idsToDelete(rows + row("c", DownloadState.COMPLETED), setOf("q", "c", "gone")))
 
     @Test fun selectionDropsVanishedRows() = assertEquals(setOf("d"), liveSelection(rows, setOf("d", "gone")))
 

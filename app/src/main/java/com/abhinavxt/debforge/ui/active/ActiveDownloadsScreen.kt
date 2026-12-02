@@ -48,7 +48,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
@@ -189,7 +193,7 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
         }
     ) { padding ->
         confirmDelete?.let { ids ->
-            DeleteDialog(ids, onConfirm = { viewModel.delete(ids); confirmDelete = null; selectedRaw = emptySet() }, onDismiss = { confirmDelete = null })
+            DeleteDialog(ids, onConfirm = { viewModel.delete(idsToDelete(state.rows, ids)); confirmDelete = null; selectedRaw = emptySet() }, onDismiss = { confirmDelete = null })
         }
         if (state.isEmpty) {
             MessageState(
@@ -219,15 +223,22 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
                 if (rows.isEmpty()) return@forEach
                 item(key = "header-$sectionState", contentType = "header") { Box(Modifier.animateItem()) { SectionHeader(sectionState.title(), rows.size) } }
                 items(rows, key = { it.id }, contentType = { sectionState }) { row ->
-                    val m = Modifier.animateItem()
-                    // Long-press selects; while selecting an overlay turns taps (and the OK key) into toggles.
-                    Box(Modifier.combinedClickable(onClick = {}, onLongClick = { selectedRaw = selected + row.id })) {
-                        when (sectionState) {
-                            DownloadState.DOWNLOADING -> DownloadingRow(row, viewModel, m)
-                            DownloadState.QUEUED -> QueuedRow(row, viewModel, m)
-                            DownloadState.PAUSED -> PausedRow(row, viewModel, m)
-                            DownloadState.FAILED -> FailedRow(row, viewModel, m)
-                            DownloadState.COMPLETED -> Unit
+                    // Long-press selects (no focus stop of its own); while selecting an overlay turns taps (and the OK key) into toggles.
+                    val selectLabel = stringResource(R.string.dl_select)
+                    Box(
+                        Modifier.animateItem()
+                            .semantics { onLongClick(selectLabel) { selectedRaw = selected + row.id; true } }
+                            .pointerInput(row.id, selected) { detectTapGestures(onLongPress = { selectedRaw = selected + row.id }) }
+                    ) {
+                        // Row actions are hidden while selecting: they'd keep D-pad focus and cancel instead of toggling.
+                        Box(if (selecting) Modifier.clearAndSetSemantics {}.focusProperties { canFocus = false } else Modifier) {
+                            when (sectionState) {
+                                DownloadState.DOWNLOADING -> DownloadingRow(row, viewModel)
+                                DownloadState.QUEUED -> QueuedRow(row, viewModel)
+                                DownloadState.PAUSED -> PausedRow(row, viewModel)
+                                DownloadState.FAILED -> FailedRow(row, viewModel)
+                                DownloadState.COMPLETED -> Unit
+                            }
                         }
                         if (selecting) {
                             val picked = row.id in selected

@@ -56,7 +56,15 @@ data class ActiveUiState(
 
 /** Ids a bulk Stop acts on: selected rows still running or waiting (paused and failed ones have nothing to stop). */
 fun idsToStop(rows: List<ActiveRow>, selected: Set<String>): List<String> =
-    rows.filter { it.id in selected && (it.entity.state == DownloadState.DOWNLOADING || it.entity.state == DownloadState.QUEUED) }.map { it.id }
+    runningLast(rows.filter { it.id in selected && (it.entity.state == DownloadState.DOWNLOADING || it.entity.state == DownloadState.QUEUED) })
+
+/** Ids a confirmed bulk Delete acts on: those still listed (a download that finished meanwhile is gone from [rows]). */
+fun idsToDelete(rows: List<ActiveRow>, confirmed: Set<String>): List<String> =
+    runningLast(rows.filter { it.id in confirmed && it.entity.state != DownloadState.COMPLETED })
+
+/** Waiting rows first, running ones last: the queue can't start the next selected item before the running one is interrupted. */
+private fun runningLast(rows: List<ActiveRow>): List<String> =
+    rows.sortedBy { it.entity.state == DownloadState.DOWNLOADING }.map { it.id }
 
 /** The selection that still exists in [rows] (a finished or cancelled download drops out of it). */
 fun liveSelection(rows: List<ActiveRow>, selected: Set<String>): Set<String> =
