@@ -49,4 +49,18 @@ class ChannelFilterTest {
         )
         assertEquals(listOf(false, true), plan.items.map { it.isNew })
     }
+
+    @Test fun shortsKeepTheirLinkAndOthersBecomeWatchLinks() {
+        assertEquals("https://www.youtube.com/shorts/abcdefghijk", ChannelFeed.entryUrl("https://www.youtube.com/shorts/abcdefghijk", "abcdefghijk"))
+        assertEquals("https://www.youtube.com/watch?v=abcdefghijk", ChannelFeed.entryUrl("https://www.youtube.com/watch?v=abcdefghijk", "abcdefghijk"))
+        assertEquals("abcdefghijk", YouTubeLinks.videoId(ChannelFeed.entryUrl("https://www.youtube.com/shorts/abcdefghijk", "abcdefghijk")))
+    }
+
+    @Test fun durationsAreMergedByIdWithoutOverwriting() {
+        val merged = ChannelFeed.withDurations(
+            listOf(FeedEntry("a", "a", null, 1), FeedEntry("b", "b", null, 1, 99), FeedEntry("c", "c", null, 1)),
+            mapOf("a" to 120L, "b" to 5L),
+        )
+        assertEquals(listOf(120L, 99L, null), merged.map { it.durationSec })
+    }
 }

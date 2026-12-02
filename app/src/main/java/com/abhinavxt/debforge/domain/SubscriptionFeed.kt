@@ -35,6 +35,17 @@ object ChannelFilter {
     }
 }
 
+/** Helpers for turning a channel feed into [FeedEntry]s. */
+object ChannelFeed {
+    /** A Short keeps its /shorts/ link (the filter's signal); everything else is a plain watch link. */
+    fun entryUrl(rawUrl: String?, id: String): String =
+        if (rawUrl?.contains("/shorts/") == true) "https://www.youtube.com/shorts/$id" else "https://www.youtube.com/watch?v=$id"
+
+    /** Fills in the missing durations of [entries] from [durations] by video id (the feed itself has none). */
+    fun withDurations(entries: List<FeedEntry>, durations: Map<String, Long>): List<FeedEntry> =
+        entries.map { if (it.durationSec == null) it.copy(durationSec = durations[it.key]) else it }
+}
+
 /** Decides which feed entries are new and which of them to download. Pure. */
 object FeedPlanner {
     /** Auto-downloads per subscription per check; the rest stay in the New row. */

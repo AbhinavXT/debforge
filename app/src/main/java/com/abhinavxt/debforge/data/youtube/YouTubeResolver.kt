@@ -257,16 +257,17 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
 
     /**
      * The channel's latest uploads with dates: the extractor's RSS feed (about 15). If the feed fails, the
-     * first page of the Videos tab (no dates, so [FeedEntry.publishedAt] is null).
+     * first page of the Videos tab (no dates, so [FeedEntry.publishedAt] is null). With [needDurations] (a channel
+     * with length filters) the Videos tab's first page also fills in the durations the feed lacks.
      */
-    suspend fun channelFeed(channelUrl: String): List<FeedEntry> {
+    suspend fun channelFeed(channelUrl: String, needDurations: Boolean = false): List<FeedEntry> {
         val fromFeed = try {
             withContext(Dispatchers.IO) {
                 init
                 FeedInfo.getInfo(ServiceList.YouTube, channelUrl).relatedItems.mapNotNull { item ->
                     val id = YouTubeLinks.videoId(item.url.orEmpty()) ?: return@mapNotNull null
                     FeedEntry(
-                        key = id, title = item.name.decoded(), url = "https://www.youtube.com/watch?v=$id",
+                        key = id, title = item.name.decoded(), url = com.abhinavxt.debforge.domain.ChannelFeed.entryUrl(item.url, id),
                         publishedAt = item.uploadDate?.instant?.toEpochMilli(),
                         durationSec = item.duration.takeIf { it > 0 },
                         thumbUrl = item.thumbnails.maxByOrNull { t -> t.height }?.url,
@@ -278,7 +279,20 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
         } catch (e: Exception) {
             null
         }
-        if (!fromFeed.isNullOrEmpty()) return fromFeed
+        if (!fromFeed.isNullOrEmpty()) {
+            if (!needDurations || fromFeed.all { it.durationSec != null }) return fromFeed
+            val durations = try {
+                channelVideos(channelUrl).items.mapNotNull { r ->
+                    val id = YouTubeLinks.videoId(r.url)
+                    if (id != null && r.durationSec > 0) id to r.durationSec else null
+                }.toMap()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyMap() // items without a duration pass the length limits
+            }
+            return com.abhinavxt.debforge.domain.ChannelFeed.withDurations(fromFeed, durations)
+        }
         return channelVideos(channelUrl).items.mapNotNull { r ->
             val id = YouTubeLinks.videoId(r.url) ?: return@mapNotNull null
             FeedEntry(id, r.title, "https://www.youtube.com/watch?v=$id", null, r.durationSec.takeIf { it > 0 }, r.thumbnailUrl)

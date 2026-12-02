@@ -58,7 +58,7 @@ class SubscriptionChecker @Inject constructor(
             store = DaoFeedStore(dao, validators),
             fetch = { sub ->
                 when (sub.kind) {
-                    SubscriptionKind.YT_CHANNEL -> resolver.channelFeed(sub.url)
+                    SubscriptionKind.YT_CHANNEL -> resolver.channelFeed(sub.url, needDurations = sub.minMinutes != null || sub.maxMinutes != null)
                     SubscriptionKind.PODCAST -> fetchPodcast(sub, validators, mimeTypes)
                 }
             },
