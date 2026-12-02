@@ -802,10 +802,9 @@ fun BrowseScreen(
         Box(
             Modifier.fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
-                // Swallows touches the page leaves unused, so nothing reaches the Library underneath.
-                .pointerInput(Unit) {
-                    awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-                }
+                // Any pointer handler stops hit-testing here, so nothing reaches the Library underneath. It must not
+                // consume events itself: consuming every move made drags that start on a button or text never scroll.
+                .pointerInput(Unit) {}
         ) {
             page()
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
