@@ -1312,6 +1312,7 @@
     <string name="export_subs_failed">Impossible d’enregistrer ce fichier.</string>
     <string name="yt_new">Nouveau</string>
     <string name="yt_new_mark_seen">Tout marquer comme vu</string>
+    <string name="yt_new_caught_up">Vous êtes à jour</string>
     <string name="set_following">Suivis</string>
     <string name="set_following_none">Rien pour l’instant. Suivez une série dans la Bibliothèque ou une chaîne dans l’onglet YouTube.</string>
     <string name="set_following_channels">Chaînes YouTube</string>

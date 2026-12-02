@@ -1364,6 +1364,7 @@
     <string name="export_subs_failed">Не удалось сохранить файл.</string>
     <string name="yt_new">Новое</string>
     <string name="yt_new_mark_seen">Отметить всё просмотренным</string>
+    <string name="yt_new_caught_up">Вы всё посмотрели</string>
     <string name="set_following">Подписки</string>
     <string name="set_following_none">Пока ничего. Подпишитесь на сериал в Библиотеке или на канал во вкладке YouTube.</string>
     <string name="set_following_channels">Каналы YouTube</string>

@@ -45,6 +45,7 @@ import com.abhinavxt.debforge.player.EnqueueOutcome
 import com.abhinavxt.debforge.data.playback.YouTubeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -172,8 +173,18 @@ class YouTubeViewModel @Inject constructor(
     private var nextPage: Page? = null
 
     /** New uploads from followed channels, for the empty screen's "New" row. */
-    val newItems: StateFlow<List<com.abhinavxt.debforge.data.subscriptions.NewFeedItem>> = subscriptions.newItems(20)
+    private var hadNew = false
+    private val newFlow = subscriptions.newItems(20).onEach { if (it.isNotEmpty()) hadNew = true }
+    val newItems: StateFlow<List<com.abhinavxt.debforge.data.subscriptions.NewFeedItem>> = newFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** The New row emptied during this session after having items: shows "You're all caught up" (resets on the next app start). */
+    val caughtUp: StateFlow<Boolean> = newFlow.map { it.isEmpty() && hadNew }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun dismissNew(item: com.abhinavxt.debforge.data.subscriptions.NewFeedItem) {
+        viewModelScope.launch { subscriptions.markSeen(item.subId, item.itemKey) }
+    }
 
     /** Canonical urls of the followed channels. */
     val followedUrls: StateFlow<Set<String>> = subscriptions.subscriptions

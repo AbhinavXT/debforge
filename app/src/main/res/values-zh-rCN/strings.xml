@@ -1208,6 +1208,7 @@
     <string name="export_subs_failed">无法保存该文件。</string>
     <string name="yt_new">新</string>
     <string name="yt_new_mark_seen">全部标为已看</string>
+    <string name="yt_new_caught_up">你已看完全部</string>
     <string name="set_following">关注</string>
     <string name="set_following_none">还没有。在资料库中关注剧集，或在 YouTube 标签页关注频道。</string>
     <string name="set_following_channels">YouTube 频道</string>

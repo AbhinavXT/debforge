@@ -1260,6 +1260,7 @@
     <string name="export_subs_failed">ফাইলটি সংরক্ষণ করা যায়নি।</string>
     <string name="yt_new">নতুন</string>
     <string name="yt_new_mark_seen">সব দেখা হিসেবে চিহ্নিত করুন</string>
+    <string name="yt_new_caught_up">আপনি সব দেখে ফেলেছেন</string>
     <string name="set_following">ফলো করা</string>
     <string name="set_following_none">এখনও কিছু নেই। লাইব্রেরিতে কোনো শো বা YouTube ট্যাবে কোনো চ্যানেল ফলো করুন।</string>
     <string name="set_following_channels">YouTube চ্যানেল</string>

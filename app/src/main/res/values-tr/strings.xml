@@ -1260,6 +1260,7 @@
     <string name="export_subs_failed">Dosya kaydedilemedi.</string>
     <string name="yt_new">Yeni</string>
     <string name="yt_new_mark_seen">Tümünü görüldü işaretle</string>
+    <string name="yt_new_caught_up">Hepsini gördünüz</string>
     <string name="set_following">Takip edilenler</string>
     <string name="set_following_none">Henüz yok. Kitaplıkta bir diziyi veya YouTube sekmesinde bir kanalı takip et.</string>
     <string name="set_following_channels">YouTube kanalları</string>

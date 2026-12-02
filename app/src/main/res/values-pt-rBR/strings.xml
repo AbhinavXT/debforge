@@ -1312,6 +1312,7 @@
     <string name="export_subs_failed">Não foi possível salvar o arquivo.</string>
     <string name="yt_new">Novo</string>
     <string name="yt_new_mark_seen">Marcar tudo como visto</string>
+    <string name="yt_new_caught_up">Você está em dia</string>
     <string name="set_following">Seguindo</string>
     <string name="set_following_none">Nada ainda. Siga uma série na Biblioteca ou um canal na aba do YouTube.</string>
     <string name="set_following_channels">Canais do YouTube</string>

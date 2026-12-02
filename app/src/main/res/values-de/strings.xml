@@ -1260,6 +1260,7 @@
     <string name="export_subs_failed">Die Datei konnte nicht gespeichert werden.</string>
     <string name="yt_new">Neu</string>
     <string name="yt_new_mark_seen">Alle als gesehen markieren</string>
+    <string name="yt_new_caught_up">Du bist auf dem neuesten Stand</string>
     <string name="set_following">Gefolgt</string>
     <string name="set_following_none">Noch nichts. Folge einer Serie in der Bibliothek oder einem Kanal im YouTube-Tab.</string>
     <string name="set_following_channels">YouTube-Kanäle</string>

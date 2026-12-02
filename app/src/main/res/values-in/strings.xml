@@ -1208,6 +1208,7 @@
     <string name="export_subs_failed">Tidak dapat menyimpan berkas itu.</string>
     <string name="yt_new">Baru</string>
     <string name="yt_new_mark_seen">Tandai semua sudah dilihat</string>
+    <string name="yt_new_caught_up">Anda sudah melihat semuanya</string>
     <string name="set_following">Diikuti</string>
     <string name="set_following_none">Belum ada. Ikuti serial di Pustaka atau kanal di tab YouTube.</string>
     <string name="set_following_channels">Kanal YouTube</string>

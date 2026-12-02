@@ -187,6 +187,7 @@ fun YouTubeScreen(
     val trending by viewModel.trending.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val newItems by viewModel.newItems.collectAsStateWithLifecycle()
+    val caughtUp by viewModel.caughtUp.collectAsStateWithLifecycle()
     val followedUrls by viewModel.followedUrls.collectAsStateWithLifecycle()
     val followBusy by viewModel.followBusy.collectAsStateWithLifecycle()
     val canonicalByPage by viewModel.canonicalByPage.collectAsStateWithLifecycle()
@@ -354,6 +355,8 @@ fun YouTubeScreen(
                     newItems = newItems,
                     onNew = viewModel::openNew,
                     onMarkAllSeen = viewModel::markAllSeen,
+                    caughtUp = caughtUp,
+                    onDismissNew = viewModel::dismissNew,
                     followedUrls = followedUrls,
                     followBusy = followBusy,
                     canonicalByPage = canonicalByPage,
@@ -407,6 +410,8 @@ internal fun YouTubeContent(
     newItems: List<NewFeedItem> = emptyList(),
     onNew: (NewFeedItem) -> Unit = {},
     onMarkAllSeen: () -> Unit = {},
+    caughtUp: Boolean = false,
+    onDismissNew: (NewFeedItem) -> Unit = {},
     followedUrls: Set<String> = emptySet(),
     followBusy: String? = null,
     canonicalByPage: Map<String, String> = emptyMap(),
@@ -429,7 +434,7 @@ internal fun YouTubeContent(
         }),
     ) { state ->
         when (state) {
-            YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, streamingUrl, newItems, onNew, onMarkAllSeen)
+            YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew)
             YouTubeUi.Resolving -> Skeleton()
             is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, resultsList, onDownloadResult, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow)
             is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview)
@@ -864,6 +869,8 @@ private fun EmptyState(
     newItems: List<NewFeedItem>,
     onNew: (NewFeedItem) -> Unit,
     onMarkAllSeen: () -> Unit,
+    caughtUp: Boolean,
+    onDismissNew: (NewFeedItem) -> Unit,
 ) {
     LaunchedEffect(Unit) { onLoadTrending() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -889,7 +896,8 @@ private fun EmptyState(
             )
         }
         // New uploads sit above the recent searches, which can fill the screen.
-        if (newItems.isNotEmpty()) NewRow(newItems, onNew, onMarkAllSeen)
+        if (newItems.isNotEmpty()) NewRow(newItems, onNew, onMarkAllSeen, onDismissNew)
+        else if (caughtUp) Text(stringResource(R.string.yt_new_caught_up), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         val shown = recent.take(RECENT_SHOWN)
         if (shown.isNotEmpty()) {
             // The sentence stays above, shorter: the list below is what this screen is for once there is one.
@@ -926,7 +934,7 @@ private const val RECENT_SHOWN = 6
 
 /** Unseen uploads from followed channels: a header with "Mark all seen" above tiles that scroll sideways. */
 @Composable
-private fun NewRow(items: List<NewFeedItem>, onOpen: (NewFeedItem) -> Unit, onMarkAllSeen: () -> Unit) {
+private fun NewRow(items: List<NewFeedItem>, onOpen: (NewFeedItem) -> Unit, onMarkAllSeen: () -> Unit, onDismiss: (NewFeedItem) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.yt_new), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
@@ -939,8 +947,9 @@ private fun NewRow(items: List<NewFeedItem>, onOpen: (NewFeedItem) -> Unit, onMa
         ) {
             items(items, key = { it.subId to it.itemKey }) { item ->
                 val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                Box(Modifier.width(200.dp)) {
                 Column(
-                    Modifier.width(200.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .focusRing(interaction, RoundedCornerShape(12.dp))
                         .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = { onOpen(item) })
                         .padding(4.dp),
@@ -955,6 +964,12 @@ private fun NewRow(items: List<NewFeedItem>, onOpen: (NewFeedItem) -> Unit, onMa
                     }
                     Text(item.title, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(item.subTitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // A sibling of the tile (not nested in its clickable) so TalkBack and the D-pad reach both.
+                IconButton(
+                    onClick = { onDismiss(item) },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape),
+                ) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_dismiss), tint = Color.White, modifier = Modifier.size(18.dp)) }
                 }
             }
         }
