@@ -43,6 +43,8 @@ import com.abhinavxt.debforge.data.playback.YouTubeAddResult
 import com.abhinavxt.debforge.data.playback.YouTubeMeta
 import com.abhinavxt.debforge.player.EnqueueOutcome
 import com.abhinavxt.debforge.data.playback.YouTubeMode
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -282,6 +284,12 @@ class YouTubeViewModel @Inject constructor(
     init {
         // Process death: bring the preview back for the last link the user submitted.
         saved.get<String>(LINK_KEY)?.let { run(it, record = false) }
+        // The trending switch applies at once: off hides a loaded list, on fetches again.
+        viewModelScope.launch {
+            settings.showTrendingFlow.distinctUntilChanged().drop(1).collect { on ->
+                if (on) loadTrending() else { _trending.value = emptyList(); trendingStarted = false }
+            }
+        }
     }
 
     fun setInput(text: String) {
