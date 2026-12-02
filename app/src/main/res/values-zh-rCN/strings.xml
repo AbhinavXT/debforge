@@ -312,6 +312,7 @@
     </plurals>
     <!-- Updates / About -->
     <string name="update_banner">DebForge %1$s 现已推出</string>
+    <string name="notif_channel_updates">应用更新</string>
     <string name="action_update">更新</string>
     <string name="about_title">关于</string>
     <string name="about_version">DebForge %1$s</string>

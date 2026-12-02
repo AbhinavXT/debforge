@@ -338,6 +338,7 @@
     </plurals>
     <!-- Updates / About -->
     <string name="update_banner">DebForge %1$s est disponible</string>
+    <string name="notif_channel_updates">Mises à jour de l\'application</string>
     <string name="action_update">Mettre à jour</string>
     <string name="about_title">À propos</string>
     <string name="about_version">DebForge %1$s</string>

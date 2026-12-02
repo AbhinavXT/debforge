@@ -376,6 +376,20 @@ class SettingsStore @Inject constructor(
     suspend fun setAutoUpdateCheck(v: Boolean) = context.settingsDataStore.edit { it[keyAutoUpdate] = v }
     suspend fun dismissUpdate(tag: String) = context.settingsDataStore.edit { it[keyDismissedUpdate] = tag }
 
+    /**
+     * Atomically records [version] as announced and returns true when it should be
+     * (see UpdateNotice). Claimed before posting, so a repeat run never posts twice.
+     */
+    suspend fun claimUpdateNotice(version: String, installed: String): Boolean {
+        val key = stringPreferencesKey("update_notified_version")
+        var claimed = false
+        context.settingsDataStore.edit {
+            claimed = com.abhinavxt.debforge.domain.UpdateNotice.shouldNotify(version, installed, it[key])
+            if (claimed) it[key] = version
+        }
+        return claimed
+    }
+
     /** Colour theme name (see ui.theme.AppTheme); used when Material You is off. */
     val appThemeFlow: Flow<String?> = context.settingsDataStore.data.map { it[keyAppTheme] }
     suspend fun setAppTheme(name: String) = context.settingsDataStore.edit { it[keyAppTheme] = name }

@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.repository.AuthRepository
+import com.abhinavxt.debforge.data.update.UpdateChecker
+import com.abhinavxt.debforge.data.update.UpdateStatus
 import com.abhinavxt.debforge.domain.DataResult
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.ExpiryReminder
@@ -37,6 +39,7 @@ class ExpiryJobService : JobService() {
 
     @Inject lateinit var auth: AuthRepository
     @Inject lateinit var settings: SettingsStore
+    @Inject lateinit var updates: UpdateChecker
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var work: Job? = null
@@ -45,6 +48,7 @@ class ExpiryJobService : JobService() {
         work = scope.launch {
             try {
                 check()
+                checkUpdate()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -74,6 +78,27 @@ class ExpiryJobService : JobService() {
         }
     }
 
+    /** New GitHub release: one request per run, announced once per version. Off with the update-check setting. */
+    private suspend fun checkUpdate() {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (!settings.autoUpdateCheckFlow.first() || !nm.areNotificationsEnabled()) return
+        updates.check()
+        val info = (updates.status.value as? UpdateStatus.Available)?.info ?: return
+        if (!settings.claimUpdateNotice(info.version, updates.currentVersion)) return
+        if (nm.getNotificationChannel(UPDATE_CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(UPDATE_CHANNEL, getString(R.string.notif_channel_updates), NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val n = NotificationCompat.Builder(this, UPDATE_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification_download)
+            .setContentTitle(getString(R.string.update_banner, info.version))
+            .setAutoCancel(true)
+            .setContentIntent(DownloadNotifications.openAppIntent(this))
+            .build()
+        runCatching { nm.notify(UPDATE_NOTIF_ID, n) }
+    }
+
     override fun onStopJob(params: JobParameters): Boolean {
         work?.cancel()
         return true
@@ -88,6 +113,8 @@ class ExpiryJobService : JobService() {
         private const val JOB_ID = 4204
         private const val CHANNEL_ID = "debforge_account"
         private const val NOTIF_BASE = 30000
+        private const val UPDATE_CHANNEL = "debforge_updates"
+        private const val UPDATE_NOTIF_ID = 29999
 
         private fun notify(context: Context, id: ProviderId, name: String, text: String) {
             val nm = context.getSystemService(NotificationManager::class.java)

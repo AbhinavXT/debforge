@@ -351,6 +351,7 @@
     </plurals>
     <!-- Updates / About -->
     <string name="update_banner">Доступна версия DebForge %1$s</string>
+    <string name="notif_channel_updates">Обновления приложения</string>
     <string name="action_update">Обновить</string>
     <string name="about_title">О приложении</string>
     <string name="about_version">DebForge %1$s</string>

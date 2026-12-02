@@ -325,6 +325,7 @@
     </plurals>
     <!-- Updates / About -->
     <string name="update_banner">DebForge %1$s అందుబాటులో ఉంది</string>
+    <string name="notif_channel_updates">యాప్ అప్‌డేట్‌లు</string>
     <string name="action_update">అప్‌డేట్ చేయి</string>
     <string name="about_title">పరిచయం</string>
     <string name="about_version">DebForge %1$s</string>

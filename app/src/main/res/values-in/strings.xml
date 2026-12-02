@@ -312,6 +312,7 @@
     </plurals>
     <!-- Updates / About -->
     <string name="update_banner">DebForge %1$s tersedia</string>
+    <string name="notif_channel_updates">Pembaruan aplikasi</string>
     <string name="action_update">Perbarui</string>
     <string name="about_title">Tentang</string>
     <string name="about_version">DebForge %1$s</string>

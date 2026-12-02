@@ -325,6 +325,7 @@
     </plurals>
     <!-- Updates / About -->
     <string name="update_banner">DebForge %1$s kullanıma sunuldu</string>
+    <string name="notif_channel_updates">Uygulama güncellemeleri</string>
     <string name="action_update">Güncelle</string>
     <string name="about_title">Hakkında</string>
     <string name="about_version">DebForge %1$s</string>
