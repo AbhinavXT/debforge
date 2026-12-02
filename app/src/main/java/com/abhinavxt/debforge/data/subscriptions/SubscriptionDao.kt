@@ -107,8 +107,8 @@ interface SubscriptionDao {
     @Query("UPDATE feed_items SET isNew = 0 WHERE subId = :subId")
     suspend fun markAllSeen(subId: Long)
 
-    @Query("UPDATE feed_items SET isNew = 0")
-    suspend fun markEverythingSeen()
+    @Query("UPDATE feed_items SET isNew = 0 WHERE subId IN (SELECT id FROM subscriptions WHERE kind = :kind)")
+    suspend fun markEverythingSeen(kind: SubscriptionKind = SubscriptionKind.YT_CHANNEL)
 
     @Query("UPDATE feed_items SET queued = 1 WHERE subId = :subId AND itemKey = :itemKey")
     suspend fun markQueued(subId: Long, itemKey: String)
