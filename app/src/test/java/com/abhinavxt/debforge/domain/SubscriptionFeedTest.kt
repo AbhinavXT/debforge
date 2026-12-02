@@ -34,6 +34,9 @@ private class FakeStore : FeedStore {
     override suspend fun markQueued(subId: Long, itemKey: String) {
         val m = items[subId]!!; m[itemKey] = m[itemKey]!!.copy(queued = true)
     }
+    override suspend fun markSeen(subId: Long, itemKey: String) {
+        val m = items[subId]!!; m[itemKey] = m[itemKey]!!.copy(isNew = false)
+    }
     override suspend fun markChecked(sub: SubscriptionEntity, checkedAt: Long) { checked[sub.id] = checkedAt }
     override suspend fun trim(subId: Long, keep: Int) { trimmed += subId }
 }
@@ -77,6 +80,17 @@ class SubscriptionFeedTest {
         assertEquals(0, r.newLabels.size)
         assertEquals(0, enq)
         assertTrue(store.items[1]!!.values.none { it.isNew })
+    }
+
+    @Test fun oldNewItemsTheFiltersRejectNowStopBeingNew() = runBlocking {
+        val store = FakeStore()
+        val s = sub(since = 1000).copy(minMinutes = 5)
+        // first check: no duration yet, so it passes and is new
+        SubscriptionRun(store, { listOf(e("a", 3000)) }, { _, _ -> EnqueueResult.QUEUED }, now = { 9000 }).run(listOf(s))
+        assertTrue(store.items[1]!!["a"]!!.isNew)
+        // later the duration arrives and is under the minimum
+        SubscriptionRun(store, { listOf(FeedEntry("a", "Ta", "ua", 3000, durationSec = 120)) }, { _, _ -> EnqueueResult.QUEUED }, now = { 9500 }).run(listOf(s))
+        assertTrue(!store.items[1]!!["a"]!!.isNew)
     }
 
     @Test fun failedEnqueueIsRetriedOnNextCheck() = runBlocking {

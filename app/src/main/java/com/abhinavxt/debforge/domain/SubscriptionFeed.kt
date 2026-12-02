@@ -85,6 +85,8 @@ interface FeedStore {
     /** Items still marked new that were never queued, e.g. because an earlier enqueue failed. */
     suspend fun pendingItems(subId: Long): List<FeedItemEntity>
     suspend fun markQueued(subId: Long, itemKey: String)
+    /** Clears an item's new flag. */
+    suspend fun markSeen(subId: Long, itemKey: String) {}
     suspend fun markChecked(sub: SubscriptionEntity, checkedAt: Long)
     suspend fun trim(subId: Long, keep: Int)
 }
@@ -120,6 +122,8 @@ class SubscriptionRun(
                 guard {
                     val plan = FeedPlanner.plan(sub, store.itemKeys(sub.id), entries, t)
                     store.upsertItems(plan.items)
+                    // Upsert keeps an old item's isNew; one the filters reject now (e.g. its duration just arrived) stops being new.
+                    plan.items.filter { !ChannelFilter.allows(sub, it.title, it.mediaUrl, it.durationSec) }.forEach { store.markSeen(sub.id, it.itemKey) }
                     labels += plan.items.filter { it.isNew }.sortedByDescending { it.publishedAt }.map { "${sub.title} · ${it.title}" }
                     // Newly found items plus earlier ones whose enqueue failed, within the cap, newest first.
                     toDownload = if (sub.autoDownload == AutoDownload.OFF) emptyList()

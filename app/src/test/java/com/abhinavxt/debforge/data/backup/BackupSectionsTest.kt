@@ -204,4 +204,13 @@ class BackupSectionsTest {
         val many = (1..SubscriptionsBackup.MAX_EXPORT + 50).map { sub("https://p/$it", SubscriptionKind.PODCAST) }
         assertEquals(SubscriptionsBackup.MAX_EXPORT, (SubscriptionsBackup.toJson(many)["items"] as List<*>).size)
     }
+
+    @Test fun subscriptionFiltersRoundTripAndOldBackupsRestoreWithoutThem() {
+        val filtered = sub("https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa").copy(hideShorts = true, minMinutes = 3, maxMinutes = 20, titleContains = "review")
+        val back = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(viaJson(SubscriptionsBackup.toJson(listOf(filtered)))), emptySet(), 5).single()
+        assertEquals(listOf(true, 3, 20, "review"), listOf(back.hideShorts, back.minMinutes, back.maxMinutes, back.titleContains))
+        val old = mapOf("v" to 1, "items" to listOf(mapOf("k" to "YT_CHANNEL", "u" to "https://www.youtube.com/channel/UCaaaaaaaaaaaaaaaaaaaaaa", "t" to "T")))
+        val restored = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(viaJson(old)), emptySet(), 5).single()
+        assertEquals(listOf(false, null, null, null), listOf(restored.hideShorts, restored.minMinutes, restored.maxMinutes, restored.titleContains))
+    }
 }

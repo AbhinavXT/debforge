@@ -137,6 +137,7 @@ internal class DaoFeedStore(
     override suspend fun upsertItems(items: List<FeedItemEntity>) = dao.upsertItems(items)
     override suspend fun pendingItems(subId: Long) = dao.pendingItems(subId)
     override suspend fun markQueued(subId: Long, itemKey: String) = dao.markQueued(subId, itemKey)
+    override suspend fun markSeen(subId: Long, itemKey: String) = dao.markSeen(subId, itemKey)
     override suspend fun markChecked(sub: SubscriptionEntity, checkedAt: Long) = dao.markChecked(sub.id, validators[sub.id]?.first ?: sub.etag, validators[sub.id]?.second ?: sub.lastModified, checkedAt)
     override suspend fun trim(subId: Long, keep: Int) = dao.trimItems(subId, keep)
 }

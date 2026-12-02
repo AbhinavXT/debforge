@@ -31,6 +31,10 @@ internal fun ChannelFiltersDialog(sub: SubscriptionEntity, onSave: (hideShorts: 
     var min by remember { mutableStateOf(sub.minMinutes?.toString().orEmpty()) }
     var max by remember { mutableStateOf(sub.maxMinutes?.toString().orEmpty()) }
     var word by remember { mutableStateOf(sub.titleContains.orEmpty()) }
+    // 0 means no limit; a shortest over the longest can never match.
+    val minV = min.toIntOrNull()?.takeIf { it > 0 }
+    val maxV = max.toIntOrNull()?.takeIf { it > 0 }
+    val valid = minV == null || maxV == null || minV <= maxV
     val number = KeyboardOptions(keyboardType = KeyboardType.Number)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -43,12 +47,12 @@ internal fun ChannelFiltersDialog(sub: SubscriptionEntity, onSave: (hideShorts: 
                     Switch(shorts, { shorts = it })
                 }
                 OutlinedTextField(min, { min = it.filter(Char::isDigit).take(4) }, label = { Text(stringResource(R.string.yt_filter_min)) }, singleLine = true, keyboardOptions = number, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(max, { max = it.filter(Char::isDigit).take(4) }, label = { Text(stringResource(R.string.yt_filter_max)) }, singleLine = true, keyboardOptions = number, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(max, { max = it.filter(Char::isDigit).take(4) }, label = { Text(stringResource(R.string.yt_filter_max)) }, isError = !valid, singleLine = true, keyboardOptions = number, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(word, { word = it }, label = { Text(stringResource(R.string.yt_filter_title)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(shorts, min.toIntOrNull(), max.toIntOrNull(), word); onDismiss() }) { Text(stringResource(R.string.action_save)) }
+            TextButton(enabled = valid, onClick = { onSave(shorts, minV, maxV, word); onDismiss() }) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )

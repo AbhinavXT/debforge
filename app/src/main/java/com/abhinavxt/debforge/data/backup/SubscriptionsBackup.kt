@@ -7,7 +7,8 @@ import com.abhinavxt.debforge.domain.YouTubeChannelLinks
 
 /**
  * Followed YouTube channels and podcasts as the "subscriptions" section of a backup:
- * `{"v":1,"items":[{"k":"YT_CHANNEL"|"PODCAST","u":url,"t":title,"a":artworkUrl,"ad":"OFF"|"AUDIO"|"VIDEO"}]}`.
+ * `{"v":1,"items":[{"k":"YT_CHANNEL"|"PODCAST","u":url,"t":title,"a":artworkUrl,"ad":"OFF"|"AUDIO"|"VIDEO",
+ * optional filters "hs":true,"mn":minutes,"mx":minutes,"tc":keyword (missing = no filter)}]}`.
  * Feed items and sponsor segments are not included. Pure; the decoder never throws.
  */
 object SubscriptionsBackup {
@@ -21,6 +22,10 @@ object SubscriptionsBackup {
         val title: String,
         val artworkUrl: String? = null,
         val autoDownload: AutoDownload = AutoDownload.OFF,
+        val hideShorts: Boolean = false,
+        val minMinutes: Int? = null,
+        val maxMinutes: Int? = null,
+        val titleContains: String? = null,
     )
 
     fun toJson(subs: List<SubscriptionEntity>): Map<String, Any?> = linkedMapOf(
@@ -28,7 +33,12 @@ object SubscriptionsBackup {
         "items" to subs.sortedBy { it.title.lowercase() }.take(MAX_EXPORT).map {
             linkedMapOf<String, Any?>(
                 "k" to it.kind.name, "u" to it.url, "t" to it.title, "a" to it.artworkUrl, "ad" to it.autoDownload.name
-            )
+            ).apply {
+                if (it.hideShorts) put("hs", true)
+                it.minMinutes?.let { v -> put("mn", v) }
+                it.maxMinutes?.let { v -> put("mx", v) }
+                it.titleContains?.let { v -> put("tc", v) }
+            }
         }
     )
 
@@ -43,7 +53,12 @@ object SubscriptionsBackup {
             val title = (o["t"] as? String)?.trim()?.take(300)?.takeIf { it.isNotEmpty() } ?: url
             val art = (o["a"] as? String)?.takeIf { it.length <= 2048 && (it.startsWith("https://") || it.startsWith("http://")) }
             val auto = (o["ad"] as? String)?.let { n -> AutoDownload.entries.firstOrNull { it.name == n } } ?: AutoDownload.OFF
-            Item(kind, url, title, art, auto)
+            fun minutes(key: String) = (o[key] as? Number)?.toInt()?.takeIf { it in 1..9999 }
+            Item(
+                kind, url, title, art, auto,
+                hideShorts = o["hs"] == true, minMinutes = minutes("mn"), maxMinutes = minutes("mx"),
+                titleContains = (o["tc"] as? String)?.trim()?.take(100)?.takeIf { it.isNotEmpty() },
+            )
         }.distinctBy { it.url }
     }
 
@@ -56,7 +71,8 @@ object SubscriptionsBackup {
         incoming.filter { it.url !in existingUrls }.map {
             SubscriptionEntity(
                 kind = it.kind, url = it.url, title = it.title, artworkUrl = it.artworkUrl,
-                autoDownload = it.autoDownload, since = now, lastChecked = 0
+                autoDownload = it.autoDownload, since = now, lastChecked = 0,
+                hideShorts = it.hideShorts, minMinutes = it.minMinutes, maxMinutes = it.maxMinutes, titleContains = it.titleContains,
             )
         }
 }
