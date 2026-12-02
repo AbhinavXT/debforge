@@ -47,12 +47,16 @@ class ExpiryJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         work = scope.launch {
             try {
-                check()
-                checkUpdate()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                android.util.Log.w("ExpiryJob", "Expiry check failed", e)
+                // Each check on its own, so a failed expiry check doesn't skip the update check.
+                for ((name, step) in listOf("Expiry" to ::check, "Update" to ::checkUpdate)) {
+                    try {
+                        step()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        android.util.Log.w("ExpiryJob", "$name check failed", e)
+                    }
+                }
             } finally {
                 jobFinished(params, false)
             }
