@@ -1,0 +1,8 @@
+• Import and export your YouTube subscriptions
+• Per-channel filters: hide Shorts, length limits, title keyword
+• New videos: dismiss them, see "You're all caught up"
+• Autoplay off by default, related videos behind "More like this", option to hide Trending
+• Downloads: select, stop or delete several at once
+• Notification when a new DebForge version is out
+• Fixed title pages and season rows not scrolling on small drags
+• Fixed podcasts showing in Discover's YouTube list
