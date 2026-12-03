@@ -588,6 +588,7 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 androidx.compose.foundation.layout.FlowRow(
                     Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     cats.forEach { (key, label) ->
                         val on = key in sponsorCategories
@@ -595,7 +596,6 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                             selected = on,
                             onClick = { viewModel.setSponsorCategories(if (on) sponsorCategories - key else sponsorCategories + key) },
                             label = { Text(stringResource(label)) },
-                            modifier = Modifier.heightIn(min = 48.dp),
                         )
                     }
                 }

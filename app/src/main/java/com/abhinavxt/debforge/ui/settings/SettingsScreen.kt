@@ -334,7 +334,7 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
                                 TextButton(onClick = { viewModel.unfollowChannel(c.id) }) { Text(stringResource(R.string.follow_unfollow)) }
                             }
                             Text(stringResource(R.string.set_following_auto), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 listOf(
                                     com.abhinavxt.debforge.data.subscriptions.AutoDownload.OFF to R.string.set_auto_dl_off,
                                     com.abhinavxt.debforge.data.subscriptions.AutoDownload.AUDIO to R.string.set_auto_dl_audio,
@@ -344,7 +344,6 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
                                         selected = c.autoDownload == mode,
                                         onClick = { viewModel.setChannelAutoDownload(c.id, mode) },
                                         label = { Text(stringResource(label)) },
-                                        modifier = Modifier.heightIn(min = 48.dp),
                                     )
                                 }
                             }
