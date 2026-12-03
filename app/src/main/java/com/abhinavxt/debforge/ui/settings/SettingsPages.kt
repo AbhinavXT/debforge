@@ -27,6 +27,8 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Schedule
@@ -613,7 +615,7 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 if (uri != null) viewModel.importSubscriptions(uri)
             }
             SettingRow(
-                icon = Icons.Rounded.NotificationsActive,
+                icon = Icons.Rounded.FileDownload,
                 title = stringResource(R.string.import_subs),
                 subtitle = stringResource(R.string.import_subs_hint),
                 onClick = { pickSubs.launch(arrayOf("*/*")) }
@@ -625,7 +627,7 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 if (uri != null) viewModel.exportSubscriptions(uri)
             }
             SettingRow(
-                icon = Icons.Rounded.NotificationsActive,
+                icon = Icons.Rounded.FileUpload,
                 title = stringResource(R.string.export_subs),
                 subtitle = stringResource(R.string.export_subs_hint),
                 onClick = { saveSubs.launch("subscriptions.csv") }
@@ -637,7 +639,7 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 if (uri != null) viewModel.importPodcastsOpml(uri)
             }
             SettingRow(
-                icon = Icons.Rounded.NotificationsActive,
+                icon = Icons.Rounded.FileDownload,
                 title = stringResource(R.string.pod_opml_import),
                 subtitle = stringResource(R.string.pod_opml_import_hint),
                 onClick = { pickOpml.launch(arrayOf("*/*")) }
@@ -649,7 +651,7 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 if (uri != null) viewModel.exportPodcastsOpml(uri)
             }
             SettingRow(
-                icon = Icons.Rounded.NotificationsActive,
+                icon = Icons.Rounded.FileUpload,
                 title = stringResource(R.string.pod_opml_export),
                 subtitle = stringResource(R.string.pod_opml_export_hint),
                 onClick = { saveOpml.launch("podcasts.opml") }
