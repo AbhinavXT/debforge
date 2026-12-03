@@ -107,7 +107,7 @@ class DownloadController @Inject constructor(
         if (path != null) {
             DownloadFiles.deleteFinal(path)
             if (DownloadFiles.exists(path)) return@withContext false
-            DownloadFiles.pruneTitleFolders(path)
+            DownloadFiles.pruneTitleFolders(path, settingsStore.downloadDirFlow.first())
         }
         artworkFile(context, id).delete()
         downloadDao.delete(id)

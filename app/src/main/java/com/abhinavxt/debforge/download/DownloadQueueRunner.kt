@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -55,6 +56,7 @@ class DownloadQueueRunner @Inject constructor(
     private val serviceCleaner: ServiceCleaner,
     private val sponsorSegments: com.abhinavxt.debforge.data.sponsor.SponsorSegmentRepository,
     private val subtitleFetcher: SubtitleFetcher,
+    private val settings: com.abhinavxt.debforge.data.prefs.SettingsStore,
     @ApplicationContext private val context: Context
 ) {
     /**
@@ -174,7 +176,7 @@ class DownloadQueueRunner @Inject constructor(
             chunkDao.deleteForDownload(id)
             downloadDao.delete(id)
             DownloadFiles.deletePart(entity?.partFilePath)
-            DownloadFiles.pruneTitleFolders(entity?.finalFilePath)
+            DownloadFiles.pruneTitleFolders(entity?.finalFilePath, settings.downloadDirFlow.first())
             DownloadFiles.deletePending(id)
             artworkFile(context, id).delete()
             progressTracker.clear(id)
@@ -314,7 +316,7 @@ class DownloadQueueRunner @Inject constructor(
                     artworkFile(context, entity.id).delete()
                     // Honour an explicit cancel even if the file was already promoted.
                     if (completed) DownloadFiles.deleteFinal(entity.finalFilePath)
-                    DownloadFiles.pruneTitleFolders(entity.finalFilePath)
+                    DownloadFiles.pruneTitleFolders(entity.finalFilePath, settings.downloadDirFlow.first())
                 }
                 null -> when (outcome) {
                     is DownloadOutcome.Failure -> downloadDao.setFailed(entity.id, outcome.message)

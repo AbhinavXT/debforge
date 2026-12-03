@@ -233,21 +233,19 @@ object DownloadFiles {
         if (SafPaths.isSaf(path)) delete(path) else File(path).deleteRecursively()
     }
 
-    /** After a download's files are gone: removes its now-empty title/season folders (see [TitleFolders]), never anything else. */
-    fun pruneTitleFolders(finalPath: String?) {
-        if (finalPath == null) return
+    /**
+     * After a download's files are gone: removes its now-empty title/season folders (see [TitleFolders]) below the
+     * plain download folder [root], never at or above it. File.delete() is an rmdir, so a non-empty folder survives.
+     */
+    // shortcut: SAF folders are left in place because a provider folder delete is recursive, revisit if a safe empty check appears.
+    fun pruneTitleFolders(finalPath: String?, root: String) {
+        if (finalPath == null || SafPaths.isSaf(finalPath) || SafPaths.isTreeUri(root)) return
         runCatching {
-            val saf = SafPaths.parse(finalPath)
-            if (saf != null) {
-                for (d in TitleFolders.removableDepths(saf.dirs)) {
-                    if (!SafStore.deleteFolderIfEmpty(context, saf.treeUri, saf.dirs.take(d))) break
-                }
-            } else {
-                val segments = File(finalPath).parent?.split('/')?.filter { it.isNotEmpty() } ?: return
-                for (d in TitleFolders.removableDepths(segments)) {
-                    val dir = File("/" + segments.take(d).joinToString("/"))
-                    if (dir.list()?.isEmpty() != true || !dir.delete()) break
-                }
+            val segments = File(finalPath).parent?.split('/')?.filter { it.isNotEmpty() } ?: return
+            val rootSegments = root.split('/').filter { it.isNotEmpty() }
+            if (segments.take(rootSegments.size) != rootSegments) return
+            for (d in TitleFolders.removableDepths(segments, rootSegments.size)) {
+                if (!File("/" + segments.take(d).joinToString("/")).delete()) break
             }
         }
     }

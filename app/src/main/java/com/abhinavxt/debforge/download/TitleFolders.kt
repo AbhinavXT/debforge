@@ -12,7 +12,10 @@ object TitleFolders {
         return depth >= 3 && segments[depth - 3] == "Shows" && SEASON.matches(segments[depth - 1])
     }
 
-    /** Depths to try removing (when empty) for a file inside [dirs], deepest first; stops at the first folder that isn't a title folder. */
-    fun removableDepths(dirs: List<String>): List<Int> =
-        dirs.size.downTo(1).takeWhile { isTitleFolder(dirs, it) }.toList()
+    /**
+     * Depths to try removing (when empty) for a file inside [dirs], deepest first; stops at the first folder that isn't
+     * a title folder. Only folders strictly below the first [rootDepth] segments (the download folder) qualify.
+     */
+    fun removableDepths(dirs: List<String>, rootDepth: Int = 0): List<Int> =
+        dirs.size.downTo(rootDepth + 1).takeWhile { isTitleFolder(dirs, it) }.toList()
 }

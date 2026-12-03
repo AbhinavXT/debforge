@@ -49,7 +49,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onLongClick
@@ -120,6 +122,9 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
     var menuSelect by remember { mutableStateOf(false) }
     val selecting = menuSelect || selected.isNotEmpty()
     val clearSelection = { selectedRaw = emptySet(); menuSelect = false }
+    // The header is swapped when Select is chosen from the menu: give D-pad focus to the new one.
+    val closeFocus = remember { FocusRequester() }
+    LaunchedEffect(menuSelect) { if (menuSelect) runCatching { closeFocus.requestFocus() } }
     var menu by remember { mutableStateOf(false) }
     // Pending delete confirmation: ids to cancel.
     var confirmDelete by remember { mutableStateOf<Set<String>?>(null) }
@@ -140,7 +145,7 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
                         navigationIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     ),
                     navigationIcon = {
-                        IconButton(onClick = { clearSelection() }) {
+                        IconButton(onClick = { clearSelection() }, modifier = Modifier.focusRequester(closeFocus)) {
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browse_cancel_selection))
                         }
                     },
@@ -156,8 +161,10 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
                                 Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.dl_stop))
                             }
                         }
-                        IconButton(onClick = { confirmDelete = selected }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.dl_delete))
+                        if (selected.isNotEmpty()) {
+                            IconButton(onClick = { confirmDelete = selected }) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.dl_delete))
+                            }
                         }
                     }
                 )
