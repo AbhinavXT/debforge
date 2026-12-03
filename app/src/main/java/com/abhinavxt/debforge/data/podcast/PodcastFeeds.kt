@@ -7,6 +7,10 @@ import java.security.MessageDigest
 
 /** Pure helpers shared by following, the background check and (later) the UI. */
 object PodcastFeeds {
+    /** True when an imported podcast still has a blank or host-placeholder [current] title and the feed names itself. */
+    fun shouldFillTitle(url: String, current: String, feedTitle: String): Boolean =
+        feedTitle.isNotBlank() && (current.isBlank() || current == url.substringAfter("://").substringBefore('/'))
+
     /**
      * The url a feed is stored and compared under: trimmed, `feed:` / `feed://` rewritten to https, https assumed
      * when no scheme was typed, host lowercased and the fragment dropped. The given http / https scheme is kept.

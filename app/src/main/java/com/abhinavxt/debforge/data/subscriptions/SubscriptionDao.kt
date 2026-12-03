@@ -163,6 +163,9 @@ interface SubscriptionDao {
             "(SELECT itemKey FROM feed_items WHERE subId = :subId ORDER BY publishedAt DESC LIMIT :keep)"
     )
     suspend fun trimItems(subId: Long, keep: Int)
+
+    @Query("UPDATE subscriptions SET artworkUrl = :url WHERE id = :id")
+    suspend fun setArtwork(id: Long, url: String)
 }
 
 data class UnseenCount(val subId: Long, val count: Int)

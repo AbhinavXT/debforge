@@ -89,4 +89,12 @@ class PodcastFeedsTest {
         val n = PodcastFiles.fileName("a".repeat(300), "https://cdn.test/x.mp3")
         assertEquals(200, n.length)
     }
+
+    @Test fun fillsTitleOnlyWhenBlankOrHostPlaceholder() {
+        val url = "https://feeds.example.com/show.xml"
+        assertTrue(PodcastFeeds.shouldFillTitle(url, "", "Real"))
+        assertTrue(PodcastFeeds.shouldFillTitle(url, "feeds.example.com", "Real"))
+        assertFalse(PodcastFeeds.shouldFillTitle(url, "My name", "Real"))
+        assertFalse(PodcastFeeds.shouldFillTitle(url, "", " "))
+    }
 }

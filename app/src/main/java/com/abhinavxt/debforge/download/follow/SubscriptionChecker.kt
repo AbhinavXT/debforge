@@ -100,6 +100,9 @@ class SubscriptionChecker @Inject constructor(
                 PodcastFetchResult.NotModified -> emptyList()
                 is PodcastFetchResult.Fresh -> {
                     validators[sub.id] = r.etag to r.lastModified
+                    // Imported podcasts start without artwork and with the OPML (or host) title.
+                    if (sub.artworkUrl.isNullOrBlank() && !r.feed.imageUrl.isNullOrBlank()) exclusive { dao.setArtwork(sub.id, r.feed.imageUrl) }
+                    if (PodcastFeeds.shouldFillTitle(sub.url, sub.title, r.feed.title)) exclusive { dao.setTitle(sub.id, r.feed.title) }
                     r.feed.episodes.forEach { e -> e.enclosureType?.let { mimeTypes[sub.id to e.guid] = it } }
                     PodcastFeeds.entries(r.feed)
                 }
