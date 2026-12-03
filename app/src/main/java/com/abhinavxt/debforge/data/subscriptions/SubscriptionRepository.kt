@@ -9,6 +9,7 @@ import com.abhinavxt.debforge.data.podcast.PodcastFetcher
 import com.abhinavxt.debforge.data.youtube.YouTubeResolver
 import com.abhinavxt.debforge.domain.ChannelFilter
 import com.abhinavxt.debforge.domain.FeedPlanner
+import com.abhinavxt.debforge.domain.ImportedChannel
 import com.abhinavxt.debforge.domain.YouTubeChannelLinks
 import com.abhinavxt.debforge.download.follow.FollowJobService
 import com.abhinavxt.debforge.download.follow.SubscriptionChecker
@@ -71,6 +72,20 @@ class SubscriptionRepository @Inject constructor(
         syncJob()
         return FollowResult.Followed(sub)
     }
+
+    /**
+     * Follows [channels] (from an export file) in one database transaction with no network. [SubscriptionEntity.since]
+     * is [now], so uploads from before the import never count as new; the next check fills in their feeds.
+     * Returns (added, already followed).
+     */
+    suspend fun importChannels(channels: List<ImportedChannel>, now: Long = System.currentTimeMillis()): Pair<Int, Int> {
+        val added = checker.exclusive { dao.insertAll(importEntities(channels, now)) }.count { it >= 0 }
+        syncJob()
+        return added to channels.size - added
+    }
+
+    /** Runs a subscription check now. */
+    suspend fun checkNow() = checker.check(fromBackground = false)
 
     /** The canonical url of the channel at [channelInput] (any channel link form): read from the link, or looked up for @handle, /c/ and /user/ links. Null when it cannot be resolved. */
     suspend fun canonicalChannelUrl(channelInput: String): String? {
@@ -150,3 +165,9 @@ class SubscriptionRepository @Inject constructor(
         FollowJobService.sync(context, followStore.all().isNotEmpty())
     }
 }
+
+/** The subscriptions an import creates: canonical url (as [SubscriptionRepository.follow] stores), the file's title, no artwork yet, nothing old counts as new. */
+internal fun importEntities(channels: List<ImportedChannel>, now: Long): List<SubscriptionEntity> =
+    channels.distinctBy { it.id }.map {
+        SubscriptionEntity(kind = SubscriptionKind.YT_CHANNEL, url = YouTubeChannelLinks.canonical(it.id), title = it.title, since = now)
+    }

@@ -6,6 +6,11 @@ import com.abhinavxt.debforge.data.subscriptions.SubscriptionEntity
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionKind
 import com.abhinavxt.debforge.download.youtube.EnqueueResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 /** One entry of a channel feed. [publishedAt] is null when the source gave no date. */
 data class FeedEntry(
@@ -112,11 +117,13 @@ class SubscriptionRun(
     class Result(val newLabels: List<String>, val queued: Int)
 
     suspend fun run(subs: List<SubscriptionEntity>): Result {
-        val labels = mutableListOf<String>()
-        var queued = 0
-        for (sub in subs) {
+        val labels = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val queued = java.util.concurrent.atomic.AtomicInteger()
+        val gate = Semaphore(PARALLEL)
+        // Bounded parallelism so hundreds of subscriptions don't take hours one by one; each failure stays its own.
+        coroutineScope { subs.map { sub -> async { gate.withPermit {
             try {
-                val entries = fetch(sub) ?: continue
+                val entries = fetch(sub) ?: return@withPermit
                 val t = now()
                 var toDownload = emptyList<FeedItemEntity>()
                 guard {
@@ -142,7 +149,7 @@ class SubscriptionRun(
                     // NO_FORMAT / permanent errors are marked handled so they stop crowding out older pending items.
                     if (r != EnqueueResult.FAILED) {
                         store.markQueued(sub.id, item.itemKey)
-                        if (r == EnqueueResult.QUEUED) queued++
+                        if (r == EnqueueResult.QUEUED) queued.incrementAndGet()
                     }
                 }
                 guard {
@@ -155,12 +162,13 @@ class SubscriptionRun(
             } catch (e: Exception) {
                 onError(sub, e)
             }
-        }
-        return Result(labels, queued)
+        } } }.awaitAll() }
+        return Result(labels.toList(), queued.get())
     }
 
     companion object {
         const val KEEP_ITEMS = 100
+        const val PARALLEL = 4
         const val PODCAST_KEEP_ITEMS = 5000
     }
 }

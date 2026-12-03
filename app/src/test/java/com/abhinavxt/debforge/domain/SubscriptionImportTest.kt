@@ -47,3 +47,20 @@ class SubscriptionImportTest {
         assertEquals(listOf(a), SubscriptionImport.channelIds(out.toByteArray().inputStream()))
     }
 }
+
+class SubscriptionImportEntitiesTest {
+    private val a = "UCaaaaaaaaaaaaaaaaaaaaaa"
+    private val b = "UCbbbbbbbbbbbbbbbbbbbbbb"
+
+    @Test fun titlesAndQuotedCommas() {
+        val csv = "Channel ID,Channel URL,Channel title\n$a,u,\"Foo, \"\"Bar\"\"\"\n$b,u,\n$a,u,Dupe\n"
+        assertEquals(listOf(ImportedChannel(a, "Foo, \"Bar\""), ImportedChannel(b, b)), SubscriptionImport.parseChannels(csv))
+    }
+
+    @Test fun entitiesAreCanonicalAndNothingOldIsNew() {
+        val subs = com.abhinavxt.debforge.data.subscriptions.importEntities(listOf(ImportedChannel(a, "A"), ImportedChannel(a, "A2"), ImportedChannel(b, "B")), now = 5000)
+        assertEquals(listOf("https://www.youtube.com/channel/$a", "https://www.youtube.com/channel/$b"), subs.map { it.url })
+        assertEquals(listOf("A", "B"), subs.map { it.title })
+        assertEquals(true, subs.all { it.since == 5000L && it.artworkUrl == null })
+    }
+}

@@ -26,6 +26,10 @@ interface SubscriptionDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(sub: SubscriptionEntity): Long
 
+    /** One transaction; -1 marks a url that is already followed. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAll(subs: List<SubscriptionEntity>): List<Long>
+
     @Update
     suspend fun update(sub: SubscriptionEntity)
 
