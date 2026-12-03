@@ -1206,6 +1206,13 @@
     <string name="export_subs_failed">无法保存该文件。</string>
     <string name="yt_new">新</string>
     <string name="yt_new_mark_seen">全部标为已看</string>
+    <string name="yt_channels_open">已关注的频道</string>
+    <string name="yt_channels_title">已关注的频道（%1$d）</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">最新上传</string>
+    <string name="yt_sort_followed">最近关注</string>
+    <string name="yt_pin">将 %1$s 置顶</string>
+    <string name="yt_unpin">取消置顶 %1$s</string>
     <string name="yt_channel_filters">筛选</string>
     <string name="yt_filter_hide_shorts">隐藏 Shorts</string>
     <string name="yt_filter_min">最短时长（分钟）</string>

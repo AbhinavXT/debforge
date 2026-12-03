@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.abhinavxt.debforge.data.update.InstallSource
+import com.abhinavxt.debforge.domain.ChannelSort
 import com.abhinavxt.debforge.domain.DefaultQuality
 import com.abhinavxt.debforge.domain.GridSize
 import com.abhinavxt.debforge.domain.OnlineSubsWhenNone
@@ -62,6 +63,7 @@ class SettingsStore @Inject constructor(
     private val keyVideoFullScreen = booleanPreferencesKey("video_full_screen")
     private val keyAutoSkipIntro = booleanPreferencesKey("auto_skip_intro")
     private val keyYouTubeAutoplay = booleanPreferencesKey("youtube_autoplay")
+    private val keyChannelSort = stringPreferencesKey("yt_channel_list_sort")
     private val keyShowTrending = booleanPreferencesKey("show_trending")
     private val keySponsorBlock = booleanPreferencesKey("sponsorblock_enabled")
     private val keySponsorCategories = stringPreferencesKey("sponsorblock_categories")
@@ -248,6 +250,12 @@ class SettingsStore @Inject constructor(
     /** Streamed YouTube audio carries on with a related video when the queue ends. Off by default. */
     val youTubeAutoplayFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyYouTubeAutoplay] ?: false }
     suspend fun setYouTubeAutoplay(v: Boolean) = context.settingsDataStore.edit { it[keyYouTubeAutoplay] = v }
+
+    /** How the followed channels list is sorted (pinned channels stay on top). */
+    val channelSortFlow: Flow<ChannelSort> = context.settingsDataStore.data.map { p ->
+        ChannelSort.entries.firstOrNull { it.name == p[keyChannelSort] } ?: ChannelSort.NAME
+    }
+    suspend fun setChannelSort(v: ChannelSort) = context.settingsDataStore.edit { it[keyChannelSort] = v.name }
 
     /** Discover > YouTube lists trending videos. On by default; off also skips the network call. */
     val showTrendingFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyShowTrending] ?: true }

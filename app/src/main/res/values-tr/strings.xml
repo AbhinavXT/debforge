@@ -1257,6 +1257,13 @@
     <string name="export_subs_failed">Dosya kaydedilemedi.</string>
     <string name="yt_new">Yeni</string>
     <string name="yt_new_mark_seen">Tümünü görüldü işaretle</string>
+    <string name="yt_channels_open">Takip edilen kanallar</string>
+    <string name="yt_channels_title">Takip edilen kanallar (%1$d)</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">Son yükleme</string>
+    <string name="yt_sort_followed">Yakın zamanda takip edilen</string>
+    <string name="yt_pin">%1$s kanalını üste sabitle</string>
+    <string name="yt_unpin">%1$s sabitlemesini kaldır</string>
     <string name="yt_channel_filters">Filtreler</string>
     <string name="yt_filter_hide_shorts">Shorts videolarını gizle</string>
     <string name="yt_filter_min">En kısa (dakika)</string>

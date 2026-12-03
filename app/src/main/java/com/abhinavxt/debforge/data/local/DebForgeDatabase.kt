@@ -42,7 +42,7 @@ class Converters {
         com.abhinavxt.debforge.data.sponsor.SponsorSegmentEntity::class,
         com.abhinavxt.debforge.data.bookmarks.BookmarkEntity::class
     ],
-    version = 18,
+    version = 19,
     // Schemas land in app/schemas (commit them): DatabaseMigrationTest checks
     // every migration against them. v1–v7 were rebuilt from the migrations.
     exportSchema = true
@@ -65,7 +65,7 @@ abstract class DebForgeDatabase : RoomDatabase() {
 
         /** Every migration, oldest first. A new one goes here (and DatabaseMigrationTest checks it). Lazy: they are declared below. */
         val ALL_MIGRATIONS: Array<Migration> by lazy {
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
         }
 
         /**
@@ -236,6 +236,13 @@ abstract class DebForgeDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `subscriptions` ADD COLUMN `minMinutes` INTEGER")
                 db.execSQL("ALTER TABLE `subscriptions` ADD COLUMN `maxMinutes` INTEGER")
                 db.execSQL("ALTER TABLE `subscriptions` ADD COLUMN `titleContains` TEXT")
+            }
+        }
+
+        /** v18 -> v19: channels can be pinned to the top of the followed channels list. */
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `subscriptions` ADD COLUMN `pinned` INTEGER NOT NULL DEFAULT 0")
             }
         }
 

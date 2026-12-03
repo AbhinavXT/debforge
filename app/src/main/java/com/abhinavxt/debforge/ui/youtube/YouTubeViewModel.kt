@@ -59,6 +59,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flowOn
+import com.abhinavxt.debforge.domain.ChannelSort
+import com.abhinavxt.debforge.domain.sortedFor
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.delay
@@ -196,6 +199,19 @@ class YouTubeViewModel @Inject constructor(
     val followedSubs: StateFlow<Map<String, com.abhinavxt.debforge.data.subscriptions.SubscriptionEntity>> = subscriptions.subscriptions
         .map { list -> list.associateBy { it.url } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    /** The followed channels in the chosen order (pinned first), for the channel list. Sorted once per change, not per frame. */
+    val channels: StateFlow<List<com.abhinavxt.debforge.data.subscriptions.ChannelWithUpload>> =
+        kotlinx.coroutines.flow.combine(subscriptions.channels, settings.channelSortFlow) { list, sort -> list.sortedFor(sort) }
+            .flowOn(kotlinx.coroutines.Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val channelSort: StateFlow<ChannelSort> = settings.channelSortFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChannelSort.NAME)
+
+    fun setChannelSort(sort: ChannelSort) { viewModelScope.launch { settings.setChannelSort(sort) } }
+
+    fun setChannelPinned(id: Long, pinned: Boolean) { viewModelScope.launch { subscriptions.setPinned(id, pinned) } }
 
     fun setChannelFilters(id: Long, hideShorts: Boolean, min: Int?, max: Int?, contains: String?) {
         viewModelScope.launch { subscriptions.setFilters(id, hideShorts, min, max, contains) }

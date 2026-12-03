@@ -30,7 +30,9 @@ data class SubscriptionEntity(
     @ColumnInfo(defaultValue = "0") val hideShorts: Boolean = false,
     val minMinutes: Int? = null,
     val maxMinutes: Int? = null,
-    val titleContains: String? = null
+    val titleContains: String? = null,
+    /** Pinned channels stay at the top of the followed channels list. */
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false
 )
 
 /** One video or episode of a subscription. */
@@ -77,3 +79,6 @@ data class NewFeedItem(
     val subTitle: String,
     val kind: SubscriptionKind
 )
+
+/** A followed channel with the time of its newest known upload (null when none is stored), for the channel list. */
+data class ChannelWithUpload(@androidx.room.Embedded val sub: SubscriptionEntity, val latestUpload: Long?)

@@ -35,6 +35,8 @@ class SubscriptionRepository @Inject constructor(
     }
 
     val subscriptions: Flow<List<SubscriptionEntity>> get() = dao.observeAll()
+    val channels: Flow<List<ChannelWithUpload>> get() = dao.observeChannels()
+    suspend fun setPinned(id: Long, pinned: Boolean) = dao.setPinned(id, pinned)
     fun newItems(limit: Int = 30): Flow<List<NewFeedItem>> = dao.observeNew(limit)
     val unseenCount: Flow<Int> get() = dao.observeUnseenCount()
 

@@ -40,6 +40,15 @@ interface SubscriptionDao {
     @Query("UPDATE subscriptions SET hideShorts = :hideShorts, minMinutes = :min, maxMinutes = :max, titleContains = :contains WHERE id = :id")
     suspend fun setFilters(id: Long, hideShorts: Boolean, min: Int?, max: Int?, contains: String?)
 
+    @Query("UPDATE subscriptions SET pinned = :pinned WHERE id = :id")
+    suspend fun setPinned(id: Long, pinned: Boolean)
+
+    @Query(
+        "SELECT s.*, (SELECT MAX(publishedAt) FROM feed_items WHERE subId = s.id) AS latestUpload " +
+            "FROM subscriptions s WHERE s.kind = :kind"
+    )
+    fun observeChannels(kind: SubscriptionKind = SubscriptionKind.YT_CHANNEL): Flow<List<ChannelWithUpload>>
+
     @Query("UPDATE subscriptions SET etag = :etag, lastModified = :lastModified, lastChecked = :checkedAt WHERE id = :id")
     suspend fun markChecked(id: Long, etag: String?, lastModified: String?, checkedAt: Long)
 

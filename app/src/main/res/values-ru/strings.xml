@@ -1359,6 +1359,13 @@
     <string name="export_subs_failed">Не удалось сохранить файл.</string>
     <string name="yt_new">Новое</string>
     <string name="yt_new_mark_seen">Отметить всё просмотренным</string>
+    <string name="yt_channels_open">Отслеживаемые каналы</string>
+    <string name="yt_channels_title">Отслеживаемые каналы (%1$d)</string>
+    <string name="yt_sort_name">А–Я</string>
+    <string name="yt_sort_latest">Последняя загрузка</string>
+    <string name="yt_sort_followed">Недавно добавленные</string>
+    <string name="yt_pin">Закрепить %1$s вверху</string>
+    <string name="yt_unpin">Открепить %1$s</string>
     <string name="yt_channel_filters">Фильтры</string>
     <string name="yt_filter_hide_shorts">Скрывать Shorts</string>
     <string name="yt_filter_min">Минимальная длина (минуты)</string>

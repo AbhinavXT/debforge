@@ -1206,6 +1206,13 @@
     <string name="export_subs_failed">Tidak dapat menyimpan berkas itu.</string>
     <string name="yt_new">Baru</string>
     <string name="yt_new_mark_seen">Tandai semua sudah dilihat</string>
+    <string name="yt_channels_open">Kanal yang diikuti</string>
+    <string name="yt_channels_title">Kanal yang diikuti (%1$d)</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">Unggahan terbaru</string>
+    <string name="yt_sort_followed">Baru diikuti</string>
+    <string name="yt_pin">Sematkan %1$s di atas</string>
+    <string name="yt_unpin">Lepas sematan %1$s</string>
     <string name="yt_channel_filters">Filter</string>
     <string name="yt_filter_hide_shorts">Sembunyikan Shorts</string>
     <string name="yt_filter_min">Terpendek (menit)</string>

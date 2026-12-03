@@ -1308,6 +1308,13 @@
     <string name="export_subs_failed">Não foi possível salvar o arquivo.</string>
     <string name="yt_new">Novo</string>
     <string name="yt_new_mark_seen">Marcar tudo como visto</string>
+    <string name="yt_channels_open">Canais seguidos</string>
+    <string name="yt_channels_title">Canais seguidos (%1$d)</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">Último envio</string>
+    <string name="yt_sort_followed">Seguidos recentemente</string>
+    <string name="yt_pin">Fixar %1$s no topo</string>
+    <string name="yt_unpin">Desafixar %1$s</string>
     <string name="yt_channel_filters">Filtros</string>
     <string name="yt_filter_hide_shorts">Ocultar Shorts</string>
     <string name="yt_filter_min">Mais curto (minutos)</string>

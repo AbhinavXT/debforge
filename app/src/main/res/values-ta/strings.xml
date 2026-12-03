@@ -1257,6 +1257,13 @@
     <string name="export_subs_failed">அந்தக் கோப்பைச் சேமிக்க முடியவில்லை.</string>
     <string name="yt_new">புதியது</string>
     <string name="yt_new_mark_seen">அனைத்தையும் பார்த்ததாகக் குறி</string>
+    <string name="yt_channels_open">பின்தொடரும் சேனல்கள்</string>
+    <string name="yt_channels_title">பின்தொடரும் சேனல்கள் (%1$d)</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">சமீபத்திய பதிவேற்றம்</string>
+    <string name="yt_sort_followed">சமீபத்தில் பின்தொடர்ந்தவை</string>
+    <string name="yt_pin">%1$s ஐ மேலே பின் செய்</string>
+    <string name="yt_unpin">%1$s பின்னை நீக்கு</string>
     <string name="yt_channel_filters">வடிகட்டிகள்</string>
     <string name="yt_filter_hide_shorts">Shorts-ஐ மறை</string>
     <string name="yt_filter_min">குறைந்தபட்ச நீளம் (நிமிடங்கள்)</string>

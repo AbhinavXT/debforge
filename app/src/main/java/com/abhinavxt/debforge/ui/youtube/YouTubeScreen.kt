@@ -70,6 +70,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -195,6 +196,10 @@ fun YouTubeScreen(
     followedSubs[filtersFor]?.let { sub ->
         ChannelFiltersDialog(sub, { s, mn, mx, w -> viewModel.setChannelFilters(sub.id, s, mn, mx, w) }, { filtersFor = null })
     }
+    val channels by viewModel.channels.collectAsStateWithLifecycle()
+    val channelSort by viewModel.channelSort.collectAsStateWithLifecycle()
+    var channelsOpen by remember { mutableStateOf(false) }
+    if (channelsOpen) FollowedChannelsDialog(channels, channelSort, viewModel::setChannelSort, viewModel::setChannelPinned, viewModel::openChannel, { channelsOpen = false })
     val canonicalByPage by viewModel.canonicalByPage.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -367,6 +372,8 @@ fun YouTubeScreen(
                     canonicalByPage = canonicalByPage,
                     onToggleFollow = viewModel::toggleFollow,
                     onEditFilters = { filtersFor = it },
+                    hasChannels = channels.isNotEmpty(),
+                    onOpenChannels = { channelsOpen = true },
                 )
             }
         }
@@ -423,6 +430,8 @@ internal fun YouTubeContent(
     canonicalByPage: Map<String, String> = emptyMap(),
     onToggleFollow: (String) -> Unit = {},
     onEditFilters: (String) -> Unit = {},
+    hasChannels: Boolean = false,
+    onOpenChannels: () -> Unit = {},
     onOpenRelated: (YouTubeSearchResult) -> Unit = {},
     onAddToQueue: (YouTubeSearchResult) -> Unit = {},
     onClosePreview: () -> Unit = {},
@@ -441,7 +450,7 @@ internal fun YouTubeContent(
         }),
     ) { state ->
         when (state) {
-            YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew)
+            YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew, hasChannels, onOpenChannels)
             YouTubeUi.Resolving -> Skeleton()
             is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, resultsList, onDownloadResult, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
             is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview)
@@ -880,6 +889,8 @@ private fun EmptyState(
     onMarkAllSeen: () -> Unit,
     caughtUp: Boolean,
     onDismissNew: (NewFeedItem) -> Unit,
+    hasChannels: Boolean,
+    onOpenChannels: () -> Unit,
 ) {
     LaunchedEffect(Unit) { onLoadTrending() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -905,8 +916,12 @@ private fun EmptyState(
             )
         }
         // New uploads sit above the recent searches, which can fill the screen.
-        if (newItems.isNotEmpty()) NewRow(newItems, onNew, onMarkAllSeen, onDismissNew)
-        else if (caughtUp) Text(stringResource(R.string.yt_new_caught_up), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        if (newItems.isNotEmpty()) NewRow(newItems, onNew, onMarkAllSeen, onDismissNew, hasChannels, onOpenChannels)
+        else if (caughtUp) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.yt_new_caught_up), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
+            ChannelsButton(onOpenChannels)
+        }
+        else if (hasChannels) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ChannelsButton(onOpenChannels) }
         val shown = recent.take(RECENT_SHOWN)
         if (shown.isNotEmpty()) {
             // The sentence stays above, shorter: the list below is what this screen is for once there is one.
@@ -943,11 +958,19 @@ private const val RECENT_SHOWN = 6
 
 /** Unseen uploads from followed channels: a header with "Mark all seen" above tiles that scroll sideways. */
 @Composable
-private fun NewRow(items: List<NewFeedItem>, onOpen: (NewFeedItem) -> Unit, onMarkAllSeen: () -> Unit, onDismiss: (NewFeedItem) -> Unit) {
+private fun ChannelsButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Icon(Icons.Outlined.Subscriptions, contentDescription = stringResource(R.string.yt_channels_open))
+    }
+}
+
+@Composable
+private fun NewRow(items: List<NewFeedItem>, onOpen: (NewFeedItem) -> Unit, onMarkAllSeen: () -> Unit, onDismiss: (NewFeedItem) -> Unit, hasChannels: Boolean, onOpenChannels: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.yt_new), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
             TextButton(onClick = onMarkAllSeen, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_new_mark_seen)) }
+            if (hasChannels) ChannelsButton(onOpenChannels)
         }
         androidx.compose.foundation.lazy.LazyRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),

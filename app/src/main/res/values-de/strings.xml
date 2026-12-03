@@ -1257,6 +1257,13 @@
     <string name="export_subs_failed">Die Datei konnte nicht gespeichert werden.</string>
     <string name="yt_new">Neu</string>
     <string name="yt_new_mark_seen">Alle als gesehen markieren</string>
+    <string name="yt_channels_open">Abonnierte Kanäle</string>
+    <string name="yt_channels_title">Abonnierte Kanäle (%1$d)</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">Letzter Upload</string>
+    <string name="yt_sort_followed">Zuletzt abonniert</string>
+    <string name="yt_pin">%1$s oben anheften</string>
+    <string name="yt_unpin">%1$s lösen</string>
     <string name="yt_channel_filters">Filter</string>
     <string name="yt_filter_hide_shorts">Shorts ausblenden</string>
     <string name="yt_filter_min">Kürzeste (Minuten)</string>

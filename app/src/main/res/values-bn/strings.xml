@@ -1257,6 +1257,13 @@
     <string name="export_subs_failed">ফাইলটি সংরক্ষণ করা যায়নি।</string>
     <string name="yt_new">নতুন</string>
     <string name="yt_new_mark_seen">সব দেখা হিসেবে চিহ্নিত করুন</string>
+    <string name="yt_channels_open">অনুসরণ করা চ্যানেল</string>
+    <string name="yt_channels_title">অনুসরণ করা চ্যানেল (%1$d)</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">সর্বশেষ আপলোড</string>
+    <string name="yt_sort_followed">সম্প্রতি অনুসরণ করা</string>
+    <string name="yt_pin">%1$s শীর্ষে পিন করুন</string>
+    <string name="yt_unpin">%1$s আনপিন করুন</string>
     <string name="yt_channel_filters">ফিল্টার</string>
     <string name="yt_filter_hide_shorts">Shorts লুকান</string>
     <string name="yt_filter_min">সবচেয়ে ছোট (মিনিট)</string>

@@ -1257,6 +1257,13 @@
     <string name="export_subs_failed">ఆ ఫైల్‌ను సేవ్ చేయలేకపోయాం.</string>
     <string name="yt_new">కొత్త</string>
     <string name="yt_new_mark_seen">అన్నీ చూసినవిగా గుర్తించండి</string>
+    <string name="yt_channels_open">అనుసరిస్తున్న ఛానెల్‌లు</string>
+    <string name="yt_channels_title">అనుసరిస్తున్న ఛానెల్‌లు (%1$d)</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">తాజా అప్‌లోడ్</string>
+    <string name="yt_sort_followed">ఇటీవల అనుసరించినవి</string>
+    <string name="yt_pin">%1$s ని పైన పిన్ చేయి</string>
+    <string name="yt_unpin">%1$s పిన్ తీసివేయి</string>
     <string name="yt_channel_filters">ఫిల్టర్లు</string>
     <string name="yt_filter_hide_shorts">Shorts దాచు</string>
     <string name="yt_filter_min">తక్కువ నిడివి (నిమిషాలు)</string>

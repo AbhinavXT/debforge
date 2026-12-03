@@ -1308,6 +1308,13 @@
     <string name="export_subs_failed">Impossible d’enregistrer ce fichier.</string>
     <string name="yt_new">Nouveau</string>
     <string name="yt_new_mark_seen">Tout marquer comme vu</string>
+    <string name="yt_channels_open">Chaînes suivies</string>
+    <string name="yt_channels_title">Chaînes suivies (%1$d)</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">Dernière mise en ligne</string>
+    <string name="yt_sort_followed">Suivies récemment</string>
+    <string name="yt_pin">Épingler %1$s en haut</string>
+    <string name="yt_unpin">Désépingler %1$s</string>
     <string name="yt_channel_filters">Filtres</string>
     <string name="yt_filter_hide_shorts">Masquer les Shorts</string>
     <string name="yt_filter_min">Durée minimale (minutes)</string>

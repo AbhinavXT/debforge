@@ -1259,6 +1259,13 @@
     <string name="export_subs_failed">Couldn\'t save that file.</string>
     <string name="yt_new">New</string>
     <string name="yt_new_mark_seen">Mark all seen</string>
+    <string name="yt_channels_open">Followed channels</string>
+    <string name="yt_channels_title">Followed channels (%1$d)</string>
+    <string name="yt_sort_name">A–Z</string>
+    <string name="yt_sort_latest">Latest upload</string>
+    <string name="yt_sort_followed">Recently followed</string>
+    <string name="yt_pin">Pin %1$s to the top</string>
+    <string name="yt_unpin">Unpin %1$s</string>
     <string name="yt_channel_filters">Filters</string>
     <string name="yt_filter_hide_shorts">Hide Shorts</string>
     <string name="yt_filter_min">Shortest (minutes)</string>
