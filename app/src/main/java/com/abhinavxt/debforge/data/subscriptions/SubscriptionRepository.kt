@@ -10,6 +10,7 @@ import com.abhinavxt.debforge.data.youtube.YouTubeResolver
 import com.abhinavxt.debforge.domain.ChannelFilter
 import com.abhinavxt.debforge.domain.FeedPlanner
 import com.abhinavxt.debforge.domain.ImportedChannel
+import com.abhinavxt.debforge.domain.OpmlFeed
 import com.abhinavxt.debforge.domain.YouTubeChannelLinks
 import com.abhinavxt.debforge.download.follow.FollowJobService
 import com.abhinavxt.debforge.download.follow.SubscriptionChecker
@@ -84,6 +85,14 @@ class SubscriptionRepository @Inject constructor(
         val added = checker.exclusive { dao.insertAll(importEntities(channels, now)) }.count { it >= 0 }
         syncJob()
         return added to channels.size - added
+    }
+
+    /** Follows podcast [feeds] from an OPML file in one transaction with no network; `since` is [now] so old episodes never count as new. Returns (added, already followed). */
+    suspend fun importPodcasts(feeds: List<OpmlFeed>, now: Long = System.currentTimeMillis()): Pair<Int, Int> {
+        val rows = feeds.map { SubscriptionEntity(kind = SubscriptionKind.PODCAST, url = it.url, title = it.title, since = now) }
+        val added = checker.exclusive { dao.insertAll(rows) }.count { it >= 0 }
+        syncJob()
+        return added to feeds.size - added
     }
 
     /** Runs a subscription check now. */

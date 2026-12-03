@@ -1357,6 +1357,14 @@
     <string name="export_subs_hint">Сохраняет отслеживаемые каналы в файл subscriptions.csv.</string>
     <string name="export_subs_done">Экспортировано каналов: %1$d</string>
     <string name="export_subs_failed">Не удалось сохранить файл.</string>
+    <string name="pod_opml_import">Импорт подкастов (OPML)</string>
+    <string name="pod_opml_import_hint">Выберите файл OPML, экспортированный из другого приложения для подкастов.</string>
+    <string name="pod_opml_none">В этом файле подкасты не найдены.</string>
+    <string name="pod_opml_failed">Не удалось прочитать файл.</string>
+    <string name="pod_opml_result">Импортировано: %1$d, уже в подписках: %2$d.</string>
+    <string name="pod_opml_export">Экспорт подкастов (OPML)</string>
+    <string name="pod_opml_export_hint">Сохранить ваши подкасты в файл podcasts.opml.</string>
+    <string name="pod_opml_export_done">Экспортировано подкастов: %1$d</string>
     <string name="yt_new">Новое</string>
     <string name="yt_new_mark_seen">Отметить всё просмотренным</string>
     <string name="yt_channels_open">Отслеживаемые каналы</string>

@@ -255,6 +255,40 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Follows every feed in an OPML file at [uri] that is not followed yet; offline, a check then fills in the episodes. */
+    fun importPodcastsOpml(uri: android.net.Uri) {
+        appScope.launch {
+            val feeds = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    appContext.contentResolver.openInputStream(uri)?.use { com.abhinavxt.debforge.domain.PodcastOpml.parse(it) }.orEmpty()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+                toast(appContext.getString(com.abhinavxt.debforge.R.string.pod_opml_failed)); return@launch
+            }
+            if (feeds.isEmpty()) { toast(appContext.getString(com.abhinavxt.debforge.R.string.pod_opml_none)); return@launch }
+            val (added, already) = try { subscriptionRepo.importPodcasts(feeds) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+                toast(appContext.getString(com.abhinavxt.debforge.R.string.pod_opml_failed)); return@launch
+            }
+            toast(appContext.getString(com.abhinavxt.debforge.R.string.pod_opml_result, added, already))
+            try { subscriptionRepo.checkNow() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {}
+        }
+    }
+
+    /** Writes the followed podcasts to [uri] as OPML; the result arrives as a toast. */
+    fun exportPodcastsOpml(uri: android.net.Uri) {
+        appScope.launch {
+            val rows = podcasts.value.map { it.url to it.title }
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    appContext.contentResolver.openOutputStream(uri, "wt")?.use { it.write(com.abhinavxt.debforge.domain.PodcastOpml.export(rows).toByteArray()) } ?: error("no stream")
+                }
+                toast(appContext.getString(com.abhinavxt.debforge.R.string.pod_opml_export_done, rows.size))
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+                toast(appContext.getString(com.abhinavxt.debforge.R.string.pod_opml_failed))
+            }
+        }
+    }
+
     private suspend fun toast(msg: String) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
         android.widget.Toast.makeText(appContext, msg, android.widget.Toast.LENGTH_LONG).show()
     }

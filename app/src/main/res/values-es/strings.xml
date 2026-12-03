@@ -1306,6 +1306,14 @@
     <string name="export_subs_hint">Guarda los canales que sigues en un archivo subscriptions.csv.</string>
     <string name="export_subs_done">%1$d canales exportados</string>
     <string name="export_subs_failed">No se pudo guardar el archivo.</string>
+    <string name="pod_opml_import">Importar podcasts (OPML)</string>
+    <string name="pod_opml_import_hint">Elige un archivo OPML exportado desde otra app de podcasts.</string>
+    <string name="pod_opml_none">No se encontraron podcasts en ese archivo.</string>
+    <string name="pod_opml_failed">No se pudo leer el archivo.</string>
+    <string name="pod_opml_result">Importados %1$d, ya seguidos %2$d.</string>
+    <string name="pod_opml_export">Exportar podcasts (OPML)</string>
+    <string name="pod_opml_export_hint">Guarda los podcasts que sigues como archivo podcasts.opml.</string>
+    <string name="pod_opml_export_done">%1$d podcasts exportados</string>
     <string name="yt_new">Nuevo</string>
     <string name="yt_new_mark_seen">Marcar todo como visto</string>
     <string name="yt_channels_open">Canales seguidos</string>

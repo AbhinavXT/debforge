@@ -1255,6 +1255,14 @@
     <string name="export_subs_hint">আপনার অনুসরণ করা চ্যানেলগুলি subscriptions.csv ফাইলে সংরক্ষণ করুন।</string>
     <string name="export_subs_done">%1$dটি চ্যানেল এক্সপোর্ট হয়েছে</string>
     <string name="export_subs_failed">ফাইলটি সংরক্ষণ করা যায়নি।</string>
+    <string name="pod_opml_import">পডকাস্ট ইমপোর্ট (OPML)</string>
+    <string name="pod_opml_import_hint">অন্য পডকাস্ট অ্যাপ থেকে এক্সপোর্ট করা OPML ফাইল বেছে নিন।</string>
+    <string name="pod_opml_none">ওই ফাইলে কোনো পডকাস্ট পাওয়া যায়নি।</string>
+    <string name="pod_opml_failed">ফাইলটি পড়া যায়নি।</string>
+    <string name="pod_opml_result">%1$dটি ইমপোর্ট হয়েছে, %2$dটি আগে থেকেই ফলো করা।</string>
+    <string name="pod_opml_export">পডকাস্ট এক্সপোর্ট (OPML)</string>
+    <string name="pod_opml_export_hint">আপনি যে পডকাস্টগুলো ফলো করেন সেগুলো podcasts.opml ফাইল হিসেবে সংরক্ষণ করুন।</string>
+    <string name="pod_opml_export_done">%1$dটি পডকাস্ট এক্সপোর্ট হয়েছে</string>
     <string name="yt_new">নতুন</string>
     <string name="yt_new_mark_seen">সব দেখা হিসেবে চিহ্নিত করুন</string>
     <string name="yt_channels_open">অনুসরণ করা চ্যানেল</string>

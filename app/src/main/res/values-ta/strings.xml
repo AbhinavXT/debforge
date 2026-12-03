@@ -1255,6 +1255,14 @@
     <string name="export_subs_hint">நீங்கள் பின்தொடரும் சேனல்களை subscriptions.csv கோப்பாகச் சேமிக்கவும்.</string>
     <string name="export_subs_done">%1$d சேனல்கள் ஏற்றுமதி செய்யப்பட்டன</string>
     <string name="export_subs_failed">அந்தக் கோப்பைச் சேமிக்க முடியவில்லை.</string>
+    <string name="pod_opml_import">பாட்காஸ்ட்களை இறக்குமதி செய் (OPML)</string>
+    <string name="pod_opml_import_hint">மற்றொரு பாட்காஸ்ட் செயலியிலிருந்து ஏற்றுமதி செய்த OPML கோப்பைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="pod_opml_none">அந்தக் கோப்பில் பாட்காஸ்ட்கள் எதுவும் இல்லை.</string>
+    <string name="pod_opml_failed">அந்தக் கோப்பைப் படிக்க முடியவில்லை.</string>
+    <string name="pod_opml_result">%1$d இறக்குமதி செய்யப்பட்டன, %2$d ஏற்கனவே பின்தொடரப்படுகின்றன.</string>
+    <string name="pod_opml_export">பாட்காஸ்ட்களை ஏற்றுமதி செய் (OPML)</string>
+    <string name="pod_opml_export_hint">நீங்கள் பின்தொடரும் பாட்காஸ்ட்களை podcasts.opml கோப்பாகச் சேமிக்கவும்.</string>
+    <string name="pod_opml_export_done">%1$d பாட்காஸ்ட்கள் ஏற்றுமதி செய்யப்பட்டன</string>
     <string name="yt_new">புதியது</string>
     <string name="yt_new_mark_seen">அனைத்தையும் பார்த்ததாகக் குறி</string>
     <string name="yt_channels_open">பின்தொடரும் சேனல்கள்</string>

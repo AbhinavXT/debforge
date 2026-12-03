@@ -630,6 +630,30 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 subtitle = stringResource(R.string.export_subs_hint),
                 onClick = { saveSubs.launch("subscriptions.csv") }
             )
+            RowDivider()
+            val pickOpml = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) viewModel.importPodcastsOpml(uri)
+            }
+            SettingRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.pod_opml_import),
+                subtitle = stringResource(R.string.pod_opml_import_hint),
+                onClick = { pickOpml.launch(arrayOf("*/*")) }
+            )
+            RowDivider()
+            val saveOpml = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/x-opml")
+            ) { uri ->
+                if (uri != null) viewModel.exportPodcastsOpml(uri)
+            }
+            SettingRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.pod_opml_export),
+                subtitle = stringResource(R.string.pod_opml_export_hint),
+                onClick = { saveOpml.launch("podcasts.opml") }
+            )
         }
     }
 }

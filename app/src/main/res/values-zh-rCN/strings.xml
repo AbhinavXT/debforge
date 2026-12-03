@@ -1204,6 +1204,14 @@
     <string name="export_subs_hint">将你关注的频道保存为 subscriptions.csv 文件。</string>
     <string name="export_subs_done">已导出 %1$d 个频道</string>
     <string name="export_subs_failed">无法保存该文件。</string>
+    <string name="pod_opml_import">导入播客（OPML）</string>
+    <string name="pod_opml_import_hint">选择从其他播客应用导出的 OPML 文件。</string>
+    <string name="pod_opml_none">该文件中没有找到播客。</string>
+    <string name="pod_opml_failed">无法读取该文件。</string>
+    <string name="pod_opml_result">已导入 %1$d 个，已关注 %2$d 个。</string>
+    <string name="pod_opml_export">导出播客（OPML）</string>
+    <string name="pod_opml_export_hint">将你关注的播客保存为 podcasts.opml 文件。</string>
+    <string name="pod_opml_export_done">已导出 %1$d 个播客</string>
     <string name="yt_new">新</string>
     <string name="yt_new_mark_seen">全部标为已看</string>
     <string name="yt_channels_open">已关注的频道</string>
