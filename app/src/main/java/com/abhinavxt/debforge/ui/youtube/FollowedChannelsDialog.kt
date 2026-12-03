@@ -38,6 +38,8 @@ import coil.compose.AsyncImage
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.subscriptions.ChannelWithUpload
 import com.abhinavxt.debforge.domain.ChannelSort
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** Every followed channel in one list: sort it, pin favourites to the top, tap one to open it. Only this list is affected. */
 @Composable
@@ -69,11 +71,21 @@ internal fun FollowedChannelsDialog(
                         FilterChip(selected = sort == s, onClick = { onSort(s) }, label = { Text(stringResource(label), maxLines = 1) })
                     }
                 }
-                LazyColumn(Modifier.fillMaxSize()) {
+                // A pinned row jumps to the top; follow it so it doesn't look like it vanished.
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                var justPinned by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Long?>(null) }
+                androidx.compose.runtime.LaunchedEffect(channels, justPinned) {
+                    val id = justPinned ?: return@LaunchedEffect
+                    val i = channels.indexOfFirst { it.sub.id == id && it.sub.pinned }
+                    if (i >= 0) { listState.animateScrollToItem(i); justPinned = null }
+                }
+                LazyColumn(Modifier.fillMaxSize(), state = listState) {
                     items(channels, key = { it.sub.id }) { c ->
                         val pinned = c.sub.pinned
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        // Open and pin are siblings, so D-pad right moves from the channel to its pin.
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                            Modifier.weight(1f).heightIn(min = 56.dp)
                                 .clickable { onOpen(c.sub.title, c.sub.url); onDismiss() }
                                 .padding(start = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -86,7 +98,8 @@ internal fun FollowedChannelsDialog(
                                 c.sub.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                             )
-                            IconButton(onClick = { onPin(c.sub.id, !pinned) }) {
+                        }
+                            IconButton(onClick = { if (!pinned) justPinned = c.sub.id; onPin(c.sub.id, !pinned) }) {
                                 Icon(
                                     if (pinned) Icons.Rounded.PushPin else Icons.Outlined.PushPin,
                                     contentDescription = stringResource(if (pinned) R.string.yt_unpin else R.string.yt_pin, c.sub.title),

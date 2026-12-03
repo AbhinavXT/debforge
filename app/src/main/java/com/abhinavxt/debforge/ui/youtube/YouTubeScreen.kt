@@ -196,10 +196,14 @@ fun YouTubeScreen(
     followedSubs[filtersFor]?.let { sub ->
         ChannelFiltersDialog(sub, { s, mn, mx, w -> viewModel.setChannelFilters(sub.id, s, mn, mx, w) }, { filtersFor = null })
     }
-    val channels by viewModel.channels.collectAsStateWithLifecycle()
-    val channelSort by viewModel.channelSort.collectAsStateWithLifecycle()
     var channelsOpen by remember { mutableStateOf(false) }
-    if (channelsOpen) FollowedChannelsDialog(channels, channelSort, viewModel::setChannelSort, viewModel::setChannelPinned, viewModel::openChannel, { channelsOpen = false })
+    // Collected only while open: the list query re-runs on every feed write during a check.
+    if (channelsOpen) {
+        val channels by viewModel.channels.collectAsStateWithLifecycle()
+        val channelSort by viewModel.channelSort.collectAsStateWithLifecycle()
+        FollowedChannelsDialog(channels, channelSort, viewModel::setChannelSort, viewModel::setChannelPinned, viewModel::openChannel, { channelsOpen = false })
+    }
+    val hasChannels = remember(followedSubs) { followedSubs.values.any { it.kind == com.abhinavxt.debforge.data.subscriptions.SubscriptionKind.YT_CHANNEL } }
     val canonicalByPage by viewModel.canonicalByPage.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -372,7 +376,7 @@ fun YouTubeScreen(
                     canonicalByPage = canonicalByPage,
                     onToggleFollow = viewModel::toggleFollow,
                     onEditFilters = { filtersFor = it },
-                    hasChannels = channels.isNotEmpty(),
+                    hasChannels = hasChannels,
                     onOpenChannels = { channelsOpen = true },
                 )
             }
