@@ -1554,4 +1554,8 @@
     <string name="service_add">Добавить сервис</string>
     <string name="service_switch_desc">Сменить сервис, сейчас %1$s</string>
     <string name="discover_web">Веб</string>
+    <string name="pod_search_hint">Найдите или вставьте URL ленты</string>
+    <string name="pod_search_action">Найти</string>
+    <string name="pod_search_empty">Подкасты не найдены.</string>
+    <string name="pod_search_error">Не удалось выполнить поиск. Проверьте подключение и повторите.</string>
 </resources>

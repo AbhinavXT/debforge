@@ -1430,4 +1430,8 @@
     <string name="service_add">சேவையைச் சேர்</string>
     <string name="service_switch_desc">சேவையை மாற்று, தற்போது %1$s</string>
     <string name="discover_web">வலை</string>
+    <string name="pod_search_hint">தேடுங்கள் அல்லது ஃபீட் URL ஒட்டுங்கள்</string>
+    <string name="pod_search_action">தேடு</string>
+    <string name="pod_search_empty">பாட்காஸ்ட் எதுவும் கிடைக்கவில்லை.</string>
+    <string name="pod_search_error">தேட முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்.</string>
 </resources>

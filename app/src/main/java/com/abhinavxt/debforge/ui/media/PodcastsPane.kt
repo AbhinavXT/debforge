@@ -36,6 +36,8 @@ import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material3.AlertDialog
+import com.abhinavxt.debforge.data.podcast.PodcastHit
+import com.abhinavxt.debforge.data.podcast.PodcastSearch
 import com.abhinavxt.debforge.data.podcast.podcastTrackId
 import com.abhinavxt.debforge.data.subscriptions.FeedItemEntity
 import com.abhinavxt.debforge.domain.DirectLinkParser
@@ -95,6 +97,7 @@ internal fun PodcastsPane(
     val openId by viewModel.openId.collectAsStateWithLifecycle()
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     val add by viewModel.add.collectAsStateWithLifecycle()
+    val search by viewModel.search.collectAsStateWithLifecycle()
     var showAdd by remember { mutableStateOf(false) }
     val msgQueued = stringResource(R.string.podcasts_msg_queued)
     val msgAlready = stringResource(R.string.podcasts_msg_already)
@@ -161,7 +164,7 @@ internal fun PodcastsPane(
     }
 
     if (showAdd) {
-        AddPodcastDialog(add, onFollow = viewModel::follow, onDismiss = { showAdd = false; viewModel.resetAdd() })
+        AddPodcastDialog(add, search, onSearch = viewModel::search, onFollow = viewModel::follow, onDismiss = { showAdd = false; viewModel.resetAdd() })
     }
 }
 
@@ -381,11 +384,17 @@ private fun EpisodeRowView(
 }
 
 @Composable
-private fun AddPodcastDialog(state: AddState, onFollow: (String) -> Unit, onDismiss: () -> Unit) {
+private fun AddPodcastDialog(
+    state: AddState, search: SearchState, onSearch: (String) -> Unit, onFollow: (String) -> Unit, onDismiss: () -> Unit
+) {
     var text by remember { mutableStateOf("") }
     val clipboard = LocalClipboardManager.current
     val loading = state == AddState.Loading
-    val submit = { if (text.isNotBlank() && !loading) onFollow(text) }
+    val busy = loading || search == SearchState.Loading
+    val isFeed = PodcastSearch.isFeedInput(text)
+    val submit = {
+        if (text.isNotBlank() && !loading) { if (isFeed) onFollow(text.trim()) else onSearch(text) }
+    }
     AlertDialog(
         onDismissRequest = { if (!loading) onDismiss() },
         icon = { Icon(Icons.Rounded.Podcasts, null) },
@@ -394,11 +403,11 @@ private fun AddPodcastDialog(state: AddState, onFollow: (String) -> Unit, onDism
             Column {
                 OutlinedTextField(
                     value = text, onValueChange = { text = it },
-                    label = { Text(stringResource(R.string.podcasts_add_hint)) },
+                    label = { Text(stringResource(R.string.pod_search_hint)) },
                     singleLine = true, enabled = !loading,
                     isError = state is AddState.Error,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { submit() }),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { submit() }),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (state is AddState.Error) Text(
@@ -410,16 +419,60 @@ private fun AddPodcastDialog(state: AddState, onFollow: (String) -> Unit, onDism
                         onClick = { clipboard.getText()?.text?.let { text = it.trim() } },
                         enabled = !loading, modifier = Modifier.heightIn(min = 48.dp)
                     ) { Text(stringResource(R.string.podcasts_paste)) }
-                    if (loading) {
+                    if (busy) {
                         Spacer(Modifier.width(12.dp))
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     }
                 }
+                when (search) {
+                    is SearchState.Results ->
+                        if (search.hits.isEmpty()) SearchNote(stringResource(R.string.pod_search_empty), false)
+                        else LazyColumn(Modifier.heightIn(max = 280.dp)) {
+                            items(search.hits, key = { it.feedUrl }) { hit -> SearchHitRow(hit, enabled = !loading) { onFollow(hit.feedUrl) } }
+                        }
+                    SearchState.Error -> SearchNote(stringResource(R.string.pod_search_error), true)
+                    else -> {}
+                }
             }
         },
-        confirmButton = { TextButton(onClick = submit, enabled = text.isNotBlank() && !loading) { Text(stringResource(R.string.podcasts_follow)) } },
+        confirmButton = {
+            TextButton(onClick = submit, enabled = text.isNotBlank() && !busy) {
+                Text(stringResource(if (isFeed) R.string.podcasts_follow else R.string.pod_search_action))
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !loading) { Text(stringResource(R.string.action_cancel)) } }
     )
+}
+
+@Composable
+private fun SearchNote(message: String, isError: Boolean) {
+    Text(
+        message, style = MaterialTheme.typography.bodySmall,
+        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp)
+    )
+}
+
+@Composable
+private fun SearchHitRow(hit: PodcastHit, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    val source = remember { MutableInteractionSource() }
+    Row(
+        Modifier.fillMaxWidth().clip(shape).focusRing(source, shape)
+            .clickable(enabled = enabled, interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, onClick = onClick)
+            .padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Cover(hit.artworkUrl, hit.name, Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(hit.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (hit.author.isNotBlank()) Text(
+                hit.author, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 /** The ids an episode plays under: its stream id, or the download id once it is a file on the device. */

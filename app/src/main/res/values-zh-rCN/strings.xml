@@ -1369,4 +1369,8 @@
     <string name="service_add">添加服务</string>
     <string name="service_switch_desc">切换服务，当前为 %1$s</string>
     <string name="discover_web">网页</string>
+    <string name="pod_search_hint">搜索或粘贴订阅源网址</string>
+    <string name="pod_search_action">搜索</string>
+    <string name="pod_search_empty">未找到播客。</string>
+    <string name="pod_search_error">无法搜索。请检查网络连接后重试。</string>
 </resources>

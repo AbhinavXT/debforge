@@ -1430,4 +1430,8 @@
     <string name="service_add">Hizmet ekle</string>
     <string name="service_switch_desc">Hizmeti değiştir, şu an %1$s</string>
     <string name="discover_web">Web</string>
+    <string name="pod_search_hint">Ara veya akış URL\'si yapıştır</string>
+    <string name="pod_search_action">Ara</string>
+    <string name="pod_search_empty">Podcast bulunamadı.</string>
+    <string name="pod_search_error">Arama yapılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
 </resources>

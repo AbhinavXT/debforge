@@ -1430,4 +1430,8 @@
     <string name="service_add">सेवा जोड़ें</string>
     <string name="service_switch_desc">सेवा बदलें, वर्तमान %1$s</string>
     <string name="discover_web">वेब</string>
+    <string name="pod_search_hint">खोजें या फ़ीड URL चिपकाएँ</string>
+    <string name="pod_search_action">खोजें</string>
+    <string name="pod_search_empty">कोई पॉडकास्ट नहीं मिला।</string>
+    <string name="pod_search_error">खोज नहीं हो सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
 </resources>

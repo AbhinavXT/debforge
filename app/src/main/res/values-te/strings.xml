@@ -1430,4 +1430,8 @@
     <string name="service_add">సేవను జోడించండి</string>
     <string name="service_switch_desc">సేవను మార్చండి, ప్రస్తుతం %1$s</string>
     <string name="discover_web">వెబ్</string>
+    <string name="pod_search_hint">వెతకండి లేదా ఫీడ్ URL పేస్ట్ చేయండి</string>
+    <string name="pod_search_action">వెతుకు</string>
+    <string name="pod_search_empty">పాడ్‌కాస్ట్‌లు ఏవీ దొరకలేదు.</string>
+    <string name="pod_search_error">వెతకడం సాధ్యం కాలేదు. కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి.</string>
 </resources>

@@ -1432,4 +1432,8 @@
     <string name="service_add">Add a service</string>
     <string name="service_switch_desc">Switch service, current %1$s</string>
     <string name="discover_web">Web</string>
+    <string name="pod_search_hint">Search or paste a feed URL</string>
+    <string name="pod_search_action">Search</string>
+    <string name="pod_search_empty">No podcasts found.</string>
+    <string name="pod_search_error">Couldn\'t search. Check your connection and try again.</string>
 </resources>

@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.local.DownloadDao
 import com.abhinavxt.debforge.data.podcast.PodcastFetchException
+import com.abhinavxt.debforge.data.podcast.PodcastHit
+import com.abhinavxt.debforge.data.podcast.PodcastSearch
 import com.abhinavxt.debforge.data.podcast.podcastTrackId
 import com.abhinavxt.debforge.data.subscriptions.AutoDownload
 import com.abhinavxt.debforge.data.subscriptions.FeedItemEntity
@@ -25,6 +27,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,6 +59,13 @@ sealed interface AddState {
     class Error(val message: String) : AddState
 }
 
+sealed interface SearchState {
+    data object Idle : SearchState
+    data object Loading : SearchState
+    class Results(val hits: List<PodcastHit>) : SearchState
+    data object Error : SearchState
+}
+
 /** One-off feedback for the screen to show. */
 enum class PodcastMessage { QUEUED, ALREADY_QUEUED, DOWNLOAD_FAILED, NO_FILE, ADDED_TO_QUEUE, ALREADY_IN_QUEUE }
 
@@ -68,6 +78,7 @@ class PodcastsViewModel @Inject constructor(
     private val downloadDao: DownloadDao,
     private val enqueuer: PodcastEnqueuer,
     private val audioPlayer: AudioPlayer,
+    private val podcastSearch: PodcastSearch,
 ) : ViewModel() {
 
     private val podcastSubs = repo.subscriptions.map { l -> l.filter { it.kind == SubscriptionKind.PODCAST } }
@@ -108,7 +119,26 @@ class PodcastsViewModel @Inject constructor(
     private val _add = MutableStateFlow<AddState>(AddState.Idle)
     val add: StateFlow<AddState> = _add
 
-    fun resetAdd() { _add.value = AddState.Idle }
+    fun resetAdd() { _add.value = AddState.Idle; searchJob?.cancel(); _search.value = SearchState.Idle }
+
+    private val _search = MutableStateFlow<SearchState>(SearchState.Idle)
+    val search: StateFlow<SearchState> = _search
+    private var searchJob: Job? = null
+
+    /** Looks [term] up by name; a newer search replaces an unfinished one. */
+    fun search(term: String) {
+        searchJob?.cancel()
+        _search.value = SearchState.Loading
+        searchJob = viewModelScope.launch {
+            _search.value = try {
+                SearchState.Results(podcastSearch.search(term.trim()))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SearchState.Error
+            }
+        }
+    }
 
     /** Follows [input]; on success (or when already followed) opens that podcast. */
     fun follow(input: String) {

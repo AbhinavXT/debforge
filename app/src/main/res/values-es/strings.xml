@@ -1492,4 +1492,8 @@
     <string name="service_add">Añadir un servicio</string>
     <string name="service_switch_desc">Cambiar de servicio, actual: %1$s</string>
     <string name="discover_web">Web</string>
+    <string name="pod_search_hint">Buscar o pegar URL del feed</string>
+    <string name="pod_search_action">Buscar</string>
+    <string name="pod_search_empty">No se encontraron podcasts.</string>
+    <string name="pod_search_error">No se pudo buscar. Revisa tu conexión e inténtalo de nuevo.</string>
 </resources>

@@ -1369,4 +1369,8 @@
     <string name="service_add">Tambah layanan</string>
     <string name="service_switch_desc">Ganti layanan, saat ini %1$s</string>
     <string name="discover_web">Web</string>
+    <string name="pod_search_hint">Cari atau tempel URL feed</string>
+    <string name="pod_search_action">Cari</string>
+    <string name="pod_search_empty">Podcast tidak ditemukan.</string>
+    <string name="pod_search_error">Tidak bisa mencari. Periksa koneksi dan coba lagi.</string>
 </resources>
