@@ -1,5 +1,6 @@
 package com.abhinavxt.debforge.ui.add
 
+import com.abhinavxt.debforge.domain.readUpTo
 import com.abhinavxt.debforge.R
 import android.content.Context
 import android.net.Uri
@@ -722,7 +723,7 @@ class AddViewModel @Inject constructor(
                 val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
                     // .torrent files are small; refuse anything absurd rather
                     // than reading it all into memory.
-                    val buf = input.readNBytesCompat(MAX_TORRENT_BYTES + 1)
+                    val buf = input.readUpTo(MAX_TORRENT_BYTES + 1)
                     if (buf.size > MAX_TORRENT_BYTES) {
                         return@withContext DataResult.Error(context.getString(R.string.add_err_too_large))
                     }
@@ -772,19 +773,6 @@ class AddViewModel @Inject constructor(
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
     }.getOrNull() ?: uri.lastPathSegment
-
-    private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(16 * 1024)
-        var total = 0
-        while (total < limit) {
-            val n = read(buf, 0, minOf(buf.size, limit - total))
-            if (n < 0) break
-            out.write(buf, 0, n)
-            total += n
-        }
-        return out.toByteArray()
-    }
 
     private companion object {
         const val MAX_TORRENT_BYTES = 10 * 1024 * 1024

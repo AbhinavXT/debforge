@@ -2,6 +2,7 @@
 
 package com.abhinavxt.debforge.ui.settings
 
+import com.abhinavxt.debforge.domain.readUpTo
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -181,23 +182,10 @@ class BackupViewModel @Inject constructor(
     private suspend fun read(uri: Uri): String = withContext(Dispatchers.IO) {
         context.contentResolver.openInputStream(uri)?.use { input ->
             // Backups are small (history included); refuse anything over the cap rather than load it.
-            val bytes = input.readNBytesCompat(MAX_BYTES + 1)
+            val bytes = input.readUpTo(MAX_BYTES + 1)
             if (bytes.size > MAX_BYTES) throw BackupManager.BackupFormatException()
             String(bytes)
         } ?: throw IOException("can't open the file")
-    }
-
-    private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(8 * 1024)
-        var total = 0
-        while (total < limit) {
-            val n = read(buf, 0, minOf(buf.size, limit - total))
-            if (n < 0) break
-            out.write(buf, 0, n)
-            total += n
-        }
-        return out.toByteArray()
     }
 
     private fun messageFor(e: Exception): String = when {

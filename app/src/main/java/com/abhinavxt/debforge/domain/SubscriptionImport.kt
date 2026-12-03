@@ -16,7 +16,7 @@ object SubscriptionImport {
     fun channels(input: InputStream): List<ImportedChannel> {
         val buffered = input.buffered()
         buffered.mark(4)
-        val head = buffered.readNBytes(2)
+        val head = buffered.readUpTo(2)
         buffered.reset()
         // A zip starts with "PK".
         if (head.size == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) {
@@ -26,13 +26,13 @@ object SubscriptionImport {
                     val n = e.name.lowercase()
                     // Takeout localizes file names, so every csv/json entry is tried; the id patterns ignore other files.
                     if (!e.isDirectory && (n.endsWith(".csv") || n.endsWith(".json"))) {
-                        ids += parseChannels(zip.readNBytes(MAX_BYTES).toString(Charsets.UTF_8))
+                        ids += parseChannels(zip.readUpTo(MAX_BYTES).toString(Charsets.UTF_8))
                     }
                 }
             }
             return ids.distinctBy { it.id }
         }
-        return parseChannels(buffered.readNBytes(MAX_BYTES).toString(Charsets.UTF_8))
+        return parseChannels(buffered.readUpTo(MAX_BYTES).toString(Charsets.UTF_8))
     }
 
     fun channelIds(input: InputStream): List<String> = channels(input).map { it.id }

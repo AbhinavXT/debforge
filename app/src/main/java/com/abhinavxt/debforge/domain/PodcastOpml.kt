@@ -15,7 +15,7 @@ object PodcastOpml {
 
     /** Every outline with an xmlUrl (nested category outlines included), deduplicated by url. Throws on malformed XML or a file over [MAX_BYTES]. */
     fun parse(input: InputStream): List<OpmlFeed> {
-        val bytes = input.readNBytes(MAX_BYTES + 1)
+        val bytes = input.readUpTo(MAX_BYTES + 1)
         require(bytes.size <= MAX_BYTES) { "OPML too large" }
         val doc = SecureXml.documentBuilderFactory().newDocumentBuilder().parse(bytes.inputStream())
         val nodes = doc.getElementsByTagName("outline")
