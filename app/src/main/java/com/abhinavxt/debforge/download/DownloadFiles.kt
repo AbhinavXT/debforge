@@ -233,6 +233,25 @@ object DownloadFiles {
         if (SafPaths.isSaf(path)) delete(path) else File(path).deleteRecursively()
     }
 
+    /** After a download's files are gone: removes its now-empty title/season folders (see [TitleFolders]), never anything else. */
+    fun pruneTitleFolders(finalPath: String?) {
+        if (finalPath == null) return
+        runCatching {
+            val saf = SafPaths.parse(finalPath)
+            if (saf != null) {
+                for (d in TitleFolders.removableDepths(saf.dirs)) {
+                    if (!SafStore.deleteFolderIfEmpty(context, saf.treeUri, saf.dirs.take(d))) break
+                }
+            } else {
+                val segments = File(finalPath).parent?.split('/')?.filter { it.isNotEmpty() } ?: return
+                for (d in TitleFolders.removableDepths(segments)) {
+                    val dir = File("/" + segments.take(d).joinToString("/"))
+                    if (dir.list()?.isEmpty() != true || !dir.delete()) break
+                }
+            }
+        }
+    }
+
     private fun delete(path: String?) {
         if (path == null) return
         runCatching {

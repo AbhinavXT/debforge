@@ -173,6 +173,20 @@ internal object SafStore {
         runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
     }
 
+    /** Deletes the folder at [dirs] below [treeUri] if it has nothing in it; true if it was removed. */
+    fun deleteFolderIfEmpty(context: Context, treeUri: String, dirs: List<String>): Boolean = runCatching {
+        val tree = Uri.parse(treeUri)
+        val parent = folder(context, SafPaths.Parsed(treeUri, dirs.dropLast(1), ""), create = false)
+            ?: return@runCatching false
+        val dir = findChild(context, tree, parent, dirs.last()) ?: return@runCatching false
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getDocumentId(dir))
+        val empty = context.contentResolver.query(children, arrayOf(Document.COLUMN_DOCUMENT_ID), null, null, null)
+            ?.use { it.count == 0 } ?: false
+        if (empty) DocumentsContract.deleteDocument(context.contentResolver, dir)
+        dirCache.clear() // the removed folder may be cached
+        empty
+    }.getOrDefault(false)
+
     /** Renames [path] in place to [newName]; returns the new document URI. */
     fun rename(context: Context, path: String, newName: String): Uri {
         val uri = find(context, path) ?: throw IOException("File vanished before rename: $path")

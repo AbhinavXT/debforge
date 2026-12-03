@@ -43,6 +43,7 @@ class Housekeeper @Inject constructor(
                 if (path != null) {
                     DownloadFiles.deleteFinal(path)
                     if (DownloadFiles.exists(path)) continue // couldn't delete: keep the row
+                    DownloadFiles.pruneTitleFolders(path)
                 }
                 downloadDao.delete(f.id)
                 deleted++

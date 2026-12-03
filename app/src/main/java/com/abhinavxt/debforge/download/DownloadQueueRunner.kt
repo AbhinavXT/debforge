@@ -174,6 +174,7 @@ class DownloadQueueRunner @Inject constructor(
             chunkDao.deleteForDownload(id)
             downloadDao.delete(id)
             DownloadFiles.deletePart(entity?.partFilePath)
+            DownloadFiles.pruneTitleFolders(entity?.finalFilePath)
             DownloadFiles.deletePending(id)
             artworkFile(context, id).delete()
             progressTracker.clear(id)
@@ -313,6 +314,7 @@ class DownloadQueueRunner @Inject constructor(
                     artworkFile(context, entity.id).delete()
                     // Honour an explicit cancel even if the file was already promoted.
                     if (completed) DownloadFiles.deleteFinal(entity.finalFilePath)
+                    DownloadFiles.pruneTitleFolders(entity.finalFilePath)
                 }
                 null -> when (outcome) {
                     is DownloadOutcome.Failure -> downloadDao.setFailed(entity.id, outcome.message)
