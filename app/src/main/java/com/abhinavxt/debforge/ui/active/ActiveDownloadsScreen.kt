@@ -116,11 +116,14 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
     // Multi-select, as in the Library. Empty = not selecting.
     var selectedRaw by remember { mutableStateOf(setOf<String>()) }
     val selected = remember(state.rows, selectedRaw) { liveSelection(state.rows, selectedRaw) }
-    val selecting = selected.isNotEmpty()
+    // Select from the header menu starts with nothing picked and stays open until close or Back.
+    var menuSelect by remember { mutableStateOf(false) }
+    val selecting = menuSelect || selected.isNotEmpty()
+    val clearSelection = { selectedRaw = emptySet(); menuSelect = false }
     var menu by remember { mutableStateOf(false) }
     // Pending delete confirmation: ids to cancel.
     var confirmDelete by remember { mutableStateOf<Set<String>?>(null) }
-    BackHandler(enabled = selecting) { selectedRaw = emptySet() }
+    BackHandler(enabled = selecting) { clearSelection() }
     val toggle = { id: String -> selectedRaw = if (id in selected) selected - id else selected + id }
 
     Scaffold(
@@ -137,7 +140,7 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
                         navigationIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer
                     ),
                     navigationIcon = {
-                        IconButton(onClick = { selectedRaw = emptySet() }) {
+                        IconButton(onClick = { clearSelection() }) {
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browse_cancel_selection))
                         }
                     },
@@ -149,7 +152,7 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
                         }
                         val stoppable = idsToStop(state.rows, selected)
                         if (stoppable.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.stop(stoppable); selectedRaw = emptySet() }) {
+                            IconButton(onClick = { viewModel.stop(stoppable); clearSelection() }) {
                                 Icon(Icons.Rounded.Stop, contentDescription = stringResource(R.string.dl_stop))
                             }
                         }
@@ -172,7 +175,7 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.dl_select)) },
                                     leadingIcon = { Icon(Icons.Rounded.Checklist, contentDescription = null) },
-                                    onClick = { menu = false; selectedRaw = state.rows.map { it.id }.toSet() }
+                                    onClick = { menu = false; menuSelect = true }
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.dl_stop_all)) },
@@ -193,7 +196,7 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
         }
     ) { padding ->
         confirmDelete?.let { ids ->
-            DeleteDialog(ids, onConfirm = { viewModel.delete(idsToDelete(state.rows, ids)); confirmDelete = null; selectedRaw = emptySet() }, onDismiss = { confirmDelete = null })
+            DeleteDialog(ids, onConfirm = { viewModel.delete(idsToDelete(state.rows, ids)); confirmDelete = null; clearSelection() }, onDismiss = { confirmDelete = null })
         }
         if (state.isEmpty) {
             MessageState(
