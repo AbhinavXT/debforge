@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -300,14 +301,17 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
             icon = { Icon(Icons.Rounded.NotificationsActive, contentDescription = null) },
             title = { Text(stringResource(R.string.set_following)) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    if (follows.isNotEmpty()) Text(
-                        stringResource(R.string.set_follows_detail),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    follows.forEach { f ->
+                // Lazy: hundreds of followed channels must not all compose at once.
+                androidx.compose.foundation.lazy.LazyColumn {
+                    item {
+                        if (follows.isNotEmpty()) Text(
+                            stringResource(R.string.set_follows_detail),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    items(follows, key = { "f${it.provider}${it.showKey}" }) { f ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(f.title, style = MaterialTheme.typography.bodyLarge)
@@ -325,9 +329,12 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
                     listOf(R.string.set_following_channels to channels, R.string.set_following_podcasts to podcasts).forEach { (sectionTitle, subs) ->
                       val isPodcasts = subs === podcasts
                       if (subs.isNotEmpty()) {
-                        if (follows.isNotEmpty() || (isPodcasts && channels.isNotEmpty())) Spacer(Modifier.height(16.dp))
-                        Text(stringResource(sectionTitle), style = MaterialTheme.typography.titleSmall)
-                        subs.forEach { c ->
+                        item(key = "h$sectionTitle") {
+                            if (follows.isNotEmpty() || (isPodcasts && channels.isNotEmpty())) Spacer(Modifier.height(16.dp))
+                            Text(stringResource(sectionTitle), style = MaterialTheme.typography.titleSmall)
+                        }
+                        items(subs, key = { it.id }) { c ->
+                          Column {
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(c.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
@@ -347,6 +354,7 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
                                     )
                                 }
                             }
+                          }
                         }
                       }
                     }

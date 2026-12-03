@@ -1352,13 +1352,7 @@
     <string name="import_subs_hint">Выберите файл подписок из экспорта Google Takeout.</string>
     <string name="import_subs_none">В этом файле не найдено каналов.</string>
     <string name="import_subs_failed">Не удалось прочитать файл.</string>
-    <plurals name="import_subs_start">
-        <item quantity="one">Импорт %d канала…</item>
-        <item quantity="few">Импорт %d каналов…</item>
-        <item quantity="many">Импорт %d каналов…</item>
-        <item quantity="other">Импорт %d канала…</item>
-    </plurals>
-    <string name="import_subs_result">Импортировано: %1$d, уже в подписках: %2$d, ошибок: %3$d.</string>
+    <string name="import_subs_result">Импортировано: %1$d, уже в подписках: %2$d.</string>
     <string name="export_subs">Экспорт подписок YouTube</string>
     <string name="export_subs_hint">Сохраняет отслеживаемые каналы в файл subscriptions.csv.</string>
     <string name="export_subs_done">Экспортировано каналов: %1$d</string>
@@ -1373,6 +1367,12 @@
     <string name="yt_new_caught_up">Вы всё посмотрели</string>
     <string name="set_following">Подписки</string>
     <string name="set_following_none">Пока ничего. Подпишитесь на сериал в Библиотеке или на канал во вкладке YouTube.</string>
+    <plurals name="set_following_count">
+        <item quantity="one">Подписок: %d</item>
+        <item quantity="few">Подписок: %d</item>
+        <item quantity="many">Подписок: %d</item>
+        <item quantity="other">Подписок: %d</item>
+    </plurals>
     <string name="set_following_channels">Каналы YouTube</string>
     <string name="set_following_auto">Автозагрузка</string>
     <string name="set_auto_dl_off">Выкл.</string>

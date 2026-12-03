@@ -1199,10 +1199,7 @@
     <string name="import_subs_hint">Pilih file langganan dari ekspor Google Takeout.</string>
     <string name="import_subs_none">Tidak ada kanal di file itu.</string>
     <string name="import_subs_failed">File tidak bisa dibaca.</string>
-    <plurals name="import_subs_start">
-        <item quantity="other">Mengimpor %d kanal…</item>
-    </plurals>
-    <string name="import_subs_result">Diimpor %1$d, sudah diikuti %2$d, gagal %3$d.</string>
+    <string name="import_subs_result">Diimpor %1$d, sudah diikuti %2$d.</string>
     <string name="export_subs">Ekspor langganan YouTube</string>
     <string name="export_subs_hint">Simpan kanal yang Anda ikuti sebagai berkas subscriptions.csv.</string>
     <string name="export_subs_done">%1$d kanal diekspor</string>
@@ -1217,6 +1214,9 @@
     <string name="yt_new_caught_up">Anda sudah melihat semuanya</string>
     <string name="set_following">Diikuti</string>
     <string name="set_following_none">Belum ada. Ikuti serial di Pustaka atau kanal di tab YouTube.</string>
+    <plurals name="set_following_count">
+        <item quantity="other">%d diikuti</item>
+    </plurals>
     <string name="set_following_channels">Kanal YouTube</string>
     <string name="set_following_auto">Unduh otomatis</string>
     <string name="set_auto_dl_off">Mati</string>

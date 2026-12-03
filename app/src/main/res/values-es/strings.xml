@@ -1301,12 +1301,7 @@
     <string name="import_subs_hint">Elige el archivo de suscripciones de una exportación de Google Takeout.</string>
     <string name="import_subs_none">No se encontraron canales en ese archivo.</string>
     <string name="import_subs_failed">No se pudo leer el archivo.</string>
-    <plurals name="import_subs_start">
-        <item quantity="one">Importando %d canal…</item>
-        <item quantity="many">Importando %d canales…</item>
-        <item quantity="other">Importando %d canales…</item>
-    </plurals>
-    <string name="import_subs_result">Importados %1$d, ya seguidos %2$d, fallidos %3$d.</string>
+    <string name="import_subs_result">Importados %1$d, ya seguidos %2$d.</string>
     <string name="export_subs">Exportar suscripciones de YouTube</string>
     <string name="export_subs_hint">Guarda los canales que sigues en un archivo subscriptions.csv.</string>
     <string name="export_subs_done">%1$d canales exportados</string>
@@ -1321,6 +1316,11 @@
     <string name="yt_new_caught_up">Estás al día</string>
     <string name="set_following">Siguiendo</string>
     <string name="set_following_none">Nada todavía. Sigue una serie en la Biblioteca o un canal en la pestaña de YouTube.</string>
+    <plurals name="set_following_count">
+        <item quantity="one">%d seguido</item>
+        <item quantity="many">%d seguidos</item>
+        <item quantity="other">%d seguidos</item>
+    </plurals>
     <string name="set_following_channels">Canales de YouTube</string>
     <string name="set_following_auto">Descarga automática</string>
     <string name="set_auto_dl_off">No</string>

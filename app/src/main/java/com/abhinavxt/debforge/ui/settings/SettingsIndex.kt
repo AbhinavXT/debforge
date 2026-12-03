@@ -68,6 +68,7 @@ val SETTINGS_INDEX: List<SettingEntry> = run {
         e(AUDIO, R.string.set_even_out_volume, R.string.set_even_out_volume_detail),
         e(AUDIO, R.string.set_player_art_color, R.string.set_player_art_color_detail),
         e(YOUTUBE, R.string.set_yt_quality, R.string.set_yt_quality_detail),
+        e(YOUTUBE, R.string.import_subs, R.string.import_subs_hint), e(YOUTUBE, R.string.export_subs, R.string.export_subs_hint),
         e(YOUTUBE, R.string.set_sponsorblock, R.string.set_sponsorblock_detail),
         e(YOUTUBE, R.string.set_yt_autoplay, R.string.set_yt_autoplay_detail),
         e(YOUTUBE, R.string.set_yt_trending, R.string.set_yt_trending_detail),

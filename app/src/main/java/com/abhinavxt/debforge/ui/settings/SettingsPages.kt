@@ -202,33 +202,8 @@ private fun LazyListScope.homeItems(viewModel: SettingsViewModel, actions: Setti
                 icon = Icons.Rounded.NotificationsActive,
                 title = stringResource(R.string.set_following),
                 subtitle = if (follows.isEmpty() && channels.isEmpty() && podcasts.isEmpty()) stringResource(R.string.set_following_none)
-                else (follows.map { it.title } + channels.map { it.title } + podcasts.map { it.title }).joinToString(", "),
+                else (follows.size + channels.size + podcasts.size).let { pluralRes(R.plurals.set_following_count, it, it) },
                 onClick = if (follows.isEmpty() && channels.isEmpty() && podcasts.isEmpty()) null else actions.showFollows
-            )
-            RowDivider()
-            val context = LocalContext.current
-            val pickSubs = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-            ) { uri ->
-                if (uri != null) viewModel.importSubscriptions(uri)
-            }
-            SettingRow(
-                icon = Icons.Rounded.NotificationsActive,
-                title = stringResource(R.string.import_subs),
-                subtitle = stringResource(R.string.import_subs_hint),
-                onClick = { pickSubs.launch(arrayOf("*/*")) }
-            )
-            RowDivider()
-            val saveSubs = androidx.activity.compose.rememberLauncherForActivityResult(
-                androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
-            ) { uri ->
-                if (uri != null) viewModel.exportSubscriptions(uri)
-            }
-            SettingRow(
-                icon = Icons.Rounded.NotificationsActive,
-                title = stringResource(R.string.export_subs),
-                subtitle = stringResource(R.string.export_subs_hint),
-                onClick = { saveSubs.launch("subscriptions.csv") }
             )
             RowDivider()
             TmdbKeyRow(
@@ -621,6 +596,30 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 subtitle = stringResource(R.string.set_yt_trending_detail),
                 checked = showTrending,
                 onChange = viewModel::setShowTrending
+            )
+            RowDivider()
+            val pickSubs = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) viewModel.importSubscriptions(uri)
+            }
+            SettingRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.import_subs),
+                subtitle = stringResource(R.string.import_subs_hint),
+                onClick = { pickSubs.launch(arrayOf("*/*")) }
+            )
+            RowDivider()
+            val saveSubs = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
+            ) { uri ->
+                if (uri != null) viewModel.exportSubscriptions(uri)
+            }
+            SettingRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.export_subs),
+                subtitle = stringResource(R.string.export_subs_hint),
+                onClick = { saveSubs.launch("subscriptions.csv") }
             )
         }
     }

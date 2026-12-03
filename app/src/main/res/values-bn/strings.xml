@@ -1250,11 +1250,7 @@
     <string name="import_subs_hint">Google Takeout এক্সপোর্ট থেকে সাবস্ক্রিপশন ফাইলটি বেছে নিন।</string>
     <string name="import_subs_none">ওই ফাইলে কোনো চ্যানেল পাওয়া যায়নি।</string>
     <string name="import_subs_failed">ফাইলটি পড়া যায়নি।</string>
-    <plurals name="import_subs_start">
-        <item quantity="one">%dটি চ্যানেল ইমপোর্ট হচ্ছে…</item>
-        <item quantity="other">%dটি চ্যানেল ইমপোর্ট হচ্ছে…</item>
-    </plurals>
-    <string name="import_subs_result">ইমপোর্ট হয়েছে %1$d, আগে থেকেই ফলো করা %2$d, ব্যর্থ %3$d।</string>
+    <string name="import_subs_result">ইমপোর্ট হয়েছে %1$d, আগে থেকেই ফলো করা %2$d।</string>
     <string name="export_subs">YouTube সাবস্ক্রিপশন এক্সপোর্ট করুন</string>
     <string name="export_subs_hint">আপনার অনুসরণ করা চ্যানেলগুলি subscriptions.csv ফাইলে সংরক্ষণ করুন।</string>
     <string name="export_subs_done">%1$dটি চ্যানেল এক্সপোর্ট হয়েছে</string>
@@ -1269,6 +1265,10 @@
     <string name="yt_new_caught_up">আপনি সব দেখে ফেলেছেন</string>
     <string name="set_following">ফলো করা</string>
     <string name="set_following_none">এখনও কিছু নেই। লাইব্রেরিতে কোনো শো বা YouTube ট্যাবে কোনো চ্যানেল ফলো করুন।</string>
+    <plurals name="set_following_count">
+        <item quantity="one">%dটি ফলো করা</item>
+        <item quantity="other">%dটি ফলো করা</item>
+    </plurals>
     <string name="set_following_channels">YouTube চ্যানেল</string>
     <string name="set_following_auto">স্বয়ংক্রিয় ডাউনলোড</string>
     <string name="set_auto_dl_off">বন্ধ</string>

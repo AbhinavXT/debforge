@@ -221,24 +221,22 @@ class SettingsViewModel @Inject constructor(
 
     fun unfollowChannel(id: Long) = viewModelScope.launch { subscriptionRepo.unfollow(id) }
 
-    /** Follows every channel in a Takeout subscriptions file at [uri] that is not followed yet. Runs app-wide, so leaving Settings doesn't stop it; progress and result arrive as toasts. */
+    /** Follows every channel in a Takeout subscriptions file at [uri] that is not followed yet. Offline and instant (one database write); a check then fills in the feeds in the background. */
     fun importSubscriptions(uri: android.net.Uri) {
         appScope.launch {
-            val ids = try {
+            val channels = try {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    appContext.contentResolver.openInputStream(uri)?.use { com.abhinavxt.debforge.domain.SubscriptionImport.channelIds(it) }.orEmpty()
+                    appContext.contentResolver.openInputStream(uri)?.use { com.abhinavxt.debforge.domain.SubscriptionImport.channels(it) }.orEmpty()
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
                 toast(appContext.getString(com.abhinavxt.debforge.R.string.import_subs_failed)); return@launch
             }
-            if (ids.isEmpty()) { toast(appContext.getString(com.abhinavxt.debforge.R.string.import_subs_none)); return@launch }
-            toast(appContext.resources.getQuantityString(com.abhinavxt.debforge.R.plurals.import_subs_start, ids.size, ids.size))
-            var added = 0; var already = 0; var failed = 0
-            // shortcut: sequential, two network calls per channel; fine for tens of channels, slow for hundreds.
-            for (id in ids) try {
-                if (subscriptionRepo.follow(id) is com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository.FollowResult.Followed) added++ else already++
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { failed++ }
-            toast(appContext.getString(com.abhinavxt.debforge.R.string.import_subs_result, added, already, failed))
+            if (channels.isEmpty()) { toast(appContext.getString(com.abhinavxt.debforge.R.string.import_subs_none)); return@launch }
+            val (added, already) = try { subscriptionRepo.importChannels(channels) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {
+                toast(appContext.getString(com.abhinavxt.debforge.R.string.import_subs_failed)); return@launch
+            }
+            toast(appContext.getString(com.abhinavxt.debforge.R.string.import_subs_result, added, already))
+            try { subscriptionRepo.checkNow() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) {}
         }
     }
 

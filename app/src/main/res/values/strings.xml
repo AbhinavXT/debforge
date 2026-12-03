@@ -1252,11 +1252,7 @@
     <string name="import_subs_hint">Pick the subscriptions file from a Google Takeout export.</string>
     <string name="import_subs_none">No channels found in that file.</string>
     <string name="import_subs_failed">Couldn\'t read that file.</string>
-    <plurals name="import_subs_start">
-        <item quantity="one">Importing %d channel…</item>
-        <item quantity="other">Importing %d channels…</item>
-    </plurals>
-    <string name="import_subs_result">Imported %1$d, already followed %2$d, failed %3$d.</string>
+    <string name="import_subs_result">Imported %1$d, already followed %2$d.</string>
     <string name="export_subs">Export YouTube subscriptions</string>
     <string name="export_subs_hint">Save the channels you follow as a subscriptions.csv file.</string>
     <string name="export_subs_done">Exported %1$d channels</string>
@@ -1271,6 +1267,10 @@
     <string name="yt_new_caught_up">You\'re all caught up</string>
     <string name="set_following">Following</string>
     <string name="set_following_none">None yet. Follow a show in the Library or a channel on the YouTube tab.</string>
+    <plurals name="set_following_count">
+        <item quantity="one">%d followed</item>
+        <item quantity="other">%d followed</item>
+    </plurals>
     <string name="set_following_channels">YouTube channels</string>
     <string name="set_following_auto">Auto-download</string>
     <string name="set_auto_dl_off">Off</string>
