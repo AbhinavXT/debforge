@@ -66,11 +66,6 @@ class HistoryViewModel @Inject constructor(
         .map { HistoryUiState(it, loaded = true) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HistoryUiState())
 
-    /** The Media screen's "Continue watching" row. */
-    val continueItems: StateFlow<List<HistoryEntity>> = combine(history.observe(), settings.continueHiddenFlow) { rows, hidden ->
-        continueWatching(rows, decodeHidden(hidden))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
     /** The Home tab's "Continue listening" row. */
     val continueListeningItems: StateFlow<List<HistoryEntity>> = combine(history.observe(), settings.continueHiddenFlow) { rows, hidden ->
         continueListening(rows, decodeHidden(hidden))
