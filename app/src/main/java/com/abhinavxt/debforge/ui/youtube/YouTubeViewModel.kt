@@ -280,17 +280,6 @@ class YouTubeViewModel @Inject constructor(
         }
     }
 
-    init {
-        // Process death: bring the preview back for the last link the user submitted.
-        saved.get<String>(LINK_KEY)?.let { run(it, record = false) }
-        // The trending switch applies at once: off hides a loaded list, on fetches again.
-        viewModelScope.launch {
-            settings.showTrendingFlow.distinctUntilChanged().drop(1).collect { on ->
-                if (on) loadTrending() else { _trending.value = emptyList(); trendingStarted = false }
-            }
-        }
-    }
-
     fun setInput(text: String) {
         // Emptying the field over a search's results (the X) goes back to the empty screen rather than leaving stale results under an empty field.
         val cur = _ui.value
@@ -883,6 +872,18 @@ class YouTubeViewModel @Inject constructor(
         viewModelScope.launch {
             settings.setDownloadDir(dir)
             waiting?.invoke()
+        }
+    }
+
+    // Last in the class: it calls run(), which uses properties declared above (an earlier init saw null fields after process death).
+    init {
+        // Process death: bring the preview back for the last link the user submitted.
+        saved.get<String>(LINK_KEY)?.let { run(it, record = false) }
+        // The trending switch applies at once: off hides a loaded list, on fetches again.
+        viewModelScope.launch {
+            settings.showTrendingFlow.distinctUntilChanged().drop(1).collect { on ->
+                if (on) loadTrending() else { _trending.value = emptyList(); trendingStarted = false }
+            }
         }
     }
 
