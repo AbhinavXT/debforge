@@ -1442,4 +1442,8 @@
     <string name="pod_search_action">தேடு</string>
     <string name="pod_search_empty">பாட்காஸ்ட் எதுவும் கிடைக்கவில்லை.</string>
     <string name="pod_search_error">தேட முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள்.</string>
+    <string name="queue_more">%1$s க்கான செயல்கள்</string>
+    <string name="queue_move_up">மேலே நகர்த்து</string>
+    <string name="queue_move_down">கீழே நகர்த்து</string>
+    <string name="queue_remove">வரிசையிலிருந்து நீக்கு</string>
 </resources>

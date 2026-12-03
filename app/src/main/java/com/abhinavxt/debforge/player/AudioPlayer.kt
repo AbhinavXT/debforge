@@ -231,6 +231,10 @@ fun upNextOrder(order: List<Int>, current: Int, repeat: AudioRepeat): List<Int> 
 /** [queue] without the entries whose [id] is in [ids]. */
 fun <T> queueWithout(queue: List<T>, ids: Set<String>, id: (T) -> String): List<T> = queue.filter { id(it) !in ids }
 
+/** [queue] with the entry at [from] moved to [to]; unchanged when either is out of range. */
+fun <T> queueMoved(queue: List<T>, from: Int, to: Int): List<T> =
+    if (from !in queue.indices || to !in queue.indices) queue else queue.toMutableList().also { it.add(to, it.removeAt(from)) }
+
 val AUDIO_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 val SLEEP_MINUTES = listOf(15, 30, 45, 60)
 const val SLEEP_END_OF_TRACK = -1
@@ -1449,6 +1453,30 @@ class AudioPlayer @Inject constructor(
         publish()
         return EnqueueOutcome.ADDED
     }
+
+    /** Adds [track] right after the current item (starts it when nothing is playing). A track already queued is left where it is. */
+    fun enqueueNext(track: AudioTrack): EnqueueOutcome {
+        val p = player
+        if (p == null || tracks.isEmpty()) { play(listOf(track), 0); return EnqueueOutcome.STARTED }
+        if (tracks.any { it.id == track.id }) return EnqueueOutcome.ALREADY_QUEUED
+        insertKeepingShuffle(p, (p.currentMediaItemIndex + 1).coerceAtMost(tracks.size), track, next = true)
+        queueChanged.value++
+        publish()
+        return EnqueueOutcome.ADDED
+    }
+
+    /** Moves the queue entry at [from] to [to]; the player moves the item in place, so what is playing keeps playing. */
+    fun moveInQueue(from: Int, to: Int) {
+        val p = player ?: return
+        if (from == to || from !in tracks.indices || to !in tracks.indices || p.mediaItemCount != tracks.size) return
+        tracks = queueMoved(tracks, from, to)
+        p.moveMediaItem(from, to)
+        queueChanged.value++
+        publish()
+    }
+
+    /** Takes the entry [id] out of the queue without touching its saved resume spot. */
+    fun dequeue(id: String) = removeFromQueue(setOf(id))
 
     /** Files were deleted: take them out of the queue, moving on if the current one went, and forget where they were left. */
     fun removeTracks(ids: Set<String>) {

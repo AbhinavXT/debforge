@@ -1566,4 +1566,8 @@
     <string name="pod_search_action">Найти</string>
     <string name="pod_search_empty">Подкасты не найдены.</string>
     <string name="pod_search_error">Не удалось выполнить поиск. Проверьте подключение и повторите.</string>
+    <string name="queue_more">Действия для %1$s</string>
+    <string name="queue_move_up">Переместить вверх</string>
+    <string name="queue_move_down">Переместить вниз</string>
+    <string name="queue_remove">Убрать из очереди</string>
 </resources>

@@ -1444,4 +1444,8 @@
     <string name="pod_search_action">Search</string>
     <string name="pod_search_empty">No podcasts found.</string>
     <string name="pod_search_error">Couldn\'t search. Check your connection and try again.</string>
+    <string name="queue_more">Actions for %1$s</string>
+    <string name="queue_move_up">Move up</string>
+    <string name="queue_move_down">Move down</string>
+    <string name="queue_remove">Remove from queue</string>
 </resources>

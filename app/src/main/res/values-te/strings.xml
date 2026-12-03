@@ -1442,4 +1442,8 @@
     <string name="pod_search_action">వెతుకు</string>
     <string name="pod_search_empty">పాడ్‌కాస్ట్‌లు ఏవీ దొరకలేదు.</string>
     <string name="pod_search_error">వెతకడం సాధ్యం కాలేదు. కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి.</string>
+    <string name="queue_more">%1$s కోసం చర్యలు</string>
+    <string name="queue_move_up">పైకి జరపండి</string>
+    <string name="queue_move_down">కిందికి జరపండి</string>
+    <string name="queue_remove">క్యూ నుండి తీసివేయండి</string>
 </resources>

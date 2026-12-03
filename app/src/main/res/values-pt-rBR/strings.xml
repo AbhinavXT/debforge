@@ -1504,4 +1504,8 @@
     <string name="pod_search_action">Pesquisar</string>
     <string name="pod_search_empty">Nenhum podcast encontrado.</string>
     <string name="pod_search_error">Não foi possível pesquisar. Verifique sua conexão e tente novamente.</string>
+    <string name="queue_more">Ações para %1$s</string>
+    <string name="queue_move_up">Mover para cima</string>
+    <string name="queue_move_down">Mover para baixo</string>
+    <string name="queue_remove">Remover da fila</string>
 </resources>

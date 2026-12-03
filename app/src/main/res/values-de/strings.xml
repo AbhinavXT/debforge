@@ -1442,4 +1442,8 @@
     <string name="pod_search_action">Suchen</string>
     <string name="pod_search_empty">Keine Podcasts gefunden.</string>
     <string name="pod_search_error">Suche nicht möglich. Verbindung prüfen und erneut versuchen.</string>
+    <string name="queue_more">Aktionen für %1$s</string>
+    <string name="queue_move_up">Nach oben</string>
+    <string name="queue_move_down">Nach unten</string>
+    <string name="queue_remove">Aus Warteschlange entfernen</string>
 </resources>

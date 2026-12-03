@@ -1442,4 +1442,8 @@
     <string name="pod_search_action">शोधा</string>
     <string name="pod_search_empty">पॉडकास्ट सापडले नाहीत.</string>
     <string name="pod_search_error">शोध करता आला नाही. कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.</string>
+    <string name="queue_more">%1$s साठी क्रिया</string>
+    <string name="queue_move_up">वर हलवा</string>
+    <string name="queue_move_down">खाली हलवा</string>
+    <string name="queue_remove">रांगेतून काढा</string>
 </resources>

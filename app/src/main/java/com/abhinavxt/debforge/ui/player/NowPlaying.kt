@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,6 +58,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.SkipNext
@@ -156,6 +158,9 @@ fun NowPlaying(
     onClose: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Queue row menu: move the entry at (from) to (to), or remove the entry with this id. */
+    onMove: (Int, Int) -> Unit = { _, _ -> },
+    onDequeue: (String) -> Unit = {},
     share: ArtworkShare? = null,
     /** Takes focus when the player opens (D-pad). */
     playFocus: FocusRequester? = null,
@@ -229,12 +234,12 @@ fun NowPlaying(
                         }
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                             Controls(state, onToggle, onNext, onPrevious, onSeek, onSkip, onShuffle, onRepeat, onSpeed, onSleep, playFocus = playFocus, onChannel = onChannel, skipSeconds = skipSeconds, lyricsOn = showLyrics, onLyrics = onLyrics)
-                            Queue(state, onSkipTo, onAutoplay, Modifier.weight(1f, fill = false).heightIn(max = 220.dp))
+                            Queue(state, onSkipTo, onAutoplay, onMove, onDequeue, Modifier.weight(1f, fill = false).heightIn(max = 220.dp))
                         }
                     }
                 } else {
                     Queue(
-                        state, onSkipTo, onAutoplay, Modifier.weight(1f),
+                        state, onSkipTo, onAutoplay, onMove, onDequeue, Modifier.weight(1f),
                         header = {
                             // With nothing up next the player fills the screen, centred, instead of leaving the lower half blank.
                             val alone = upNextOrder(state.order, state.index, state.repeat).none { it in state.queue.indices }
@@ -635,7 +640,7 @@ private fun spoken(ms: Long): String {
 
 /** "Up next" list; [header] scrolls with it so a phone in portrait fits everything. */
 @Composable
-private fun Queue(state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boolean) -> Unit, modifier: Modifier, header: (@Composable () -> Unit)? = null) {
+private fun Queue(state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boolean) -> Unit, onMove: (Int, Int) -> Unit, onDequeue: (String) -> Unit, modifier: Modifier, header: (@Composable () -> Unit)? = null) {
     val cs = MaterialTheme.colorScheme
     LazyColumn(modifier.fillMaxWidth()) {
         if (header != null) item { header() }
@@ -665,11 +670,15 @@ private fun Queue(state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boole
                 }
             }
         }
-        items(upNext, key = { it }) { i ->
+        itemsIndexed(upNext, key = { _, i -> i }) { pos, i ->
             val t = state.queue[i]
             val s = remember { MutableInteractionSource() }
+            // Moves swap with the neighbouring queue entry; shuffle has no order to edit, and a wrapped (repeat all) row has no neighbour.
+            val up = upNext.getOrNull(pos - 1)?.takeIf { !state.shuffle && it == i - 1 }
+            val down = upNext.getOrNull(pos + 1)?.takeIf { !state.shuffle && it == i + 1 }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                Modifier.weight(1f).heightIn(min = 56.dp)
                     .clip(MaterialTheme.shapes.small)
                     .focusRing(s, MaterialTheme.shapes.small)
                     .clickable(interactionSource = s, indication = androidx.compose.material3.ripple()) { onSkipTo(i) }
@@ -683,6 +692,16 @@ private fun Queue(state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boole
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
+            }
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.queue_more, t.title)) }
+                DropdownMenu(menu, { menu = false }) {
+                    if (up != null) DropdownMenuItem({ Text(stringResource(R.string.queue_move_up)) }, { menu = false; onMove(i, up) })
+                    if (down != null) DropdownMenuItem({ Text(stringResource(R.string.queue_move_down)) }, { menu = false; onMove(i, down) })
+                    DropdownMenuItem({ Text(stringResource(R.string.queue_remove)) }, { menu = false; onDequeue(t.id) })
+                }
+            }
             }
         }
     }

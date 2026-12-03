@@ -1381,4 +1381,8 @@
     <string name="pod_search_action">搜索</string>
     <string name="pod_search_empty">未找到播客。</string>
     <string name="pod_search_error">无法搜索。请检查网络连接后重试。</string>
+    <string name="queue_more">%1$s 的操作</string>
+    <string name="queue_move_up">上移</string>
+    <string name="queue_move_down">下移</string>
+    <string name="queue_remove">从队列移除</string>
 </resources>

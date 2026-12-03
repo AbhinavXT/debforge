@@ -1442,4 +1442,8 @@
     <string name="pod_search_action">Ara</string>
     <string name="pod_search_empty">Podcast bulunamadı.</string>
     <string name="pod_search_error">Arama yapılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="queue_more">%1$s için eylemler</string>
+    <string name="queue_move_up">Yukarı taşı</string>
+    <string name="queue_move_down">Aşağı taşı</string>
+    <string name="queue_remove">Kuyruktan kaldır</string>
 </resources>

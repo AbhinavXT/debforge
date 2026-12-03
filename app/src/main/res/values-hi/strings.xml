@@ -1442,4 +1442,8 @@
     <string name="pod_search_action">खोजें</string>
     <string name="pod_search_empty">कोई पॉडकास्ट नहीं मिला।</string>
     <string name="pod_search_error">खोज नहीं हो सकी। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
+    <string name="queue_more">%1$s के लिए कार्रवाइयाँ</string>
+    <string name="queue_move_up">ऊपर ले जाएँ</string>
+    <string name="queue_move_down">नीचे ले जाएँ</string>
+    <string name="queue_remove">कतार से हटाएँ</string>
 </resources>

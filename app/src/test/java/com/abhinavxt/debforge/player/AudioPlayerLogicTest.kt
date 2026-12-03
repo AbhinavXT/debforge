@@ -61,6 +61,12 @@ class AudioPlayerLogicTest {
         assertEquals(listOf(0), upNextOrder(listOf(2, 0), 2, AudioRepeat.ALL))
     }
 
+    @Test fun queueMovedMovesOneEntryAndIgnoresBadIndices() {
+        assertEquals(listOf("b", "a", "c"), queueMoved(listOf("a", "b", "c"), 0, 1))
+        assertEquals(listOf("c", "a", "b"), queueMoved(listOf("a", "b", "c"), 2, 0))
+        assertEquals(listOf("a", "b"), queueMoved(listOf("a", "b"), 0, 5))
+    }
+
     @Test fun queueWithoutDropsIds() {
         assertEquals(listOf("a", "c"), queueWithout(listOf("a", "b", "c"), setOf("b", "x")) { it })
     }

@@ -1442,4 +1442,8 @@
     <string name="pod_search_action">খুঁজুন</string>
     <string name="pod_search_empty">কোনো পডকাস্ট পাওয়া যায়নি।</string>
     <string name="pod_search_error">খোঁজা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।</string>
+    <string name="queue_more">%1$s এর অ্যাকশন</string>
+    <string name="queue_move_up">উপরে নিন</string>
+    <string name="queue_move_down">নিচে নিন</string>
+    <string name="queue_remove">সারি থেকে সরান</string>
 </resources>

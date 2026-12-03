@@ -1381,4 +1381,8 @@
     <string name="pod_search_action">Cari</string>
     <string name="pod_search_empty">Podcast tidak ditemukan.</string>
     <string name="pod_search_error">Tidak bisa mencari. Periksa koneksi dan coba lagi.</string>
+    <string name="queue_more">Tindakan untuk %1$s</string>
+    <string name="queue_move_up">Pindah ke atas</string>
+    <string name="queue_move_down">Pindah ke bawah</string>
+    <string name="queue_remove">Hapus dari antrean</string>
 </resources>
