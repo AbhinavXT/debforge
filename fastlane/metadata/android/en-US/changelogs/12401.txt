@@ -1,0 +1,6 @@
+• YouTube: new followed-channels list (small button on the YouTube tab) to sort channels and pin favourites to the top
+• Importing subscriptions is now near-instant, keeps going if you leave the app, and lives in Settings > YouTube
+• Settings shows how many channels you follow instead of every name
+• Fixed a crash when reopening the app after a long time in the background
+• Deleting a download no longer leaves an empty folder
+• Smaller, better-spaced settings buttons
