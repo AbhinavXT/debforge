@@ -1328,6 +1328,11 @@
     <string name="podcasts_back">Back</string>
     <string name="podcasts_mark_seen">Mark all seen</string>
     <string name="podcasts_add_queue">Add to queue</string>
+    <string name="pod_played_mark">Mark played</string>
+    <string name="pod_played_unmark">Mark unplayed</string>
+    <string name="pod_played_hide">Hide played</string>
+    <string name="pod_played_cd">Played</string>
+    <string name="queue_play_next">Play next</string>
     <string name="podcasts_download">Download</string>
     <string name="podcasts_downloaded">Downloaded</string>
     <string name="podcasts_downloading">Downloading</string>

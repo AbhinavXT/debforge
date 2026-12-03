@@ -1432,6 +1432,11 @@
     <string name="podcasts_back">Назад</string>
     <string name="podcasts_mark_seen">Отметить всё как просмотренное</string>
     <string name="podcasts_add_queue">В очередь</string>
+    <string name="pod_played_mark">Отметить прослушанным</string>
+    <string name="pod_played_unmark">Отметить непрослушанным</string>
+    <string name="pod_played_hide">Скрыть прослушанные</string>
+    <string name="pod_played_cd">Прослушано</string>
+    <string name="queue_play_next">Играть следующим</string>
     <string name="podcasts_download">Скачать</string>
     <string name="podcasts_downloaded">Скачано</string>
     <string name="podcasts_downloading">Скачивается</string>

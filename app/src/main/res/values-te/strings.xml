@@ -1326,6 +1326,11 @@
     <string name="podcasts_back">వెనుకకు</string>
     <string name="podcasts_mark_seen">అన్నీ చూసినట్లు గుర్తించండి</string>
     <string name="podcasts_add_queue">క్యూలో జోడించండి</string>
+    <string name="pod_played_mark">ప్లే చేసినట్లు గుర్తించు</string>
+    <string name="pod_played_unmark">ప్లే చేయనట్లు గుర్తించు</string>
+    <string name="pod_played_hide">ప్లే చేసినవి దాచు</string>
+    <string name="pod_played_cd">ప్లే చేయబడింది</string>
+    <string name="queue_play_next">తర్వాత ప్లే చేయి</string>
     <string name="podcasts_download">డౌన్‌లోడ్</string>
     <string name="podcasts_downloaded">డౌన్‌లోడ్ అయింది</string>
     <string name="podcasts_downloading">డౌన్‌లోడ్ అవుతోంది</string>

@@ -1273,6 +1273,11 @@
     <string name="podcasts_back">Kembali</string>
     <string name="podcasts_mark_seen">Tandai semua sudah dilihat</string>
     <string name="podcasts_add_queue">Tambah ke antrean</string>
+    <string name="pod_played_mark">Tandai sudah diputar</string>
+    <string name="pod_played_unmark">Tandai belum diputar</string>
+    <string name="pod_played_hide">Sembunyikan yang sudah diputar</string>
+    <string name="pod_played_cd">Sudah diputar</string>
+    <string name="queue_play_next">Putar berikutnya</string>
     <string name="podcasts_download">Unduh</string>
     <string name="podcasts_downloaded">Terunduh</string>
     <string name="podcasts_downloading">Mengunduh</string>

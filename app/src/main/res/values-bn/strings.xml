@@ -1326,6 +1326,11 @@
     <string name="podcasts_back">পেছনে</string>
     <string name="podcasts_mark_seen">সব দেখা হয়েছে চিহ্নিত করুন</string>
     <string name="podcasts_add_queue">সারিতে যোগ করুন</string>
+    <string name="pod_played_mark">শোনা হয়েছে চিহ্নিত করুন</string>
+    <string name="pod_played_unmark">শোনা হয়নি চিহ্নিত করুন</string>
+    <string name="pod_played_hide">শোনা এপিসোড লুকান</string>
+    <string name="pod_played_cd">শোনা হয়েছে</string>
+    <string name="queue_play_next">পরেরটি চালান</string>
     <string name="podcasts_download">ডাউনলোড</string>
     <string name="podcasts_downloaded">ডাউনলোড হয়েছে</string>
     <string name="podcasts_downloading">ডাউনলোড হচ্ছে</string>

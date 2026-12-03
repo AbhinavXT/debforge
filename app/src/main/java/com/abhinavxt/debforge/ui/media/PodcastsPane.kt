@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -207,6 +208,7 @@ private fun PodcastDetailView(d: PodcastDetail, playingId: String?, vm: Podcasts
     // Keys of the episodes the open dialog asked about, so what is queued is what was shown. Null: no dialog.
     var confirmKeys by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
     val running by vm.bulkRunning.collectAsStateWithLifecycle()
+    val hidePlayed by vm.hidePlayed.collectAsStateWithLifecycle()
     val toQueue = remember(d.episodes) { episodesToQueue(d.episodes) }
     confirmKeys?.let { keys ->
         AlertDialog(
@@ -258,6 +260,11 @@ private fun PodcastDetailView(d: PodcastDetail, playingId: String?, vm: Podcasts
                     }
                 }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = hidePlayed, onClick = { vm.setHidePlayed(!hidePlayed) },
+                        label = { Text(stringResource(R.string.pod_played_hide)) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
                     if (d.unseen > 0) TextButton(onClick = { vm.markAllSeen(sub.id) }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Rounded.CheckCircle, null)
                         Spacer(Modifier.width(8.dp))
@@ -296,6 +303,8 @@ private fun PodcastDetailView(d: PodcastDetail, playingId: String?, vm: Podcasts
                 playing = playingId != null && playingId in episodeTrackIds(sub.url, ep.item),
                 onPlay = { vm.play(sub, ep.item) },
                 onQueue = { vm.addToQueue(sub, ep.item) },
+                onPlayNext = { vm.playNext(sub, ep.item) },
+                onTogglePlayed = { vm.setPlayed(sub, ep.item, !ep.item.played) },
                 onDownload = { vm.download(sub, ep.item) }
             )
         }
@@ -305,7 +314,7 @@ private fun PodcastDetailView(d: PodcastDetail, playingId: String?, vm: Podcasts
 @Composable
 private fun EpisodeRowView(
     podcast: String, ep: EpisodeRow, playing: Boolean,
-    onPlay: () -> Unit, onQueue: () -> Unit, onDownload: () -> Unit
+    onPlay: () -> Unit, onQueue: () -> Unit, onPlayNext: () -> Unit, onTogglePlayed: () -> Unit, onDownload: () -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
@@ -324,6 +333,7 @@ private fun EpisodeRowView(
     val sub = listOfNotNull(date, duration, state).joinToString(" · ")
     Row(
         Modifier.fillMaxWidth()
+            .alpha(if (item.played && !playing) 0.6f else 1f)
             .background(if (playing) cs.primaryContainer.copy(alpha = 0.3f) else androidx.compose.ui.graphics.Color.Transparent, shape)
             .focusRequester(rowFocus)
             .focusProperties { right = menuFocus }
@@ -349,6 +359,10 @@ private fun EpisodeRowView(
                     stringResource(R.string.podcasts_new), style = MaterialTheme.typography.labelSmall, color = cs.onPrimary,
                     modifier = Modifier.padding(end = 6.dp).background(cs.primary, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp)
                 )
+                if (item.played) Icon(
+                    Icons.Rounded.CheckCircle, stringResource(R.string.pod_played_cd), tint = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 4.dp).size(14.dp)
+                )
                 if (ep.download == EpisodeDownload.DONE) Icon(
                     Icons.Rounded.Download, null, tint = cs.primary, modifier = Modifier.padding(end = 4.dp).size(14.dp)
                 )
@@ -372,6 +386,16 @@ private fun EpisodeRowView(
                     text = { Text(stringResource(R.string.podcasts_add_queue)) },
                     leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, null) },
                     onClick = { menu = false; onQueue() }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.queue_play_next)) },
+                    leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, null) },
+                    onClick = { menu = false; onPlayNext() }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (item.played) R.string.pod_played_unmark else R.string.pod_played_mark)) },
+                    leadingIcon = { Icon(Icons.Rounded.CheckCircle, null) },
+                    onClick = { menu = false; onTogglePlayed() }
                 )
                 if (ep.download == EpisodeDownload.NONE || ep.download == EpisodeDownload.FAILED) DropdownMenuItem(
                     text = { Text(stringResource(R.string.podcasts_download)) },

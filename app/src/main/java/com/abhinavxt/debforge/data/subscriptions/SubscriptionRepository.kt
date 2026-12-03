@@ -116,6 +116,9 @@ class SubscriptionRepository @Inject constructor(
 
     suspend fun markSeen(subId: Long, itemKey: String) = dao.markSeen(subId, itemKey)
 
+    suspend fun setPlayed(subId: Long, itemKey: String, played: Boolean) =
+        if (played) dao.markPlayed(subId, itemKey) else dao.markUnplayed(subId, itemKey)
+
     suspend fun markAllSeen() = dao.markEverythingSeen()
 
     /** The episodes (or videos) of one subscription, newest first. */

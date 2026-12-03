@@ -1273,6 +1273,11 @@
     <string name="podcasts_back">返回</string>
     <string name="podcasts_mark_seen">全部标为已看</string>
     <string name="podcasts_add_queue">加入队列</string>
+    <string name="pod_played_mark">标记为已播放</string>
+    <string name="pod_played_unmark">标记为未播放</string>
+    <string name="pod_played_hide">隐藏已播放</string>
+    <string name="pod_played_cd">已播放</string>
+    <string name="queue_play_next">下一首播放</string>
     <string name="podcasts_download">下载</string>
     <string name="podcasts_downloaded">已下载</string>
     <string name="podcasts_downloading">正在下载</string>

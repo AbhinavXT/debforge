@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.local.DownloadDao
+import com.abhinavxt.debforge.data.playback.AudioResume
+import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.podcast.PodcastFetchException
 import com.abhinavxt.debforge.data.podcast.PodcastHit
 import com.abhinavxt.debforge.data.podcast.PodcastSearch
@@ -51,6 +53,10 @@ enum class EpisodeDownload { NONE, ACTIVE, DONE, FAILED }
 
 data class EpisodeRow(val item: FeedItemEntity, val download: EpisodeDownload)
 
+/** Episodes to list: all of them, or only the unplayed ones. */
+fun visibleEpisodes(rows: List<EpisodeRow>, hidePlayed: Boolean): List<EpisodeRow> =
+    if (hidePlayed) rows.filter { !it.item.played } else rows
+
 data class PodcastDetail(val sub: SubscriptionEntity, val unseen: Int, val episodes: List<EpisodeRow>)
 
 sealed interface AddState {
@@ -79,6 +85,8 @@ class PodcastsViewModel @Inject constructor(
     private val enqueuer: PodcastEnqueuer,
     private val audioPlayer: AudioPlayer,
     private val podcastSearch: PodcastSearch,
+    private val settings: SettingsStore,
+    private val audioResume: AudioResume,
 ) : ViewModel() {
 
     private val podcastSubs = repo.subscriptions.map { l -> l.filter { it.kind == SubscriptionKind.PODCAST } }
@@ -100,11 +108,24 @@ class PodcastsViewModel @Inject constructor(
 
     val detail: StateFlow<PodcastDetail?> = _openId.flatMapLatest { id ->
         if (id == null) flowOf(null)
-        else combine(podcastSubs, repo.itemsOf(id), downloadStates, repo.unseenBySub) { subs, items, dl, unseen ->
+        else combine(podcastSubs, repo.itemsOf(id), downloadStates, repo.unseenBySub, settings.hidePlayedEpisodesFlow) { subs, items, dl, unseen, hide ->
             val sub = subs.firstOrNull { it.id == id } ?: return@combine null
-            PodcastDetail(sub, unseen[id] ?: 0, items.map { EpisodeRow(it, downloadOf(it, dl)) })
+            PodcastDetail(sub, unseen[id] ?: 0, visibleEpisodes(items.map { EpisodeRow(it, downloadOf(it, dl)) }, hide))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val hidePlayed: StateFlow<Boolean> =
+        settings.hidePlayedEpisodesFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    fun setHidePlayed(v: Boolean) { viewModelScope.launch { settings.setHidePlayedEpisodes(v) } }
+
+    /** Marking played also forgets the saved resume spot, so a replay starts from the top. */
+    fun setPlayed(sub: SubscriptionEntity, item: FeedItemEntity, played: Boolean) {
+        viewModelScope.launch {
+            repo.setPlayed(sub.id, item.itemKey, played)
+            if (played) item.mediaUrl?.let { audioResume.forget(DirectLinkParser.itemId(it)) }
+        }
+    }
 
     private fun downloadOf(item: FeedItemEntity, states: Map<String, DownloadState>): EpisodeDownload {
         val url = item.mediaUrl ?: return EpisodeDownload.NONE
@@ -207,6 +228,20 @@ class PodcastsViewModel @Inject constructor(
             if (track == null) { _messages.send(PodcastMessage.NO_FILE); return@launch }
             _messages.send(
                 when (audioPlayer.enqueue(track)) {
+                    EnqueueOutcome.ALREADY_QUEUED -> PodcastMessage.ALREADY_IN_QUEUE
+                    else -> PodcastMessage.ADDED_TO_QUEUE
+                }
+            )
+        }
+    }
+
+    fun playNext(sub: SubscriptionEntity, item: FeedItemEntity) {
+        viewModelScope.launch {
+            repo.markSeen(sub.id, item.itemKey)
+            val track = trackFor(sub, item)
+            if (track == null) { _messages.send(PodcastMessage.NO_FILE); return@launch }
+            _messages.send(
+                when (audioPlayer.enqueueNext(track)) {
                     EnqueueOutcome.ALREADY_QUEUED -> PodcastMessage.ALREADY_IN_QUEUE
                     else -> PodcastMessage.ADDED_TO_QUEUE
                 }

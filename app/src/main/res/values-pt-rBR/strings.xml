@@ -1379,6 +1379,11 @@
     <string name="podcasts_back">Voltar</string>
     <string name="podcasts_mark_seen">Marcar tudo como visto</string>
     <string name="podcasts_add_queue">Adicionar à fila</string>
+    <string name="pod_played_mark">Marcar como reproduzido</string>
+    <string name="pod_played_unmark">Marcar como não reproduzido</string>
+    <string name="pod_played_hide">Ocultar reproduzidos</string>
+    <string name="pod_played_cd">Reproduzido</string>
+    <string name="queue_play_next">Reproduzir a seguir</string>
     <string name="podcasts_download">Baixar</string>
     <string name="podcasts_downloaded">Baixado</string>
     <string name="podcasts_downloading">Baixando</string>

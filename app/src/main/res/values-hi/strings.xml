@@ -1326,6 +1326,11 @@
     <string name="podcasts_back">वापस</string>
     <string name="podcasts_mark_seen">सभी को देखा हुआ चिह्नित करें</string>
     <string name="podcasts_add_queue">कतार में जोड़ें</string>
+    <string name="pod_played_mark">चलाया हुआ चिह्नित करें</string>
+    <string name="pod_played_unmark">बिना चलाया चिह्नित करें</string>
+    <string name="pod_played_hide">चलाए हुए छिपाएं</string>
+    <string name="pod_played_cd">चलाया गया</string>
+    <string name="queue_play_next">अगला चलाएं</string>
     <string name="podcasts_download">डाउनलोड करें</string>
     <string name="podcasts_downloaded">डाउनलोड हो गया</string>
     <string name="podcasts_downloading">डाउनलोड हो रहा है</string>

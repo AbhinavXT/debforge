@@ -1326,6 +1326,11 @@
     <string name="podcasts_back">Geri</string>
     <string name="podcasts_mark_seen">Tümünü görüldü işaretle</string>
     <string name="podcasts_add_queue">Kuyruğa ekle</string>
+    <string name="pod_played_mark">Oynatıldı olarak işaretle</string>
+    <string name="pod_played_unmark">Oynatılmadı olarak işaretle</string>
+    <string name="pod_played_hide">Oynatılanları gizle</string>
+    <string name="pod_played_cd">Oynatıldı</string>
+    <string name="queue_play_next">Sıradaki olarak çal</string>
     <string name="podcasts_download">İndir</string>
     <string name="podcasts_downloaded">İndirildi</string>
     <string name="podcasts_downloading">İndiriliyor</string>

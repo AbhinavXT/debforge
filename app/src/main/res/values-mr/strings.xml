@@ -1326,6 +1326,11 @@
     <string name="podcasts_back">मागे</string>
     <string name="podcasts_mark_seen">सर्व पाहिलेले म्हणून खूण करा</string>
     <string name="podcasts_add_queue">रांगेत जोडा</string>
+    <string name="pod_played_mark">प्ले केलेले चिन्हांकित करा</string>
+    <string name="pod_played_unmark">प्ले न केलेले चिन्हांकित करा</string>
+    <string name="pod_played_hide">प्ले केलेले लपवा</string>
+    <string name="pod_played_cd">प्ले केले</string>
+    <string name="queue_play_next">पुढे प्ले करा</string>
     <string name="podcasts_download">डाउनलोड करा</string>
     <string name="podcasts_downloaded">डाउनलोड झाले</string>
     <string name="podcasts_downloading">डाउनलोड होत आहे</string>

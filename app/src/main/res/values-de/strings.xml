@@ -1326,6 +1326,11 @@
     <string name="podcasts_back">Zurück</string>
     <string name="podcasts_mark_seen">Alle als gesehen markieren</string>
     <string name="podcasts_add_queue">Zur Warteschlange</string>
+    <string name="pod_played_mark">Als gehört markieren</string>
+    <string name="pod_played_unmark">Als ungehört markieren</string>
+    <string name="pod_played_hide">Gehörte ausblenden</string>
+    <string name="pod_played_cd">Gehört</string>
+    <string name="queue_play_next">Als Nächstes</string>
     <string name="podcasts_download">Herunterladen</string>
     <string name="podcasts_downloaded">Heruntergeladen</string>
     <string name="podcasts_downloading">Wird geladen</string>
