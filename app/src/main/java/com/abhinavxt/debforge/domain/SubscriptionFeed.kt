@@ -65,15 +65,15 @@ object FeedPlanner {
      * An entry is new when its key is not in [known] and it was published after [SubscriptionEntity.since]
      * (an entry with no date is never new: it is stored with [UNKNOWN_DATE], because a feed that lost its dates
      * would otherwise flood the New row and auto-download the back catalogue). [initial] (the first fetch right
-     * after following) records everything as not new. At most [cap] new entries, newest first, are chosen for download.
+     * after following) records everything as not new. An item stored without a date ([undated]) that now has one can still become new. At most [cap] new entries, newest first, are chosen for download.
      */
-    fun plan(sub: SubscriptionEntity, known: Set<String>, entries: List<FeedEntry>, now: Long, initial: Boolean = false, cap: Int = AUTO_CAP): Plan {
+    fun plan(sub: SubscriptionEntity, known: Set<String>, entries: List<FeedEntry>, now: Long, initial: Boolean = false, cap: Int = AUTO_CAP, undated: Set<String> = emptySet()): Plan {
         val items = entries.distinctBy { it.key }.map {
             val published = it.publishedAt ?: UNKNOWN_DATE
             FeedItemEntity(
                 subId = sub.id, itemKey = it.key, title = it.title, mediaUrl = it.url, publishedAt = published,
                 durationSec = it.durationSec, thumbUrl = it.thumbUrl,
-                isNew = !initial && it.key !in known && published != UNKNOWN_DATE && published > sub.since &&
+                isNew = !initial && (it.key !in known || it.key in undated) && published != UNKNOWN_DATE && published > sub.since &&
                     ChannelFilter.allows(sub, it.title, it.url, it.durationSec), queued = false,
             )
         }
@@ -92,6 +92,10 @@ interface FeedStore {
     suspend fun markQueued(subId: Long, itemKey: String)
     /** Clears an item's new flag. */
     suspend fun markSeen(subId: Long, itemKey: String) {}
+    /** Keys of items stored without a date. */
+    suspend fun undatedKeys(subId: Long): Set<String> = emptySet()
+    /** Sets an item's new flag (an upsert keeps the stored one). */
+    suspend fun markNew(subId: Long, itemKey: String) {}
     suspend fun markChecked(sub: SubscriptionEntity, checkedAt: Long)
     suspend fun trim(subId: Long, keep: Int)
 }
@@ -127,8 +131,10 @@ class SubscriptionRun(
                 val t = now()
                 var toDownload = emptyList<FeedItemEntity>()
                 guard {
-                    val plan = FeedPlanner.plan(sub, store.itemKeys(sub.id), entries, t)
+                    val undated = store.undatedKeys(sub.id)
+                    val plan = FeedPlanner.plan(sub, store.itemKeys(sub.id), entries, t, undated = undated)
                     store.upsertItems(plan.items)
+                    plan.items.filter { it.isNew && it.itemKey in undated }.forEach { store.markNew(sub.id, it.itemKey) }
                     // Upsert keeps an old item's isNew; one the filters reject now (e.g. its duration just arrived) stops being new.
                     plan.items.filter { !ChannelFilter.allows(sub, it.title, it.mediaUrl, it.durationSec) }.forEach { store.markSeen(sub.id, it.itemKey) }
                     labels += plan.items.filter { it.isNew }.sortedByDescending { it.publishedAt }.map { "${sub.title} · ${it.title}" }

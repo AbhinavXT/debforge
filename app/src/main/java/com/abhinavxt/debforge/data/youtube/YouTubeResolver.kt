@@ -260,11 +260,14 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
      * first page of the Videos tab (no dates, so [FeedEntry.publishedAt] is null). With [needDurations] (a channel
      * with length filters) the Videos tab's first page also fills in the durations the feed lacks.
      */
-    suspend fun channelFeed(channelUrl: String, needDurations: Boolean = false): List<FeedEntry> {
+    suspend fun channelFeed(channelUrl: String, needDurations: Boolean = false, onChannelName: suspend (String) -> Unit = {}): List<FeedEntry> {
+        var names = ""
         val fromFeed = try {
             withContext(Dispatchers.IO) {
                 init
-                FeedInfo.getInfo(ServiceList.YouTube, channelUrl).relatedItems.mapNotNull { item ->
+                val info = FeedInfo.getInfo(ServiceList.YouTube, channelUrl)
+                names = info.name.orEmpty()
+                info.relatedItems.mapNotNull { item ->
                     val id = YouTubeLinks.videoId(item.url.orEmpty()) ?: return@mapNotNull null
                     FeedEntry(
                         key = id, title = item.name.decoded(), url = com.abhinavxt.debforge.domain.ChannelFeed.entryUrl(item.url, id),
@@ -279,6 +282,7 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
         } catch (e: Exception) {
             null
         }
+        if (names.isNotBlank()) onChannelName(names.decoded())
         if (!fromFeed.isNullOrEmpty()) {
             if (!needDurations || fromFeed.all { it.durationSec != null }) return fromFeed
             val durations = try {

@@ -24,7 +24,16 @@ private class FakeStore : FeedStore {
     val subs = mutableMapOf<Long, SubscriptionEntity>()
     override suspend fun itemKeys(subId: Long) = items[subId].orEmpty().keys.toSet()
     override suspend fun upsertItems(items: List<FeedItemEntity>) {
-        items.forEach { this.items.getOrPut(it.subId) { mutableMapOf() }.putIfAbsent(it.itemKey, it) }
+        items.forEach {
+            val m = this.items.getOrPut(it.subId) { mutableMapOf() }
+            val old = m[it.itemKey]
+            // like the DAO: flags stay, a real date replaces an unknown one
+            m[it.itemKey] = if (old == null) it else old.copy(publishedAt = if (it.publishedAt > 0) it.publishedAt else old.publishedAt)
+        }
+    }
+    override suspend fun undatedKeys(subId: Long) = items[subId].orEmpty().filterValues { it.publishedAt == 0L }.keys.toSet()
+    override suspend fun markNew(subId: Long, itemKey: String) {
+        val m = items[subId]!!; m[itemKey] = m[itemKey]!!.copy(isNew = true)
     }
     override suspend fun pendingItems(subId: Long) =
         items[subId].orEmpty().values.filter {
@@ -80,6 +89,19 @@ class SubscriptionFeedTest {
         assertEquals(0, r.newLabels.size)
         assertEquals(0, enq)
         assertTrue(store.items[1]!!.values.none { it.isNew })
+    }
+
+    @Test fun itemStoredUndatedBecomesNewWhenItGetsARecentDate() = runBlocking {
+        val store = FakeStore()
+        val s = sub(since = 1000)
+        store.subs[1] = s
+        SubscriptionRun(store, { listOf(e("a", null)) }, { _, _ -> EnqueueResult.QUEUED }, now = { 5000 }).run(listOf(s))
+        assertTrue(!store.items[1]!!["a"]!!.isNew)
+        var enq = 0
+        val r = SubscriptionRun(store, { listOf(e("a", 3000), e("old", 500)) }, { _, _ -> enq++; EnqueueResult.QUEUED }, now = { 9000 }).run(listOf(s))
+        assertTrue(store.items[1]!!["a"]!!.isNew)
+        assertEquals(1, r.newLabels.size)
+        assertEquals(1, enq)
     }
 
     @Test fun oldNewItemsTheFiltersRejectNowStopBeingNew() = runBlocking {

@@ -13,7 +13,8 @@ interface SubscriptionDao {
     @Query("SELECT * FROM subscriptions ORDER BY title COLLATE NOCASE")
     fun observeAll(): Flow<List<SubscriptionEntity>>
 
-    @Query("SELECT * FROM subscriptions")
+    /** Least recently checked first, so a check cut short (job time limit, Doze) leaves the freshest ones, not the alphabet tail, unchecked. */
+    @Query("SELECT * FROM subscriptions ORDER BY lastChecked ASC")
     suspend fun all(): List<SubscriptionEntity>
 
     @Query("SELECT * FROM subscriptions WHERE id = :id")
@@ -107,6 +108,16 @@ interface SubscriptionDao {
         insertItems(items)
         items.forEach { updateItemMetadata(it.subId, it.itemKey, it.title, it.mediaUrl, it.thumbUrl, it.durationSec, it.publishedAt) }
     }
+
+    /** Keys of items stored without a date. */
+    @Query("SELECT itemKey FROM feed_items WHERE subId = :subId AND publishedAt = 0")
+    suspend fun undatedKeys(subId: Long): List<String>
+
+    @Query("UPDATE feed_items SET isNew = 1 WHERE subId = :subId AND itemKey = :itemKey")
+    suspend fun markNew(subId: Long, itemKey: String)
+
+    @Query("UPDATE subscriptions SET title = :title WHERE id = :id")
+    suspend fun setTitle(id: Long, title: String)
 
     @Query("UPDATE feed_items SET isNew = 0 WHERE subId = :subId AND itemKey = :itemKey")
     suspend fun markSeen(subId: Long, itemKey: String)

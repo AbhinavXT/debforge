@@ -51,14 +51,17 @@ class SubscriptionChecker @Inject constructor(
         val subs = exclusive { dao.all() }
         if (subs.isEmpty()) return 0
         // Validators of the feeds fetched in this check, stored with markChecked.
-        val validators = HashMap<Long, Pair<String?, String?>>()
+        val validators = java.util.concurrent.ConcurrentHashMap<Long, Pair<String?, String?>>()
         // Enclosure MIME types of the feeds fetched in this check, by subscription id and guid, for the file extension.
-        val mimeTypes = HashMap<Pair<Long, String>, String>()
+        val mimeTypes = java.util.concurrent.ConcurrentHashMap<Pair<Long, String>, String>()
         val run = SubscriptionRun(
             store = DaoFeedStore(dao, validators),
             fetch = { sub ->
                 when (sub.kind) {
-                    SubscriptionKind.YT_CHANNEL -> resolver.channelFeed(sub.url, needDurations = sub.minMinutes != null || sub.maxMinutes != null)
+                    SubscriptionKind.YT_CHANNEL -> resolver.channelFeed(sub.url, needDurations = sub.minMinutes != null || sub.maxMinutes != null) { name ->
+                        // An imported channel may only have its id as title; take the real name once the feed gives it.
+                        if (name.isNotBlank() && (sub.title.isBlank() || sub.title == com.abhinavxt.debforge.domain.SubscriptionExport.channelId(sub.url))) exclusive { dao.setTitle(sub.id, name) }
+                    }
                     SubscriptionKind.PODCAST -> fetchPodcast(sub, validators, mimeTypes)
                 }
             },
@@ -138,6 +141,8 @@ internal class DaoFeedStore(
     override suspend fun pendingItems(subId: Long) = dao.pendingItems(subId)
     override suspend fun markQueued(subId: Long, itemKey: String) = dao.markQueued(subId, itemKey)
     override suspend fun markSeen(subId: Long, itemKey: String) = dao.markSeen(subId, itemKey)
+    override suspend fun undatedKeys(subId: Long) = dao.undatedKeys(subId).toHashSet()
+    override suspend fun markNew(subId: Long, itemKey: String) = dao.markNew(subId, itemKey)
     override suspend fun markChecked(sub: SubscriptionEntity, checkedAt: Long) = dao.markChecked(sub.id, validators[sub.id]?.first ?: sub.etag, validators[sub.id]?.second ?: sub.lastModified, checkedAt)
     override suspend fun trim(subId: Long, keep: Int) = dao.trimItems(subId, keep)
 }
