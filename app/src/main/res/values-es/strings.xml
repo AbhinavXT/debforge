@@ -1339,6 +1339,8 @@
     <string name="set_yt_autoplay_detail">Cuando termina una cola de YouTube en streaming, sigue con un vídeo relacionado como audio.</string>
     <string name="set_yt_trending">Mostrar tendencias en Descubrir</string>
     <string name="set_yt_trending_detail">Desactivado: Descubrir > YouTube no muestra ni carga vídeos en tendencia.</string>
+    <string name="set_yt_new_feed">Mostrar novedades en YouTube</string>
+    <string name="set_yt_new_feed_detail">Desactivado: la pestaña de YouTube oculta la fila de novedades de los canales seguidos. Las comprobaciones siguen funcionando.</string>
     <string name="set_sb_sponsor">Patrocinio</string>
     <string name="set_sb_selfpromo">Autopromoción</string>
     <string name="set_sb_interaction">Recordatorio de interacción</string>

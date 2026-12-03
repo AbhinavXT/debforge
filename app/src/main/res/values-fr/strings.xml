@@ -1339,6 +1339,8 @@
     <string name="set_yt_autoplay_detail">Quand une file YouTube en streaming se termine, une vidéo similaire continue en audio.</string>
     <string name="set_yt_trending">Afficher les tendances dans Découvrir</string>
     <string name="set_yt_trending_detail">Désactivé : Découvrir > YouTube n’affiche ni ne charge les vidéos tendance.</string>
+    <string name="set_yt_new_feed">Afficher les nouveautés sur YouTube</string>
+    <string name="set_yt_new_feed_detail">Désactivé : l\'onglet YouTube masque la rangée des nouveautés des chaînes suivies. La vérification continue en arrière-plan.</string>
     <string name="set_sb_sponsor">Sponsor</string>
     <string name="set_sb_selfpromo">Autopromotion</string>
     <string name="set_sb_interaction">Rappel d’interaction</string>

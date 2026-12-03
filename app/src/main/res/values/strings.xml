@@ -1289,6 +1289,8 @@
     <string name="set_yt_autoplay_detail">When a streamed YouTube queue ends, keeps playing a related video as audio.</string>
     <string name="set_yt_trending">Show trending in Discover</string>
     <string name="set_yt_trending_detail">Off: Discover > YouTube shows no trending videos and does not load them.</string>
+    <string name="set_yt_new_feed">Show new uploads on YouTube</string>
+    <string name="set_yt_new_feed_detail">Off: the YouTube tab hides the row of new uploads from followed channels. Checks for new uploads keep running.</string>
     <string name="set_sb_sponsor">Sponsor</string>
     <string name="set_sb_selfpromo">Self-promotion</string>
     <string name="set_sb_interaction">Interaction reminder</string>

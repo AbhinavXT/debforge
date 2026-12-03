@@ -186,6 +186,10 @@ class YouTubeViewModel @Inject constructor(
         .map { (had, empty) -> had && empty }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /** Display only: the subscription checks and new-item marking keep running when the New row is hidden. */
+    val showNewFeed: StateFlow<Boolean> = settings.showNewFeedFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
     fun dismissNew(item: com.abhinavxt.debforge.data.subscriptions.NewFeedItem) {
         viewModelScope.launch { subscriptions.markSeen(item.subId, item.itemKey) }
     }

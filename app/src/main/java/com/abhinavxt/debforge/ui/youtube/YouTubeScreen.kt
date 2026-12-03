@@ -187,8 +187,9 @@ fun YouTubeScreen(
     val input by viewModel.input.collectAsStateWithLifecycle()
     val trending by viewModel.trending.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
-    val newItems by viewModel.newItems.collectAsStateWithLifecycle()
-    val caughtUp by viewModel.caughtUp.collectAsStateWithLifecycle()
+    val showNewFeed by viewModel.showNewFeed.collectAsStateWithLifecycle()
+    val newItems = viewModel.newItems.collectAsStateWithLifecycle().value.takeIf { showNewFeed }.orEmpty()
+    val caughtUp = viewModel.caughtUp.collectAsStateWithLifecycle().value && showNewFeed
     val followedUrls by viewModel.followedUrls.collectAsStateWithLifecycle()
     val followBusy by viewModel.followBusy.collectAsStateWithLifecycle()
     val followedSubs by viewModel.followedSubs.collectAsStateWithLifecycle()

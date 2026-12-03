@@ -544,6 +544,7 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
         val sponsorCategories by viewModel.sponsorCategories.collectAsStateWithLifecycle()
         val youTubeAutoplay by viewModel.youTubeAutoplay.collectAsStateWithLifecycle()
         val showTrending by viewModel.showTrending.collectAsStateWithLifecycle()
+        val showNewFeed by viewModel.showNewFeed.collectAsStateWithLifecycle()
         SectionCard(modifier = Modifier.padding(top = 8.dp)) {
             YouTubeQualityRow(current = youTubeQuality, onPick = viewModel::setYouTubeQuality)
             RowDivider()
@@ -596,6 +597,14 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 subtitle = stringResource(R.string.set_yt_trending_detail),
                 checked = showTrending,
                 onChange = viewModel::setShowTrending
+            )
+            RowDivider()
+            SwitchSettingRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.set_yt_new_feed),
+                subtitle = stringResource(R.string.set_yt_new_feed_detail),
+                checked = showNewFeed,
+                onChange = viewModel::setShowNewFeed
             )
             RowDivider()
             val pickSubs = androidx.activity.compose.rememberLauncherForActivityResult(

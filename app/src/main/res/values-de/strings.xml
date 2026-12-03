@@ -1287,6 +1287,8 @@
     <string name="set_yt_autoplay_detail">Wenn eine gestreamte YouTube-Warteschlange endet, läuft ein ähnliches Video als Audio weiter.</string>
     <string name="set_yt_trending">Trends in Entdecken anzeigen</string>
     <string name="set_yt_trending_detail">Aus: Entdecken > YouTube zeigt keine Trend-Videos und lädt sie nicht.</string>
+    <string name="set_yt_new_feed">Neue Uploads auf YouTube anzeigen</string>
+    <string name="set_yt_new_feed_detail">Aus: Der YouTube-Tab blendet die Reihe neuer Uploads abonnierter Kanäle aus. Die Prüfung auf neue Uploads läuft weiter.</string>
     <string name="set_sb_sponsor">Sponsor</string>
     <string name="set_sb_selfpromo">Eigenwerbung</string>
     <string name="set_sb_interaction">Interaktionshinweis</string>

@@ -1339,6 +1339,8 @@
     <string name="set_yt_autoplay_detail">Quando uma fila do YouTube em streaming termina, um vídeo relacionado continua como áudio.</string>
     <string name="set_yt_trending">Mostrar tendências em Descobrir</string>
     <string name="set_yt_trending_detail">Desativado: Descobrir > YouTube não mostra nem carrega vídeos em alta.</string>
+    <string name="set_yt_new_feed">Mostrar novos envios no YouTube</string>
+    <string name="set_yt_new_feed_detail">Desativado: a aba do YouTube oculta a linha de novos envios dos canais seguidos. As verificações continuam.</string>
     <string name="set_sb_sponsor">Patrocínio</string>
     <string name="set_sb_selfpromo">Autopromoção</string>
     <string name="set_sb_interaction">Lembrete de interação</string>

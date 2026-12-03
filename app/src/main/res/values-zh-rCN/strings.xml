@@ -1235,6 +1235,8 @@
     <string name="set_yt_autoplay_detail">流式播放的 YouTube 队列结束后，继续以音频播放一个相关视频。</string>
     <string name="set_yt_trending">在发现页显示热门</string>
     <string name="set_yt_trending_detail">关闭后，发现 > YouTube 不显示也不加载热门视频。</string>
+    <string name="set_yt_new_feed">在 YouTube 显示新上传</string>
+    <string name="set_yt_new_feed_detail">关闭后，YouTube 标签页会隐藏已关注频道的新上传行。新上传检查仍会继续。</string>
     <string name="set_sb_sponsor">赞助</string>
     <string name="set_sb_selfpromo">自我宣传</string>
     <string name="set_sb_interaction">互动提醒</string>

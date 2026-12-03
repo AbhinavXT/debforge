@@ -274,6 +274,11 @@ class SettingsViewModel @Inject constructor(
     )
     fun setShowTrending(v: Boolean) = viewModelScope.launch { settingsStore.setShowTrending(v) }
 
+    val showNewFeed: StateFlow<Boolean> = settingsStore.showNewFeedFlow.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), true
+    )
+    fun setShowNewFeed(v: Boolean) = viewModelScope.launch { settingsStore.setShowNewFeed(v) }
+
     val evenOutVolume: StateFlow<Boolean> = settingsStore.evenOutVolumeFlow.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), false
     )

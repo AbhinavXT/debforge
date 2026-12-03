@@ -1287,6 +1287,8 @@
     <string name="set_yt_autoplay_detail">ஸ்ட்ரீம் செய்யப்பட்ட YouTube வரிசை முடிந்ததும், தொடர்புடைய வீடியோ ஆடியோவாக தொடர்ந்து இயங்கும்.</string>
     <string name="set_yt_trending">டிஸ்கவரில் டிரெண்டிங்கைக் காட்டு</string>
     <string name="set_yt_trending_detail">அணைத்தால் டிஸ்கவர் > YouTube-இல் டிரெண்டிங் வீடியோக்கள் காட்டப்படவோ ஏற்றப்படவோ மாட்டாது.</string>
+    <string name="set_yt_new_feed">YouTube-இல் புதிய பதிவேற்றங்களைக் காட்டு</string>
+    <string name="set_yt_new_feed_detail">முடக்கினால் YouTube தாவல் பின்தொடரும் சேனல்களின் புதிய பதிவேற்ற வரிசையை மறைக்கும். புதிய பதிவேற்ற சரிபார்ப்பு தொடரும்.</string>
     <string name="set_sb_sponsor">ஸ்பான்சர்</string>
     <string name="set_sb_selfpromo">சுய விளம்பரம்</string>
     <string name="set_sb_interaction">தொடர்பு நினைவூட்டல்</string>

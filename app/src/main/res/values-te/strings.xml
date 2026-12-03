@@ -1287,6 +1287,8 @@
     <string name="set_yt_autoplay_detail">స్ట్రీమ్ చేసిన YouTube క్యూ ముగిసినప్పుడు, సంబంధిత వీడియో ఆడియోగా కొనసాగుతుంది.</string>
     <string name="set_yt_trending">డిస్కవర్‌లో ట్రెండింగ్ చూపించు</string>
     <string name="set_yt_trending_detail">ఆఫ్ చేస్తే డిస్కవర్ > YouTube లో ట్రెండింగ్ వీడియోలు చూపబడవు, లోడ్ కావు.</string>
+    <string name="set_yt_new_feed">YouTube లో కొత్త అప్‌లోడ్‌లను చూపించు</string>
+    <string name="set_yt_new_feed_detail">ఆఫ్‌లో YouTube ట్యాబ్ ఫాలో అయిన ఛానెళ్ల కొత్త అప్‌లోడ్‌ల వరుసను దాచుతుంది. కొత్త అప్‌లోడ్‌ల తనిఖీ కొనసాగుతుంది.</string>
     <string name="set_sb_sponsor">స్పాన్సర్</string>
     <string name="set_sb_selfpromo">స్వీయ ప్రచారం</string>
     <string name="set_sb_interaction">ఇంటరాక్షన్ రిమైండర్</string>

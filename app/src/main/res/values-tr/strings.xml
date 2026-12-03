@@ -1287,6 +1287,8 @@
     <string name="set_yt_autoplay_detail">Akışla çalınan YouTube sırası bittiğinde ilgili bir video ses olarak çalmaya devam eder.</string>
     <string name="set_yt_trending">Keşfet’te trendleri göster</string>
     <string name="set_yt_trending_detail">Kapalı: Keşfet > YouTube trend videoları göstermez ve yüklemez.</string>
+    <string name="set_yt_new_feed">YouTube\'da yeni yüklemeleri göster</string>
+    <string name="set_yt_new_feed_detail">Kapalı: YouTube sekmesi takip edilen kanalların yeni yüklemeler satırını gizler. Yeni yükleme denetimi sürer.</string>
     <string name="set_sb_sponsor">Sponsor</string>
     <string name="set_sb_selfpromo">Kendi tanıtımı</string>
     <string name="set_sb_interaction">Etkileşim hatırlatması</string>

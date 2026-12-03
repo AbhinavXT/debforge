@@ -65,6 +65,7 @@ class SettingsStore @Inject constructor(
     private val keyYouTubeAutoplay = booleanPreferencesKey("youtube_autoplay")
     private val keyChannelSort = stringPreferencesKey("yt_channel_list_sort")
     private val keyShowTrending = booleanPreferencesKey("show_trending")
+    private val keyShowNewFeed = booleanPreferencesKey("show_new_feed")
     private val keySponsorBlock = booleanPreferencesKey("sponsorblock_enabled")
     private val keySponsorCategories = stringPreferencesKey("sponsorblock_categories")
     private val keyEvenOutVolume = booleanPreferencesKey("audio_even_out_volume")
@@ -260,6 +261,8 @@ class SettingsStore @Inject constructor(
     /** Discover > YouTube lists trending videos. On by default; off also skips the network call. */
     val showTrendingFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyShowTrending] ?: true }
     suspend fun setShowTrending(v: Boolean) = context.settingsDataStore.edit { it[keyShowTrending] = v }
+    val showNewFeedFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyShowNewFeed] ?: true }
+    suspend fun setShowNewFeed(v: Boolean) = context.settingsDataStore.edit { it[keyShowNewFeed] = v }
 
     /** SponsorBlock category names, comma separated in storage. */
     val sponsorBlockCategoriesFlow: Flow<Set<String>> = context.settingsDataStore.data.map { p ->
@@ -459,7 +462,7 @@ class SettingsStore @Inject constructor(
     private val backupBooleans get() = listOf(
         keyDynamicColor, keyPosterView, keyOrganize, keyWifiOnly, keyChargingOnly,
         keyScheduleOn, keyAutoUpdate, keyRemoveAfter, keyPureBlack, keyShowExtras, keyClipboardOffer, keyAdBlock,
-        keyInternalPlayer, keyAutoplayNext, keyPip, keyAutoSkipIntro, keySponsorBlock, keyYouTubeAutoplay, keyShowTrending, keyNightMode, keyEvenOutVolume, keyStreamPreviews,
+        keyInternalPlayer, keyAutoplayNext, keyPip, keyAutoSkipIntro, keySponsorBlock, keyYouTubeAutoplay, keyShowTrending, keyShowNewFeed, keyNightMode, keyEvenOutVolume, keyStreamPreviews,
         keyPlayerArtColor, keyPlayerGestures, keyPlayerShowRemaining, keyPlayerBackground, keyKeepPlayingSwiped, keySkipSilence, keyHistoryPaused, keyVideoFullScreen,
         keyFetchSubsOnDownload, keyAddOnlyIfCached
     )
