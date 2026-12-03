@@ -1,0 +1,5 @@
+• Podcasts: search by name, OPML import and export, mark played and hide played episodes
+• Up next: play next, and move or remove items in the queue
+• YouTube: setting to hide the New row
+• Continue watching now lives only on Home
+• Fixed importing subscriptions crashing on Android 11 and 12
