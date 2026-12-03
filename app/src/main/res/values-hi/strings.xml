@@ -1316,7 +1316,6 @@
     <string name="podcasts_chip">पॉडकास्ट</string>
     <string name="podcasts_add">पॉडकास्ट जोड़ें</string>
     <string name="podcasts_add_title">पॉडकास्ट फ़ॉलो करें</string>
-    <string name="podcasts_add_hint">पॉडकास्ट फ़ीड URL</string>
     <string name="podcasts_paste">चिपकाएँ</string>
     <string name="podcasts_follow">फ़ॉलो करें</string>
     <string name="podcasts_empty_title">अभी कोई पॉडकास्ट नहीं</string>
@@ -1451,4 +1450,6 @@
     <string name="queue_move_up">ऊपर ले जाएँ</string>
     <string name="queue_move_down">नीचे ले जाएँ</string>
     <string name="queue_remove">कतार से हटाएँ</string>
+    <string name="pod_already_following">पहले से फ़ॉलो कर रहे हैं</string>
+    <string name="pod_adding">जोड़ा जा रहा है…</string>
 </resources>

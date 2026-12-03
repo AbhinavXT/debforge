@@ -1316,7 +1316,6 @@
     <string name="podcasts_chip">பாட்காஸ்ட்கள்</string>
     <string name="podcasts_add">பாட்காஸ்ட் சேர்</string>
     <string name="podcasts_add_title">பாட்காஸ்டைப் பின்தொடர்</string>
-    <string name="podcasts_add_hint">பாட்காஸ்ட் ஃபீட் URL</string>
     <string name="podcasts_paste">ஒட்டு</string>
     <string name="podcasts_follow">பின்தொடர்</string>
     <string name="podcasts_empty_title">இன்னும் பாட்காஸ்ட்கள் இல்லை</string>
@@ -1451,4 +1450,6 @@
     <string name="queue_move_up">மேலே நகர்த்து</string>
     <string name="queue_move_down">கீழே நகர்த்து</string>
     <string name="queue_remove">வரிசையிலிருந்து நீக்கு</string>
+    <string name="pod_already_following">ஏற்கனவே பின்தொடர்கிறீர்கள்</string>
+    <string name="pod_adding">சேர்க்கிறது…</string>
 </resources>

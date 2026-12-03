@@ -1318,7 +1318,6 @@
     <string name="podcasts_chip">Podcasts</string>
     <string name="podcasts_add">Add podcast</string>
     <string name="podcasts_add_title">Follow a podcast</string>
-    <string name="podcasts_add_hint">Podcast feed URL</string>
     <string name="podcasts_paste">Paste</string>
     <string name="podcasts_follow">Follow</string>
     <string name="podcasts_empty_title">No podcasts yet</string>
@@ -1453,4 +1452,6 @@
     <string name="queue_move_up">Move up</string>
     <string name="queue_move_down">Move down</string>
     <string name="queue_remove">Remove from queue</string>
+    <string name="pod_already_following">Already following</string>
+    <string name="pod_adding">Adding…</string>
 </resources>

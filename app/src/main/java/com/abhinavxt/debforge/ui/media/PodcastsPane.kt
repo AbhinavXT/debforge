@@ -106,6 +106,7 @@ internal fun PodcastsPane(
     val msgNoFile = stringResource(R.string.podcasts_msg_no_file)
     val msgInQueue = stringResource(R.string.podcasts_msg_in_queue)
     val msgInQueueAlready = stringResource(R.string.podcasts_msg_in_queue_already)
+    val msgFollowing = stringResource(R.string.pod_already_following)
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.bulkQueued.collect { n ->
@@ -122,6 +123,7 @@ internal fun PodcastsPane(
                     PodcastMessage.NO_FILE -> msgNoFile
                     PodcastMessage.ADDED_TO_QUEUE -> msgInQueue
                     PodcastMessage.ALREADY_IN_QUEUE -> msgInQueueAlready
+                    PodcastMessage.ALREADY_FOLLOWING -> msgFollowing
                 }
             )
         }
@@ -446,6 +448,10 @@ private fun AddPodcastDialog(
                     if (busy) {
                         Spacer(Modifier.width(12.dp))
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        if (loading) Text(
+                            stringResource(R.string.pod_adding), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp)
+                        )
                     }
                 }
                 when (search) {

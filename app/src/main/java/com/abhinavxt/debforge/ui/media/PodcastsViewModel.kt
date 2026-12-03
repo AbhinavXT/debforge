@@ -73,7 +73,7 @@ sealed interface SearchState {
 }
 
 /** One-off feedback for the screen to show. */
-enum class PodcastMessage { QUEUED, ALREADY_QUEUED, DOWNLOAD_FAILED, NO_FILE, ADDED_TO_QUEUE, ALREADY_IN_QUEUE }
+enum class PodcastMessage { QUEUED, ALREADY_QUEUED, DOWNLOAD_FAILED, NO_FILE, ADDED_TO_QUEUE, ALREADY_IN_QUEUE, ALREADY_FOLLOWING }
 
 /** Followed podcasts, one podcast's episodes, and what a tap on an episode does. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -169,7 +169,7 @@ class PodcastsViewModel @Inject constructor(
             try {
                 val sub = when (val r = repo.followPodcast(input)) {
                     is SubscriptionRepository.FollowResult.Followed -> r.sub
-                    is SubscriptionRepository.FollowResult.AlreadyFollowing -> r.sub
+                    is SubscriptionRepository.FollowResult.AlreadyFollowing -> r.sub.also { _messages.send(PodcastMessage.ALREADY_FOLLOWING) }
                 }
                 _add.value = AddState.Idle
                 if (sub.kind == SubscriptionKind.PODCAST) open(sub.id)

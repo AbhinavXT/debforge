@@ -1316,7 +1316,6 @@
     <string name="podcasts_chip">পডকাস্ট</string>
     <string name="podcasts_add">পডকাস্ট যোগ করুন</string>
     <string name="podcasts_add_title">পডকাস্ট ফলো করুন</string>
-    <string name="podcasts_add_hint">পডকাস্ট ফিড URL</string>
     <string name="podcasts_paste">পেস্ট করুন</string>
     <string name="podcasts_follow">ফলো করুন</string>
     <string name="podcasts_empty_title">এখনও কোনো পডকাস্ট নেই</string>
@@ -1451,4 +1450,6 @@
     <string name="queue_move_up">উপরে নিন</string>
     <string name="queue_move_down">নিচে নিন</string>
     <string name="queue_remove">সারি থেকে সরান</string>
+    <string name="pod_already_following">ইতিমধ্যে ফলো করছেন</string>
+    <string name="pod_adding">যোগ করা হচ্ছে…</string>
 </resources>

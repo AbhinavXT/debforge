@@ -1316,7 +1316,6 @@
     <string name="podcasts_chip">Podcast\'ler</string>
     <string name="podcasts_add">Podcast ekle</string>
     <string name="podcasts_add_title">Podcast takip et</string>
-    <string name="podcasts_add_hint">Podcast akış URL\'si</string>
     <string name="podcasts_paste">Yapıştır</string>
     <string name="podcasts_follow">Takip et</string>
     <string name="podcasts_empty_title">Henüz podcast yok</string>
@@ -1451,4 +1450,6 @@
     <string name="queue_move_up">Yukarı taşı</string>
     <string name="queue_move_down">Aşağı taşı</string>
     <string name="queue_remove">Kuyruktan kaldır</string>
+    <string name="pod_already_following">Zaten takip ediliyor</string>
+    <string name="pod_adding">Ekleniyor…</string>
 </resources>

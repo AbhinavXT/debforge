@@ -1263,7 +1263,6 @@
     <string name="podcasts_chip">Podcast</string>
     <string name="podcasts_add">Tambah podcast</string>
     <string name="podcasts_add_title">Ikuti podcast</string>
-    <string name="podcasts_add_hint">URL feed podcast</string>
     <string name="podcasts_paste">Tempel</string>
     <string name="podcasts_follow">Ikuti</string>
     <string name="podcasts_empty_title">Belum ada podcast</string>
@@ -1390,4 +1389,6 @@
     <string name="queue_move_up">Pindah ke atas</string>
     <string name="queue_move_down">Pindah ke bawah</string>
     <string name="queue_remove">Hapus dari antrean</string>
+    <string name="pod_already_following">Sudah diikuti</string>
+    <string name="pod_adding">Menambahkan…</string>
 </resources>

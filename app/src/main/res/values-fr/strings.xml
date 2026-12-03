@@ -1369,7 +1369,6 @@
     <string name="podcasts_chip">Podcasts</string>
     <string name="podcasts_add">Ajouter un podcast</string>
     <string name="podcasts_add_title">Suivre un podcast</string>
-    <string name="podcasts_add_hint">URL du flux du podcast</string>
     <string name="podcasts_paste">Coller</string>
     <string name="podcasts_follow">Suivre</string>
     <string name="podcasts_empty_title">Aucun podcast pour l\'instant</string>
@@ -1513,4 +1512,6 @@
     <string name="queue_move_up">Monter</string>
     <string name="queue_move_down">Descendre</string>
     <string name="queue_remove">Retirer de la file</string>
+    <string name="pod_already_following">Déjà suivi</string>
+    <string name="pod_adding">Ajout…</string>
 </resources>

@@ -1369,7 +1369,6 @@
     <string name="podcasts_chip">Podcasts</string>
     <string name="podcasts_add">Añadir podcast</string>
     <string name="podcasts_add_title">Seguir un podcast</string>
-    <string name="podcasts_add_hint">URL del feed del podcast</string>
     <string name="podcasts_paste">Pegar</string>
     <string name="podcasts_follow">Seguir</string>
     <string name="podcasts_empty_title">Aún no hay podcasts</string>
@@ -1513,4 +1512,6 @@
     <string name="queue_move_up">Subir</string>
     <string name="queue_move_down">Bajar</string>
     <string name="queue_remove">Quitar de la cola</string>
+    <string name="pod_already_following">Ya lo sigues</string>
+    <string name="pod_adding">Añadiendo…</string>
 </resources>

@@ -1422,7 +1422,6 @@
     <string name="podcasts_chip">Подкасты</string>
     <string name="podcasts_add">Добавить подкаст</string>
     <string name="podcasts_add_title">Подписаться на подкаст</string>
-    <string name="podcasts_add_hint">URL ленты подкаста</string>
     <string name="podcasts_paste">Вставить</string>
     <string name="podcasts_follow">Подписаться</string>
     <string name="podcasts_empty_title">Подкастов пока нет</string>
@@ -1575,4 +1574,6 @@
     <string name="queue_move_up">Переместить вверх</string>
     <string name="queue_move_down">Переместить вниз</string>
     <string name="queue_remove">Убрать из очереди</string>
+    <string name="pod_already_following">Уже в подписках</string>
+    <string name="pod_adding">Добавление…</string>
 </resources>

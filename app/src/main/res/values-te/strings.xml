@@ -1316,7 +1316,6 @@
     <string name="podcasts_chip">పాడ్‌కాస్ట్‌లు</string>
     <string name="podcasts_add">పాడ్‌కాస్ట్ జోడించండి</string>
     <string name="podcasts_add_title">పాడ్‌కాస్ట్‌ను ఫాలో చేయండి</string>
-    <string name="podcasts_add_hint">పాడ్‌కాస్ట్ ఫీడ్ URL</string>
     <string name="podcasts_paste">అతికించండి</string>
     <string name="podcasts_follow">ఫాలో చేయండి</string>
     <string name="podcasts_empty_title">ఇంకా పాడ్‌కాస్ట్‌లు లేవు</string>
@@ -1451,4 +1450,6 @@
     <string name="queue_move_up">పైకి జరపండి</string>
     <string name="queue_move_down">కిందికి జరపండి</string>
     <string name="queue_remove">క్యూ నుండి తీసివేయండి</string>
+    <string name="pod_already_following">ఇప్పటికే ఫాలో అవుతున్నారు</string>
+    <string name="pod_adding">జోడిస్తోంది…</string>
 </resources>

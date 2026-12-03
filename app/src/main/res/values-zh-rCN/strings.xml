@@ -1263,7 +1263,6 @@
     <string name="podcasts_chip">播客</string>
     <string name="podcasts_add">添加播客</string>
     <string name="podcasts_add_title">关注播客</string>
-    <string name="podcasts_add_hint">播客订阅源网址</string>
     <string name="podcasts_paste">粘贴</string>
     <string name="podcasts_follow">关注</string>
     <string name="podcasts_empty_title">还没有播客</string>
@@ -1390,4 +1389,6 @@
     <string name="queue_move_up">上移</string>
     <string name="queue_move_down">下移</string>
     <string name="queue_remove">从队列移除</string>
+    <string name="pod_already_following">已关注</string>
+    <string name="pod_adding">正在添加…</string>
 </resources>
