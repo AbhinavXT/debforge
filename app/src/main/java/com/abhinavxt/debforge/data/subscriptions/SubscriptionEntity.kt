@@ -64,7 +64,9 @@ data class FeedItemEntity(
      * no usable format). Items that failed for a passing reason stay false and are retried on the next check.
      * Independent of [isNew], so a handled item still shows in the New row.
      */
-    val queued: Boolean
+    val queued: Boolean,
+    /** The user finished listening to this episode (see data/podcast/PodcastPlayed.kt). Never reset by a feed refresh. */
+    @ColumnInfo(defaultValue = "0") val played: Boolean = false
 )
 
 /** A feed item joined with its subscription's title, for the "New" row. */

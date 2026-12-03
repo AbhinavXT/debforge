@@ -140,6 +140,20 @@ interface SubscriptionDao {
     @Query("UPDATE feed_items SET queued = 1 WHERE subId = :subId AND itemKey = :itemKey")
     suspend fun markQueued(subId: Long, itemKey: String)
 
+    /** Marking played also clears isNew. */
+    @Query("UPDATE feed_items SET played = 1, isNew = 0 WHERE subId = :subId AND itemKey = :itemKey")
+    suspend fun markPlayed(subId: Long, itemKey: String)
+
+    @Query("UPDATE feed_items SET played = 0 WHERE subId = :subId AND itemKey = :itemKey")
+    suspend fun markUnplayed(subId: Long, itemKey: String)
+
+    /** Unplayed podcast episodes with a stream url, to match a finished track against. */
+    @Query(
+        "SELECT f.* FROM feed_items f INNER JOIN subscriptions s ON s.id = f.subId " +
+            "WHERE s.kind = 'PODCAST' AND f.played = 0 AND f.mediaUrl IS NOT NULL"
+    )
+    suspend fun unplayedPodcastItems(): List<FeedItemEntity>
+
     /**
      * Keep the newest [keep] items of a subscription so podcasts with hundreds of episodes stay small.
      * Items still marked new or queued are never deleted.

@@ -94,6 +94,7 @@ class SettingsStore @Inject constructor(
     private val keyYouTubeQuality = stringPreferencesKey("youtube_default_quality")
     private val keyAdBlock = booleanPreferencesKey("browser_adblock")
     private val keyOnlineSubsWhenNone = stringPreferencesKey("online_subs_when_none")
+    private val keyHidePlayedEpisodes = booleanPreferencesKey("hide_played_episodes")
     private val keyFetchSubsOnDownload = booleanPreferencesKey("fetch_subs_on_download")
     private val keyAdBlockOffSites = stringPreferencesKey("browser_adblock_off_sites")
     private val keyGridSize = stringPreferencesKey("grid_size")
@@ -190,6 +191,10 @@ class SettingsStore @Inject constructor(
     /** Fetch a subtitle from OpenSubtitles when a download finishes. Off by default (uses the daily allowance). */
     val fetchSubsOnDownloadFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyFetchSubsOnDownload] ?: false }
     suspend fun setFetchSubsOnDownload(v: Boolean) = context.settingsDataStore.edit { it[keyFetchSubsOnDownload] = v }
+
+    /** Podcasts: hide episodes already played. */
+    val hidePlayedEpisodesFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyHidePlayedEpisodes] ?: false }
+    suspend fun setHidePlayedEpisodes(v: Boolean) = context.settingsDataStore.edit { it[keyHidePlayedEpisodes] = v }
 
     /** Browser tab: block ads and trackers with uBlock Origin's default filter lists. On by default. */
     val adBlockFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyAdBlock] ?: true }

@@ -152,6 +152,31 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun episodesFromV19AreUnplayedAndRefreshesKeepPlayed() {
+        val name = create(19) { db ->
+            db.execSQL("INSERT INTO subscriptions (id, kind, url, title, autoDownload, since, lastChecked) VALUES (1, 'PODCAST', 'u', 'Pod', 'OFF', 5, 0)")
+            db.execSQL("INSERT INTO feed_items (subId, itemKey, title, mediaUrl, publishedAt, isNew, queued) VALUES (1, 'g1', 'Ep', 'https://x/1.mp3', 10, 1, 0)")
+        }
+        val room = openWithRoom(name)
+        try {
+            runBlocking {
+                val dao = room.subscriptionDao()
+                assertEquals(false, dao.items(1).single().played)
+                assertEquals(listOf("g1"), dao.unplayedPodcastItems().map { it.itemKey })
+                dao.markPlayed(1, "g1")
+                dao.items(1).single().let { assertTrue(it.played); assertEquals(false, it.isNew) }
+                assertTrue(dao.unplayedPodcastItems().isEmpty())
+                dao.upsertItems(listOf(FeedItemEntity(1, "g1", "Renamed", "https://x/1.mp3", 10, null, null, isNew = true, queued = false)))
+                assertTrue(dao.items(1).single().played) // a feed refresh keeps played
+                dao.markUnplayed(1, "g1")
+                assertEquals(false, dao.items(1).single().played)
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
     fun watchesFromV16AreNotMuted() {
         val name = create(16) { db ->
             db.execSQL("INSERT INTO watches (provider, jobRef, name, createdAt, notifyOnly) VALUES ('TORBOX', 'j1', 'Show', 5, 1)")

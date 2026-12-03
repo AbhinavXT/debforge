@@ -310,7 +310,8 @@ class AudioPlayer @Inject constructor(
     private val downloads: DownloadDao,
     private val history: PlayHistory,
     private val sponsorSegments: SponsorSegmentRepository,
-    private val settings: com.abhinavxt.debforge.data.prefs.SettingsStore
+    private val settings: com.abhinavxt.debforge.data.prefs.SettingsStore,
+    private val podcastPlayed: com.abhinavxt.debforge.data.podcast.PodcastPlayed
 ) {
 
     private val _state = MutableStateFlow(AudioState())
@@ -1535,6 +1536,7 @@ class AudioPlayer @Inject constructor(
         val duration = if (windowMs != C.TIME_UNSET) windowMs
             else if (index == p.currentMediaItemIndex) currentDurationMs(p) else 0L
         audioHistoryEntry(track, positionMs, duration, ended, System.currentTimeMillis())?.let(history::record)
+        if (track.youtube == null) scope.launch { podcastPlayed.markFinished(track.resumeId, positionMs, duration, ended) }
     }
 
     /** Remembers a long track's spot; a finished track forgets it, a peek leaves an earlier spot alone. */
