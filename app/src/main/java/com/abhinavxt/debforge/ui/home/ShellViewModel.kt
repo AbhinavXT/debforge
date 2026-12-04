@@ -132,7 +132,8 @@ class ShellViewModel @Inject constructor(
     fun downloadTrack() {
         val track = audio.state.value.track ?: return
         viewModelScope.launch {
-            if (!com.abhinavxt.debforge.download.StorageAccess.canWrite(context, settings.downloadDirFlow.first())) {
+            val dir = settings.downloadDirFlow.first()
+            if (!kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.abhinavxt.debforge.download.StorageAccess.canWrite(context, dir) }) {
                 _downloadMessages.send(R.string.add_needs_storage); return@launch
             }
             val yt = track.youtube
