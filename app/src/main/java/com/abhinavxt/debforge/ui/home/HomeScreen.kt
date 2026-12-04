@@ -248,6 +248,9 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
     LaunchedEffect(expandRequested) {
         if (expandRequested) { nowPlaying = true; NowPlayingRequest.expand.value = false }
     }
+    LaunchedEffect(Unit) {
+        shell.downloadMessages.collect { android.widget.Toast.makeText(homeContext, it, android.widget.Toast.LENGTH_SHORT).show() }
+    }
     // "Watch video": open the video where the audio is, and minimise the full player.
     LaunchedEffect(Unit) {
         shell.watchEvents.collect { e ->
@@ -774,6 +777,7 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
                     onStop = { nowPlaying = false; shell.audio.clear() },
                     onWatch = { shell.watchVideo() },
                     watchBusy = watchBusy,
+                    onDownload = shell::downloadTrack,
                     lyrics = shell::lyrics,
                     onChannel = openChannel,
                     playFocus = playFocus,

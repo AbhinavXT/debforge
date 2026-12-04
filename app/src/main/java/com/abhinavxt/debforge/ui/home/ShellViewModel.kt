@@ -24,6 +24,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
+import com.abhinavxt.debforge.R
+import com.abhinavxt.debforge.download.youtube.EnqueueMode
+import com.abhinavxt.debforge.download.youtube.EnqueueResult
+import kotlinx.coroutines.flow.first
 
 /** Set by MainActivity (notification tap); HomeScreen opens Now playing and clears it. */
 object NowPlayingRequest {
@@ -54,7 +58,11 @@ class ShellViewModel @Inject constructor(
     private val videoHandoff: VideoHandoff,
     private val lyricsRepo: com.abhinavxt.debforge.data.lyrics.LyricsRepository,
     dao: DownloadDao,
-    settings: SettingsStore,
+    private val settings: SettingsStore,
+    private val youTube: com.abhinavxt.debforge.download.youtube.YouTubeEnqueuer,
+    private val podcasts: com.abhinavxt.debforge.download.podcast.PodcastEnqueuer,
+    private val subs: com.abhinavxt.debforge.data.subscriptions.SubscriptionDao,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     auth: com.abhinavxt.debforge.data.repository.AuthRepository,
     searchSources: com.abhinavxt.debforge.data.search.SearchSourceStore
 ) : ViewModel() {
@@ -113,6 +121,48 @@ class ShellViewModel @Inject constructor(
             } finally {
                 _watchBusy.value = false
             }
+        }
+    }
+
+    private val _downloadMessages = Channel<Int>(Channel.BUFFERED)
+    /** String resources answering "Download" in the full player. */
+    val downloadMessages = _downloadMessages.receiveAsFlow()
+
+    /** Queues the playing stream (YouTube audio or a podcast episode) as a download. */
+    fun downloadTrack() {
+        val track = audio.state.value.track ?: return
+        viewModelScope.launch {
+            if (!com.abhinavxt.debforge.download.StorageAccess.canWrite(context, settings.downloadDirFlow.first())) {
+                _downloadMessages.send(R.string.add_needs_storage); return@launch
+            }
+            val yt = track.youtube
+            val msg = try {
+                val result = when {
+                    yt != null -> youTube.enqueue(com.abhinavxt.debforge.domain.YouTubeLinks.watchUrl(yt.videoId), EnqueueMode.AUDIO)
+                    track.isRemoteStream -> {
+                        val item = subs.itemByMediaUrl(track.uri.toString())
+                        val sub = item?.let { subs.get(it.subId) }
+                        when {
+                            item == null || sub == null -> EnqueueResult.NO_FORMAT
+                            podcasts.retryIfFailed(item) -> EnqueueResult.QUEUED
+                            else -> podcasts.enqueue(sub, item)
+                        }
+                    }
+                    else -> return@launch
+                }
+                when (result) {
+                    EnqueueResult.QUEUED -> R.string.yt_queued
+                    EnqueueResult.ALREADY_QUEUED -> R.string.yt_already_queued
+                    EnqueueResult.NO_FORMAT -> R.string.yt_err_unavailable
+                    else -> R.string.yt_err_queue
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (com.abhinavxt.debforge.ui.youtube.errorKind(e) == com.abhinavxt.debforge.ui.youtube.YouTubeErrorKind.NETWORK) R.string.yt_err_network
+                else R.string.yt_err_generic
+            }
+            _downloadMessages.send(msg)
         }
     }
 }

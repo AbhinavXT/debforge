@@ -64,6 +64,10 @@ interface SubscriptionDao {
     @Query("SELECT * FROM feed_items WHERE subId = :subId")
     suspend fun items(subId: Long): List<FeedItemEntity>
 
+    /** The episode a streamed podcast track plays (its uri is the enclosure url). */
+    @Query("SELECT * FROM feed_items WHERE mediaUrl = :url LIMIT 1")
+    suspend fun itemByMediaUrl(url: String): FeedItemEntity?
+
     /**
      * Items auto-download still has to handle: new, not yet [FeedItemEntity.queued] (handled), dated after the
      * subscription's `since`, and only while the subscription's auto-download is on. Newest first.

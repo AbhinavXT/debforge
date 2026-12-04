@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Forward30
 import androidx.compose.material.icons.rounded.Forward5
@@ -177,6 +178,8 @@ fun NowPlaying(
     /** Continues this item as video; the button shows only when the track can be watched. */
     onWatch: (() -> Unit)? = null,
     watchBusy: Boolean = false,
+    /** Queues the playing stream as a download; the button shows only for a streamed track (YouTube or podcast). */
+    onDownload: (() -> Unit)? = null,
     /** Looks up lyrics (title, artist, duration); no lyrics button when null. */
     lyrics: (suspend (String, String?, Long) -> com.abhinavxt.debforge.data.lyrics.LyricsResult)? = null,
     /** False while the sheet is fading out; true again when it is reopened in that window. */
@@ -220,6 +223,12 @@ fun NowPlaying(
                             }
                         }
                         if (onWatch != null && track.canWatch) WatchVideoButton(watchBusy, onWatch)
+                        if (onDownload != null && (track.youtube != null || track.isRemoteStream)) {
+                            val dl = remember { MutableInteractionSource() }
+                            IconButton(onDownload, Modifier.size(48.dp).focusRing(dl, CircleShape), interactionSource = dl) {
+                                Icon(Icons.Rounded.Download, stringResource(R.string.action_download))
+                            }
+                        }
                         val sx = remember { MutableInteractionSource() }
                         IconButton(onStop, Modifier.size(48.dp).focusRing(sx, CircleShape), interactionSource = sx) {
                             Icon(Icons.Rounded.Close, stringResource(R.string.audio_stop_close))
