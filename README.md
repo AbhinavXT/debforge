@@ -92,6 +92,12 @@ Sign in to as many as you like and switch in Settings. When adding, DebForge che
 - **Widget, tile and shortcuts.** A home-screen widget shows what's downloading
   with Pause all / Resume all and Add; a Quick Settings tile pauses everything in
   one tap; long-press the app icon for Add and Resume all.
+- **Android Auto.** Your downloaded music, playlists (including Most played,
+  Recently added and Never played), Continue listening and followed podcasts show
+  up in the car. Android Auto only lists apps from Google Play unless you turn on
+  its developer setting: open Android Auto's settings, tap the version number ten
+  times, then in the developer settings enable **Unknown sources**. This applies
+  to GitHub, Obtainium and F-Droid installs. There is no voice search.
 - **Copied a magnet?** Open DebForge and it offers to add it. Only magnets and
   .torrent links are offered, each copy once (can be turned off in Settings).
 - **Play without downloading.** Stream any file in DebForge's own player
