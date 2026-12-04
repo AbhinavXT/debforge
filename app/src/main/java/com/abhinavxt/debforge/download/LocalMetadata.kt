@@ -9,6 +9,7 @@ import android.util.Log
 import com.abhinavxt.debforge.data.local.DownloadDao
 import com.abhinavxt.debforge.data.local.DownloadEntity
 import com.abhinavxt.debforge.domain.AudioFolder
+import com.abhinavxt.debforge.domain.ExtraFiles
 import com.abhinavxt.debforge.ui.components.releaseLabels
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -73,6 +74,25 @@ object LocalMetadataLogic {
     /** Rows to ask the database for so skipped ones can't crowd out the rest. */
     fun fetchLimit(skippedCount: Int): Int = MAX_PER_PASS + skippedCount
 
+    /** Mean luminance (0..255) under which a frame counts as black (fades, studio logos). */
+    const val DARK_LUMA = 24
+
+    /** Where to try frames, in microseconds: 10%, 25%, 50% of the duration, the first of them at least 1 s in. */
+    fun framePositionsUs(durationMs: Long): List<Long> {
+        if (durationMs <= 0) return listOf(1_000_000L)
+        return listOf(10L, 25L, 50L).map { maxOf(1_000_000L, durationMs * 1000 * it / 100) }.distinct()
+    }
+
+    /** Mean luminance of ARGB pixels (Rec. 601 weights). */
+    fun meanLuma(argb: IntArray): Int {
+        if (argb.isEmpty()) return 0
+        var sum = 0L
+        for (p in argb) sum += (299 * ((p shr 16) and 0xFF) + 587 * ((p shr 8) and 0xFF) + 114 * (p and 0xFF)) / 1000
+        return (sum / argb.size).toInt()
+    }
+
+    fun isDark(argb: IntArray): Boolean = meanLuma(argb) < DARK_LUMA
+
     /** Sample size so a decoded picture isn't much larger than [ART_SIZE]. */
     fun sampleSize(width: Int, height: Int): Int {
         var s = 1
@@ -103,6 +123,7 @@ class LocalMetadata @Inject constructor(
             try {
                 val skipped = HashSet<String>() // failed to open: not retried until the next run
                 while (pending.getAndSet(false)) runBatches(skipped)
+                refreshDarkFrames()
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Throwable) {
@@ -199,8 +220,61 @@ class LocalMetadata @Inject constructor(
             return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
         }
         if (!hasVideo) return null
-        // minSdk 30, so the scaled variant (API 27) is always there: no full-size frame is decoded.
-        return r.getScaledFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, max, max)
+        return brightFrame(r)
+    }
+
+    /** First frame at the tried positions that isn't near-black, else the brightest one. */
+    private fun brightFrame(r: MediaMetadataRetriever): Bitmap? {
+        val max = LocalMetadataLogic.ART_SIZE
+        val durationMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        var best: Bitmap? = null
+        var bestLuma = -1
+        for (us in LocalMetadataLogic.framePositionsUs(durationMs)) {
+            // minSdk 30, so the scaled variant (API 27) is always there: no full-size frame is decoded.
+            val frame = runCatching { r.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, max, max) }.getOrNull() ?: continue
+            val luma = LocalMetadataLogic.meanLuma(samplePixels(frame))
+            if (luma >= LocalMetadataLogic.DARK_LUMA) { best?.recycle(); return frame }
+            if (luma > bestLuma) { best?.recycle(); best = frame; bestLuma = luma } else frame.recycle()
+        }
+        return best
+    }
+
+    /** An 8x8 grid of pixels. */
+    private fun samplePixels(b: Bitmap): IntArray =
+        IntArray(64) { b.getPixel((b.width - 1) * (it % 8) / 7, (b.height - 1) * (it / 8) / 7) }
+
+    private fun isDarkArtwork(file: File): Boolean {
+        val b = BitmapFactory.decodeFile(file.path) ?: return true
+        return try { LocalMetadataLogic.isDark(samplePixels(b)) } finally { b.recycle() }
+    }
+
+    /** Once per install: redo saved video frames that are near-black (or missing). Embedded pictures are left alone. */
+    private suspend fun refreshDarkFrames() {
+        val prefs = context.getSharedPreferences("local_metadata", Context.MODE_PRIVATE)
+        if (prefs.getBoolean(FRAMES_V2, false)) return
+        for (row in dao.localRows()) {
+            kotlin.coroutines.coroutineContext.ensureActive()
+            if (!ExtraFiles.isVideoName(row.filename)) continue
+            val art = artworkFile(context, row.id)
+            if (art.exists() && !isDarkArtwork(art)) continue
+            val job = scope.async { runCatching { regenerateFrame(row) } }
+            withTimeoutOrNull(LocalMetadataLogic.FILE_TIMEOUT_MS) { job.await() } ?: job.cancel()
+        }
+        prefs.edit().putBoolean(FRAMES_V2, true).apply()
+    }
+
+    private fun regenerateFrame(row: DownloadEntity) {
+        val path = row.finalFilePath ?: row.sourceRef
+        val retriever = MediaMetadataRetriever()
+        try {
+            if (SafPaths.isSaf(path)) retriever.setDataSource(context, LocalFiles.uriFor(context, path) ?: return)
+            else retriever.setDataSource(path)
+            if (retriever.embeddedPicture != null) return
+            val bitmap = brightFrame(retriever) ?: return
+            saveArtwork(row.id, bitmap)
+        } finally {
+            runCatching { retriever.release() }
+        }
     }
 
     private fun saveArtwork(id: String, bitmap: Bitmap) {
@@ -222,5 +296,5 @@ class LocalMetadata @Inject constructor(
         }
     }
 
-    private companion object { const val TAG = "LocalMetadata" }
+    private companion object { const val TAG = "LocalMetadata"; const val FRAMES_V2 = "frames_v2" }
 }
