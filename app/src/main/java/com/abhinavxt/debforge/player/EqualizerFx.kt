@@ -42,7 +42,8 @@ class EqualizerFx private constructor(private val eq: Equalizer, private val bas
                 val bass = runCatching { BassBoost(0, sessionId) }.getOrNull()
                 val info = EqInfo(
                     r[0].toInt(), r[1].toInt(), List(bands) { e.getCenterFreq(it.toShort()) / 1000 },
-                    List(levels.size) { e.getPresetName(it.toShort()) }, levels, bass != null
+                    // some audio HALs pad preset names with NUL characters, which break text and accessibility
+                    List(levels.size) { e.getPresetName(it.toShort()).trim { c -> c == '\u0000' || c.isWhitespace() } }, levels, bass != null
                 )
                 check(bands > 0)
                 EqualizerFx(e, bass, info)
