@@ -180,6 +180,8 @@ fun NowPlaying(
     watchBusy: Boolean = false,
     /** Queues the playing stream as a download; the button shows only for a streamed track (YouTube or podcast). */
     onDownload: (() -> Unit)? = null,
+    /** "Save queue as playlist" in the ⋮ menu: creates a playlist with this name from the queue. */
+    onSaveQueue: ((String) -> Unit)? = null,
     /** Looks up lyrics (title, artist, duration); no lyrics button when null. */
     lyrics: (suspend (String, String?, Long) -> com.abhinavxt.debforge.data.lyrics.LyricsResult)? = null,
     /** False while the sheet is fading out; true again when it is reopened in that window. */
@@ -228,6 +230,22 @@ fun NowPlaying(
                             IconButton(onDownload, Modifier.size(48.dp).focusRing(dl, CircleShape), interactionSource = dl) {
                                 Icon(Icons.Rounded.Download, stringResource(R.string.action_download))
                             }
+                        }
+                        if (onSaveQueue != null) {
+                            var menu by remember { mutableStateOf(false) }
+                            var naming by remember { mutableStateOf(false) }
+                            val mx = remember { MutableInteractionSource() }
+                            Box {
+                                IconButton({ menu = true }, Modifier.size(48.dp).focusRing(mx, CircleShape), interactionSource = mx) {
+                                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more))
+                                }
+                                DropdownMenu(menu, { menu = false }) {
+                                    DropdownMenuItem({ Text(stringResource(R.string.queue_save_playlist)) }, { menu = false; naming = true })
+                                }
+                            }
+                            if (naming) com.abhinavxt.debforge.ui.media.PlaylistNameDialog(
+                                stringResource(R.string.queue_save_playlist), "", onSaveQueue, { naming = false }
+                            )
                         }
                         val sx = remember { MutableInteractionSource() }
                         IconButton(onStop, Modifier.size(48.dp).focusRing(sx, CircleShape), interactionSource = sx) {

@@ -1391,4 +1391,7 @@
     <string name="queue_remove">Hapus dari antrean</string>
     <string name="pod_already_following">Sudah diikuti</string>
     <string name="pod_adding">Menambahkan…</string>
+    <string name="queue_save_playlist">Simpan antrean sebagai playlist</string>
+    <string name="queue_saved">Antrean disimpan ke %1$s</string>
+    <string name="queue_saved_skipped">Antrean disimpan ke %1$s (%2$d dilewati)</string>
 </resources>

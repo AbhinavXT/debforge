@@ -1514,4 +1514,7 @@
     <string name="queue_remove">Retirer de la file</string>
     <string name="pod_already_following">Déjà suivi</string>
     <string name="pod_adding">Ajout…</string>
+    <string name="queue_save_playlist">Enregistrer la file comme playlist</string>
+    <string name="queue_saved">File enregistrée dans %1$s</string>
+    <string name="queue_saved_skipped">File enregistrée dans %1$s (%2$d ignorés)</string>
 </resources>

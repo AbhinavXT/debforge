@@ -1391,4 +1391,7 @@
     <string name="queue_remove">从队列移除</string>
     <string name="pod_already_following">已关注</string>
     <string name="pod_adding">正在添加…</string>
+    <string name="queue_save_playlist">将队列保存为播放列表</string>
+    <string name="queue_saved">队列已保存到 %1$s</string>
+    <string name="queue_saved_skipped">队列已保存到 %1$s（跳过 %2$d 项）</string>
 </resources>

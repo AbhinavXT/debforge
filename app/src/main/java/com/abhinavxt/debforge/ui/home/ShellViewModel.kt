@@ -62,6 +62,7 @@ class ShellViewModel @Inject constructor(
     private val youTube: com.abhinavxt.debforge.download.youtube.YouTubeEnqueuer,
     private val podcasts: com.abhinavxt.debforge.download.podcast.PodcastEnqueuer,
     private val subs: com.abhinavxt.debforge.data.subscriptions.SubscriptionDao,
+    private val audioLists: com.abhinavxt.debforge.data.playback.AudioLists,
     @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     auth: com.abhinavxt.debforge.data.repository.AuthRepository,
     searchSources: com.abhinavxt.debforge.data.search.SearchSourceStore
@@ -164,6 +165,35 @@ class ShellViewModel @Inject constructor(
                 else R.string.yt_err_generic
             }
             _downloadMessages.send(msg)
+        }
+    }
+
+    private val _queueSaved = Channel<String>(Channel.BUFFERED)
+    /** Confirmation text after "Save queue as playlist". */
+    val queueSaved = _queueSaved.receiveAsFlow()
+
+    /** Saves the whole queue, in order, to a new playlist; items a playlist cannot hold (podcast streams) are skipped and counted. */
+    fun saveQueueAsPlaylist(name: String) {
+        val queue = audio.state.value.queue
+        val entries = com.abhinavxt.debforge.player.queuePlaylistEntries(queue)
+        viewModelScope.launch {
+            val id = audioLists.create(name)
+            if (id.isEmpty()) return@launch _queueSaved.send(context.getString(R.string.yt_pl_failed))
+            var saved = 0
+            entries.forEachIndexed { i, e ->
+                when (e) {
+                    null -> Unit
+                    is com.abhinavxt.debforge.data.playback.PlaylistEntry.Download -> { audioLists.add(id, listOf(e.id)); saved++ }
+                    is com.abhinavxt.debforge.data.playback.PlaylistEntry.YouTube -> {
+                        val r = audioLists.addYouTube(id, e.videoId, e.mode, com.abhinavxt.debforge.data.playback.YouTubeMeta(queue[i].title, queue[i].artist, null))
+                        if (r == com.abhinavxt.debforge.data.playback.YouTubeAddResult.ADDED) saved++
+                    }
+                }
+            }
+            val skipped = entries.size - saved
+            _queueSaved.send(
+                if (skipped == 0) context.getString(R.string.queue_saved, name) else context.getString(R.string.queue_saved_skipped, name, skipped)
+            )
         }
     }
 }

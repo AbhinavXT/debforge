@@ -1452,4 +1452,7 @@
     <string name="queue_remove">క్యూ నుండి తీసివేయండి</string>
     <string name="pod_already_following">ఇప్పటికే ఫాలో అవుతున్నారు</string>
     <string name="pod_adding">జోడిస్తోంది…</string>
+    <string name="queue_save_playlist">క్యూను ప్లేలిస్ట్‌గా సేవ్ చేయండి</string>
+    <string name="queue_saved">క్యూ %1$s కు సేవ్ చేయబడింది</string>
+    <string name="queue_saved_skipped">క్యూ %1$s కు సేవ్ చేయబడింది (%2$d దాటవేయబడ్డాయి)</string>
 </resources>

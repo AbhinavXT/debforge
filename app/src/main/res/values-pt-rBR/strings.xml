@@ -1514,4 +1514,7 @@
     <string name="queue_remove">Remover da fila</string>
     <string name="pod_already_following">Você já segue</string>
     <string name="pod_adding">Adicionando…</string>
+    <string name="queue_save_playlist">Salvar a fila como playlist</string>
+    <string name="queue_saved">Fila salva em %1$s</string>
+    <string name="queue_saved_skipped">Fila salva em %1$s (%2$d ignorados)</string>
 </resources>

@@ -1452,4 +1452,7 @@
     <string name="queue_remove">সারি থেকে সরান</string>
     <string name="pod_already_following">ইতিমধ্যে ফলো করছেন</string>
     <string name="pod_adding">যোগ করা হচ্ছে…</string>
+    <string name="queue_save_playlist">সারি প্লেলিস্ট হিসেবে সংরক্ষণ করুন</string>
+    <string name="queue_saved">সারি %1$s-এ সংরক্ষিত হয়েছে</string>
+    <string name="queue_saved_skipped">সারি %1$s-এ সংরক্ষিত হয়েছে (%2$d বাদ গেছে)</string>
 </resources>

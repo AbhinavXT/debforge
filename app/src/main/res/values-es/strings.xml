@@ -1514,4 +1514,7 @@
     <string name="queue_remove">Quitar de la cola</string>
     <string name="pod_already_following">Ya lo sigues</string>
     <string name="pod_adding">Añadiendo…</string>
+    <string name="queue_save_playlist">Guardar la cola como lista</string>
+    <string name="queue_saved">Cola guardada en %1$s</string>
+    <string name="queue_saved_skipped">Cola guardada en %1$s (%2$d omitidos)</string>
 </resources>

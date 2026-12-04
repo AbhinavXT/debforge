@@ -1452,4 +1452,7 @@
     <string name="queue_remove">कतार से हटाएँ</string>
     <string name="pod_already_following">पहले से फ़ॉलो कर रहे हैं</string>
     <string name="pod_adding">जोड़ा जा रहा है…</string>
+    <string name="queue_save_playlist">कतार को प्लेलिस्ट के रूप में सहेजें</string>
+    <string name="queue_saved">कतार %1$s में सहेजी गई</string>
+    <string name="queue_saved_skipped">कतार %1$s में सहेजी गई (%2$d छोड़े गए)</string>
 </resources>

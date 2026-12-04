@@ -1452,4 +1452,7 @@
     <string name="queue_remove">रांगेतून काढा</string>
     <string name="pod_already_following">आधीच फॉलो करत आहात</string>
     <string name="pod_adding">जोडत आहे…</string>
+    <string name="queue_save_playlist">रांग प्लेलिस्ट म्हणून जतन करा</string>
+    <string name="queue_saved">रांग %1$s मध्ये जतन केली</string>
+    <string name="queue_saved_skipped">रांग %1$s मध्ये जतन केली (%2$d वगळले)</string>
 </resources>

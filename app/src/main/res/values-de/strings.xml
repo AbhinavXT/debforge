@@ -1452,4 +1452,7 @@
     <string name="queue_remove">Aus Warteschlange entfernen</string>
     <string name="pod_already_following">Wird bereits abonniert</string>
     <string name="pod_adding">Wird hinzugefügt…</string>
+    <string name="queue_save_playlist">Warteschlange als Playlist speichern</string>
+    <string name="queue_saved">Warteschlange in %1$s gespeichert</string>
+    <string name="queue_saved_skipped">Warteschlange in %1$s gespeichert (%2$d übersprungen)</string>
 </resources>

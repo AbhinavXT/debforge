@@ -1452,4 +1452,7 @@
     <string name="queue_remove">Kuyruktan kaldır</string>
     <string name="pod_already_following">Zaten takip ediliyor</string>
     <string name="pod_adding">Ekleniyor…</string>
+    <string name="queue_save_playlist">Kuyruğu çalma listesi olarak kaydet</string>
+    <string name="queue_saved">Kuyruk %1$s listesine kaydedildi</string>
+    <string name="queue_saved_skipped">Kuyruk %1$s listesine kaydedildi (%2$d atlandı)</string>
 </resources>

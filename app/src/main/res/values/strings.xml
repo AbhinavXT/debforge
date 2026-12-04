@@ -1454,4 +1454,7 @@
     <string name="queue_remove">Remove from queue</string>
     <string name="pod_already_following">Already following</string>
     <string name="pod_adding">Adding…</string>
+    <string name="queue_save_playlist">Save queue as playlist</string>
+    <string name="queue_saved">Saved the queue to %1$s</string>
+    <string name="queue_saved_skipped">Saved the queue to %1$s (%2$d skipped)</string>
 </resources>
