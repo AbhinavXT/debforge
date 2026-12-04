@@ -1,6 +1,11 @@
 package com.abhinavxt.debforge.download
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 
@@ -33,5 +38,54 @@ object ArtworkProbe {
     /** Image-cache key for [file] (changes when the file does), or null if it is missing; runs on IO. */
     suspend fun key(file: File): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         file.takeIf { it.exists() }?.let { "art:${it.path}:${it.lastModified()}" }?.also { keys[file.path] = it }
+    }
+}
+
+/** Scales [bitmap] down to [LocalMetadataLogic.ART_SIZE], saves it as the artwork of [id] (tmp file, then rename) and recycles it. Blocking. */
+fun saveArtwork(context: Context, id: String, bitmap: Bitmap) {
+    val file = artworkFile(context, id).also { it.parentFile?.mkdirs() }
+    val tmp = File(file.path + ".tmp")
+    try {
+        val max = LocalMetadataLogic.ART_SIZE
+        val scale = minOf(1f, max.toFloat() / maxOf(bitmap.width, bitmap.height))
+        val out = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+        try {
+            tmp.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+        } finally {
+            if (out !== bitmap) out.recycle()
+        }
+        if (!tmp.renameTo(file)) tmp.delete()
+    } finally {
+        bitmap.recycle()
+        tmp.delete()
+    }
+}
+
+/** Replaces the artwork of [id] with the picture at [uri]; false when it can't be read as an image. Runs on IO. */
+suspend fun setArtwork(context: Context, id: String, uri: Uri): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= LocalMetadataLogic.ART_SIZE) sample *= 2
+        val bitmap = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+        } ?: return@runCatching false
+        saveArtwork(context, id, bitmap)
+        true
+    }.getOrDefault(false)
+}
+
+/** Pure rules of a tag edit (unit-tested). null = keep the stored value. */
+object TagEditLogic {
+    class Tags(val title: String?, val artist: String?, val album: String?, val albumArtist: String?)
+
+    /**
+     * Trims the fields. A blank title is rejected (null result): blank means "unread" and would trigger a re-read.
+     * A cleared album is stored as "" (NULL would trigger a backfill); a cleared artist as "" too.
+     */
+    fun normalize(title: String?, artist: String?, album: String?, albumArtist: String?): Tags? {
+        if (title != null && title.isBlank()) return null
+        return Tags(title?.trim(), artist?.trim(), album?.trim(), albumArtist?.trim())
     }
 }

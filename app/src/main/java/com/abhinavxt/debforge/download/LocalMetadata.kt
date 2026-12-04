@@ -203,7 +203,7 @@ class LocalMetadata @Inject constructor(
             if (full) { // album-only backfill never re-decodes artwork
                 val hasVideo = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
                 val bitmap = runCatching { picture(retriever, hasVideo) }.getOrNull()
-                if (bitmap != null) saveArtwork(row.id, bitmap)
+                if (bitmap != null) saveArtwork(context, row.id, bitmap)
             }
             return Tags(title, artist, album, albumArtist, trackNo)
         } catch (e: Exception) {
@@ -279,28 +279,9 @@ class LocalMetadata @Inject constructor(
             else retriever.setDataSource(path)
             if (retriever.embeddedPicture != null) return
             val bitmap = brightFrame(retriever) ?: return
-            saveArtwork(row.id, bitmap)
+            saveArtwork(context, row.id, bitmap)
         } finally {
             runCatching { retriever.release() }
-        }
-    }
-
-    private fun saveArtwork(id: String, bitmap: Bitmap) {
-        val file = artworkFile(context, id).also { it.parentFile?.mkdirs() }
-        val tmp = File(file.path + ".tmp")
-        try {
-            val max = LocalMetadataLogic.ART_SIZE
-            val scale = minOf(1f, max.toFloat() / maxOf(bitmap.width, bitmap.height))
-            val out = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
-            try {
-                tmp.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 85, it) }
-            } finally {
-                if (out !== bitmap) out.recycle()
-            }
-            if (!tmp.renameTo(file)) tmp.delete()
-        } finally {
-            bitmap.recycle()
-            tmp.delete()
         }
     }
 
