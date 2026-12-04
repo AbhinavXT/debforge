@@ -295,6 +295,14 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
     // Nothing left to list after the last unfollow: close the dialog.
     LaunchedEffect(follows.isEmpty() && channels.isEmpty() && podcasts.isEmpty()) { if (follows.isEmpty() && channels.isEmpty() && podcasts.isEmpty()) followsOpen = false }
     if (followsOpen) {
+        // Built once per open, not once per row.
+        val autoDownloadOptions = remember {
+            listOf(
+                com.abhinavxt.debforge.data.subscriptions.AutoDownload.OFF to R.string.set_auto_dl_off,
+                com.abhinavxt.debforge.data.subscriptions.AutoDownload.AUDIO to R.string.set_auto_dl_audio,
+                com.abhinavxt.debforge.data.subscriptions.AutoDownload.VIDEO to R.string.set_auto_dl_video,
+            )
+        }
         val multiService = follows.map { it.provider }.distinct().size > 1
         AlertDialog(
             onDismissRequest = { followsOpen = false },
@@ -311,7 +319,7 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
                         )
                         Spacer(Modifier.height(8.dp))
                     }
-                    items(follows, key = { "f${it.provider}${it.showKey}" }) { f ->
+                    items(follows, key = { "f${it.provider}${it.showKey}" }, contentType = { "follow" }) { f ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(f.title, style = MaterialTheme.typography.bodyLarge)
@@ -333,7 +341,7 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
                             if (follows.isNotEmpty() || (isPodcasts && channels.isNotEmpty())) Spacer(Modifier.height(16.dp))
                             Text(stringResource(sectionTitle), style = MaterialTheme.typography.titleSmall)
                         }
-                        items(subs, key = { it.id }) { c ->
+                        items(subs, key = { it.id }, contentType = { "sub" }) { c ->
                           Column {
                             Spacer(Modifier.height(8.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -342,11 +350,7 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
                             }
                             Text(stringResource(R.string.set_following_auto), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                listOf(
-                                    com.abhinavxt.debforge.data.subscriptions.AutoDownload.OFF to R.string.set_auto_dl_off,
-                                    com.abhinavxt.debforge.data.subscriptions.AutoDownload.AUDIO to R.string.set_auto_dl_audio,
-                                    com.abhinavxt.debforge.data.subscriptions.AutoDownload.VIDEO to R.string.set_auto_dl_video,
-                                ).filter { !isPodcasts || it.first != com.abhinavxt.debforge.data.subscriptions.AutoDownload.VIDEO }.forEach { (mode, label) ->
+                                autoDownloadOptions.filter { !isPodcasts || it.first != com.abhinavxt.debforge.data.subscriptions.AutoDownload.VIDEO }.forEach { (mode, label) ->
                                     androidx.compose.material3.FilterChip(
                                         selected = c.autoDownload == mode,
                                         onClick = { viewModel.setChannelAutoDownload(c.id, mode) },

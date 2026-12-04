@@ -80,7 +80,7 @@ internal fun FollowedChannelsDialog(
                     if (i >= 0) { listState.animateScrollToItem(i); justPinned = null }
                 }
                 LazyColumn(Modifier.fillMaxSize(), state = listState) {
-                    items(channels, key = { it.sub.id }) { c ->
+                    items(channels, key = { it.sub.id }, contentType = { "channel" }) { c ->
                         val pinned = c.sub.pinned
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         // Open and pin are siblings, so D-pad right moves from the channel to its pin.
