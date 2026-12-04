@@ -1579,4 +1579,5 @@
     <string name="queue_save_playlist">Сохранить очередь как плейлист</string>
     <string name="queue_saved">Очередь сохранена в %1$s</string>
     <string name="queue_saved_skipped">Очередь сохранена в %1$s (пропущено: %2$d)</string>
+    <string name="queue_save_failed">Не удалось сохранить очередь</string>
 </resources>

@@ -64,6 +64,29 @@ internal fun AudioListsState.addYouTube(
     return next.copy(ytMeta = next.ytMeta + (videoId to meta)) to YouTubeAddResult.ADDED
 }
 
+/** [name] is the stored name (may carry " (2)"); [saved] counts entries actually added, [limited] is set when the YouTube cap stopped some. */
+data class QueueSaveResult(val name: String, val saved: Int, val limited: Boolean)
+
+/** A new playlist [listId] holding [items] in order; duplicates are added once. A blank [name] changes nothing (null result). */
+internal fun AudioListsState.createWith(listId: String, name: String, items: List<Pair<PlaylistEntry, YouTubeMeta>>): Pair<AudioListsState, QueueSaveResult>? {
+    var s = create(listId, name)
+    val stored = s.playlists.firstOrNull { it.id == listId }?.name ?: return null
+    var saved = 0
+    var limited = false
+    for ((e, meta) in items) when (e) {
+        is PlaylistEntry.Download -> {
+            if (e.id !in s.playlists.first { it.id == listId }.trackIds) { s = s.add(listId, listOf(e.id)); saved++ }
+        }
+        is PlaylistEntry.YouTube -> {
+            val (next, r) = s.addYouTube(listId, e.videoId, e.mode, meta)
+            s = next
+            if (r == YouTubeAddResult.ADDED) saved++
+            if (r == YouTubeAddResult.LIMIT_REACHED) limited = true
+        }
+    }
+    return s to QueueSaveResult(stored, saved, limited)
+}
+
 /** Blank names are ignored (state unchanged). */
 internal fun AudioListsState.create(listId: String, name: String): AudioListsState {
     val n = name.trim()
@@ -185,6 +208,17 @@ class AudioLists @Inject constructor(@ApplicationContext private val context: Co
         val id = UUID.randomUUID().toString()
         update { it.create(id, name) }
         return id
+    }
+
+    /** Creates a playlist from [items] in one write; null when the name is blank or the write failed. */
+    suspend fun createWith(name: String, items: List<Pair<PlaylistEntry, YouTubeMeta>>): QueueSaveResult? {
+        var result: QueueSaveResult? = null
+        runCatching {
+            context.audioListsStore.edit { prefs ->
+                prefs.decode().createWith(UUID.randomUUID().toString(), name, items)?.let { (next, r) -> prefs.write(next); result = r }
+            }
+        }.onFailure { result = null }
+        return result
     }
 
     suspend fun rename(listId: String, name: String) = update { it.rename(listId, name) }

@@ -1455,4 +1455,5 @@
     <string name="queue_save_playlist">সারি প্লেলিস্ট হিসেবে সংরক্ষণ করুন</string>
     <string name="queue_saved">সারি %1$s-এ সংরক্ষিত হয়েছে</string>
     <string name="queue_saved_skipped">সারি %1$s-এ সংরক্ষিত হয়েছে (%2$d বাদ গেছে)</string>
+    <string name="queue_save_failed">সারি সংরক্ষণ করা যায়নি</string>
 </resources>

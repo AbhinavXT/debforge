@@ -231,7 +231,7 @@ fun NowPlaying(
                                 Icon(Icons.Rounded.Download, stringResource(R.string.action_download))
                             }
                         }
-                        if (onSaveQueue != null) {
+                        if (onSaveQueue != null && state.queue.any { it.youtube != null || !it.isRemoteStream }) {
                             var menu by remember { mutableStateOf(false) }
                             var naming by remember { mutableStateOf(false) }
                             val mx = remember { MutableInteractionSource() }

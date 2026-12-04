@@ -108,4 +108,17 @@ class YouTubePlaylistTest {
         val s = base.add("p", listOf("dl1")).addYouTube("p", v1, YouTubeMode.AUDIO, meta).first.pruneTracks(setOf("dl1"))
         assertEquals(listOf("yt:a:$v1"), s.playlists.single().trackIds)
     }
+
+    @Test fun createWithKeepsOrderCountsEachOnceAndUsesStoredName() {
+        val start = AudioListsState().create("x", "Q")
+        val items = listOf(
+            PlaylistEntry.Download("d1") to meta, PlaylistEntry.YouTube(v1, YouTubeMode.AUDIO) to meta,
+            PlaylistEntry.Download("d1") to meta, PlaylistEntry.YouTube(v1, YouTubeMode.AUDIO) to meta,
+            PlaylistEntry.Download("d2") to meta
+        )
+        val (s, r) = start.createWith("new", "Q", items)!!
+        assertEquals(QueueSaveResult("Q (2)", 3, false), r)
+        assertEquals(listOf("d1", "yt:a:$v1", "d2"), s.playlists.first { it.id == "new" }.trackIds)
+        assertNull(start.createWith("n", "  ", items))
+    }
 }

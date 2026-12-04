@@ -1517,4 +1517,5 @@
     <string name="queue_save_playlist">Enregistrer la file comme playlist</string>
     <string name="queue_saved">File enregistrée dans %1$s</string>
     <string name="queue_saved_skipped">File enregistrée dans %1$s (%2$d ignorés)</string>
+    <string name="queue_save_failed">Impossible d\'enregistrer la file</string>
 </resources>

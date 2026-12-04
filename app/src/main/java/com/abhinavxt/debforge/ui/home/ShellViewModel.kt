@@ -177,22 +177,16 @@ class ShellViewModel @Inject constructor(
         val queue = audio.state.value.queue
         val entries = com.abhinavxt.debforge.player.queuePlaylistEntries(queue)
         viewModelScope.launch {
-            val id = audioLists.create(name)
-            if (id.isEmpty()) return@launch _queueSaved.send(context.getString(R.string.yt_pl_failed))
-            var saved = 0
-            entries.forEachIndexed { i, e ->
-                when (e) {
-                    null -> Unit
-                    is com.abhinavxt.debforge.data.playback.PlaylistEntry.Download -> { audioLists.add(id, listOf(e.id)); saved++ }
-                    is com.abhinavxt.debforge.data.playback.PlaylistEntry.YouTube -> {
-                        val r = audioLists.addYouTube(id, e.videoId, e.mode, com.abhinavxt.debforge.data.playback.YouTubeMeta(queue[i].title, queue[i].artist, null))
-                        if (r == com.abhinavxt.debforge.data.playback.YouTubeAddResult.ADDED) saved++
-                    }
-                }
-            }
-            val skipped = entries.size - saved
+            val items = entries.mapIndexedNotNull { i, e -> e?.let { it to com.abhinavxt.debforge.data.playback.YouTubeMeta(queue[i].title, queue[i].artist, null) } }
+            val r = audioLists.createWith(name, items)
+            val skipped = entries.size - items.size
             _queueSaved.send(
-                if (skipped == 0) context.getString(R.string.queue_saved, name) else context.getString(R.string.queue_saved_skipped, name, skipped)
+                when {
+                    r == null -> context.getString(R.string.queue_save_failed)
+                    r.limited -> context.getString(R.string.yt_pl_limit)
+                    skipped == 0 -> context.getString(R.string.queue_saved, r.name)
+                    else -> context.getString(R.string.queue_saved_skipped, r.name, skipped)
+                }
             )
         }
     }
