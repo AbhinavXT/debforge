@@ -1180,6 +1180,9 @@
     <string name="shell_dl_empty_body">Biten indirmeler Medya\'da.</string>
     <string name="shell_dl_open_media">Medya\'yı aç</string>
     <string name="media_list_favourites">Favoriler</string>
+    <string name="media_list_most_played">En çok çalınanlar</string>
+    <string name="media_list_recently_added">Yakınlarda eklenenler</string>
+    <string name="media_list_never_played">Hiç çalınmayanlar</string>
     <string name="media_new_playlist">Yeni çalma listesi</string>
     <string name="media_fav_add">Favorilere ekle</string>
     <string name="media_fav_remove">Favorilerden kaldır</string>

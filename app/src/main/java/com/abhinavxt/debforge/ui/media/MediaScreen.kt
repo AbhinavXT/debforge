@@ -439,6 +439,14 @@ internal fun MediaContent(
                     FilterChip(state.audioList == BROWSE_ARTISTS, { lists.onPick(BROWSE_ARTISTS) }, { Text(stringResource(R.string.media_browse_artists)) })
                     FilterChip(state.audioList == BROWSE_ALBUMS, { lists.onPick(BROWSE_ALBUMS) }, { Text(stringResource(R.string.media_browse_albums)) })
                     FilterChip(state.audioList == "fav", { lists.onPick("fav") }, { Text(stringResource(R.string.media_list_favourites)) })
+                    state.smartLists.forEach { id ->
+                        val label = when (id) {
+                            SMART_MOST -> R.string.media_list_most_played
+                            SMART_RECENT -> R.string.media_list_recently_added
+                            else -> R.string.media_list_never_played
+                        }
+                        FilterChip(state.audioList == id, { lists.onPick(id) }, { Text(stringResource(label)) })
+                    }
                     state.lists.playlists.forEach { p ->
                         FilterChip(state.audioList == p.id, { lists.onPick(p.id) }, { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                     }

@@ -50,6 +50,13 @@ class HistoryDaoTest {
     }
 
     @Test
+    fun eachReplayAddsOneToThePlayCount() = runBlocking {
+        dao.record(entry("a", 1)); dao.record(entry("a", 2)); dao.record(entry("b", 3))
+        assertEquals(2, dao.get("a")!!.playCount)
+        assertEquals(1, dao.get("b")!!.playCount)
+    }
+
+    @Test
     fun the501stRowPrunesTheOldest() = runBlocking {
         for (i in 1..HISTORY_LIMIT) dao.record(entry("i$i", i.toLong()))
         assertEquals(HISTORY_LIMIT, dao.all().size)

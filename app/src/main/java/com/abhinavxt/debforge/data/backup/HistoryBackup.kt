@@ -9,7 +9,7 @@ import com.abhinavxt.debforge.domain.ProviderId
 /**
  * Play history as the "history" section of a backup:
  * `{"v":1,"items":[{"id":…,"k":kind,"o":origin,"p":provider,"s":sourceRef,"pr":parentRef,
- * "sk":showKey,"t":title,"st":subtitle,"a":artworkUrl,"pos":ms,"dur":ms,"at":ms}]}`.
+ * "sk":showKey,"t":title,"st":subtitle,"a":artworkUrl,"pos":ms,"dur":ms,"at":ms,"n":playCount (optional)}]}`.
  * Pure; the decoder never throws (broken rows are skipped).
  */
 object HistoryBackup {
@@ -21,7 +21,7 @@ object HistoryBackup {
                 "id" to it.itemId, "k" to it.kind, "o" to it.origin, "p" to it.provider,
                 "s" to it.sourceRef, "pr" to it.parentRef, "sk" to it.showKey,
                 "t" to it.title, "st" to it.subtitle, "a" to it.artworkUrl,
-                "pos" to it.positionMs, "dur" to it.durationMs, "at" to it.playedAt
+                "pos" to it.positionMs, "dur" to it.durationMs, "at" to it.playedAt, "n" to it.playCount
             )
         }
     )
@@ -56,7 +56,8 @@ object HistoryBackup {
                 artworkUrl = art,
                 positionMs = (num("pos") ?: 0L).coerceAtLeast(0),
                 durationMs = (num("dur") ?: 0L).coerceAtLeast(0),
-                playedAt = at
+                playedAt = at,
+                playCount = (num("n") ?: 1L).coerceIn(1L, 1_000_000L).toInt()
             )
         }.distinctBy { it.itemId }
     }

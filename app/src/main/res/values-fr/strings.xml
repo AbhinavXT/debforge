@@ -1231,6 +1231,9 @@
     <string name="shell_dl_empty_body">Les téléchargements terminés se trouvent dans Médias.</string>
     <string name="shell_dl_open_media">Ouvrir Médias</string>
     <string name="media_list_favourites">Favoris</string>
+    <string name="media_list_most_played">Les plus écoutées</string>
+    <string name="media_list_recently_added">Ajoutées récemment</string>
+    <string name="media_list_never_played">Jamais écoutées</string>
     <string name="media_new_playlist">Nouvelle playlist</string>
     <string name="media_fav_add">Ajouter aux favoris</string>
     <string name="media_fav_remove">Retirer des favoris</string>

@@ -1,5 +1,6 @@
 package com.abhinavxt.debforge.data.history
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
@@ -39,7 +40,9 @@ data class HistoryEntity(
     val artworkUrl: String?,
     val positionMs: Long,
     val durationMs: Long,
-    val playedAt: Long
+    val playedAt: Long,
+    /** Times played; a replay adds one. Rows from before v21 count 1. */
+    @ColumnInfo(defaultValue = "1") val playCount: Int = 1
 )
 
 object HistoryKind {
@@ -99,7 +102,7 @@ abstract class HistoryDao {
     /** Upsert and prune together so the table never overshoots. */
     @Transaction
     open suspend fun record(entity: HistoryEntity, keep: Int = HISTORY_LIMIT) {
-        upsert(entity)
+        upsert(entity.copy(playCount = (get(entity.itemId)?.playCount ?: 0) + 1))
         prune(keep)
     }
 

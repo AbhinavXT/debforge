@@ -1182,6 +1182,9 @@
     <string name="shell_dl_empty_body">Finished downloads are in Media.</string>
     <string name="shell_dl_open_media">Open Media</string>
     <string name="media_list_favourites">Favourites</string>
+    <string name="media_list_most_played">Most played</string>
+    <string name="media_list_recently_added">Recently added</string>
+    <string name="media_list_never_played">Never played</string>
     <string name="media_new_playlist">New playlist</string>
     <string name="media_fav_add">Add to favourites</string>
     <string name="media_fav_remove">Remove from favourites</string>

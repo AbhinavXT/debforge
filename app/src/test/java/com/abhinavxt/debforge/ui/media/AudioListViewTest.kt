@@ -24,4 +24,18 @@ class AudioListViewTest {
     @Test fun playlistOrderIndependentOfRowOrder() =
         assertEquals(listOf("c", "a"), ids(audioListView(rows.reversed(), lists, "p")))
     @Test fun unknownPlaylistFallsBackToAll() = assertEquals(ids(rows), ids(audioListView(rows, lists, "zzz")))
+
+    private fun at(id: String, t: Long) = row(id).copy(updatedAt = t)
+
+    @Test fun mostPlayedOrdersByCountAndSkipsUnplayed() =
+        assertEquals(listOf("c", "a"), ids(audioListView(rows, lists, SMART_MOST, mapOf("a" to 2, "c" to 5, "gone" to 9))))
+    @Test fun recentlyAddedIsNewestFirst() =
+        assertEquals(listOf("b", "c", "a"), ids(audioListView(listOf(at("a", 1), at("b", 9), at("c", 5)), lists, SMART_RECENT)))
+    @Test fun neverPlayedSkipsPlayedAndIsNewestFirst() =
+        assertEquals(listOf("c", "a"), ids(audioListView(listOf(at("a", 1), at("b", 3), at("c", 5)), lists, SMART_NEVER, mapOf("b" to 1))))
+    @Test fun smartListsAreCapped() {
+        val many = (1..200).map { at("t$it", it.toLong()) }
+        assertEquals(SMART_RECENT_LIMIT, audioListView(many, lists, SMART_RECENT).size)
+        assertEquals(SMART_MOST_LIMIT, audioListView(many, lists, SMART_MOST, many.associate { it.id to 1 }).size)
+    }
 }

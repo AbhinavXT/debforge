@@ -1180,6 +1180,9 @@
     <string name="shell_dl_empty_body">முடிந்த பதிவிறக்கங்கள் மீடியாவில் உள்ளன.</string>
     <string name="shell_dl_open_media">மீடியாவைத் திற</string>
     <string name="media_list_favourites">பிடித்தவை</string>
+    <string name="media_list_most_played">அதிகம் இயக்கியவை</string>
+    <string name="media_list_recently_added">சமீபத்தில் சேர்த்தவை</string>
+    <string name="media_list_never_played">இதுவரை இயக்காதவை</string>
     <string name="media_new_playlist">புதிய பிளேலிஸ்ட்</string>
     <string name="media_fav_add">பிடித்தவையில் சேர்</string>
     <string name="media_fav_remove">பிடித்தவையிலிருந்து நீக்கு</string>

@@ -1231,6 +1231,9 @@
     <string name="shell_dl_empty_body">Os downloads concluídos ficam em Mídia.</string>
     <string name="shell_dl_open_media">Abrir Mídia</string>
     <string name="media_list_favourites">Favoritos</string>
+    <string name="media_list_most_played">Mais tocadas</string>
+    <string name="media_list_recently_added">Adicionadas recentemente</string>
+    <string name="media_list_never_played">Nunca tocadas</string>
     <string name="media_new_playlist">Nova playlist</string>
     <string name="media_fav_add">Adicionar aos favoritos</string>
     <string name="media_fav_remove">Remover dos favoritos</string>

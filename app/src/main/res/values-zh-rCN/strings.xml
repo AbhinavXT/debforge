@@ -1129,6 +1129,9 @@
     <string name="shell_dl_empty_body">已完成的下载在“媒体”中。</string>
     <string name="shell_dl_open_media">打开媒体</string>
     <string name="media_list_favourites">收藏</string>
+    <string name="media_list_most_played">播放最多</string>
+    <string name="media_list_recently_added">最近添加</string>
+    <string name="media_list_never_played">从未播放</string>
     <string name="media_new_playlist">新建播放列表</string>
     <string name="media_fav_add">添加到收藏</string>
     <string name="media_fav_remove">从收藏中移除</string>

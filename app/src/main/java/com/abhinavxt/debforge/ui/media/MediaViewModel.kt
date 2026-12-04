@@ -70,7 +70,9 @@ data class MediaUiState(
     /** Folders / Artists / Albums pick, no group open: the group list. Null otherwise. */
     val groups: List<AudioGroup>? = null,
     /** A group is open: its header info (name, marker). Its tracks are in [shown]. */
-    val openGroup: AudioGroup? = null
+    val openGroup: AudioGroup? = null,
+    /** The automatic playlists that have tracks; the others are hidden. */
+    val smartLists: List<String> = emptyList()
 ) {
     /** Tab badge count: the audio badge ignores the list pick. */
     fun count(k: FileKind): Int = shown[k].orEmpty().size.let { if (k == FileKind.Audio) maxOf(it, audioTotal) else it }
@@ -89,12 +91,33 @@ internal fun pruneSelection(selected: Set<String>, visibleIds: Collection<String
     if (selected.isEmpty()) selected else selected.intersect(visibleIds.toSet())
 
 /** Audio rows for a list pick: null = all, "fav" = favourites in row order, else that playlist in its own order (unknown id = all). */
-internal fun audioListView(rows: List<DownloadEntity>, lists: AudioListsState, pick: String?): List<DownloadEntity> {
+internal fun audioListView(rows: List<DownloadEntity>, lists: AudioListsState, pick: String?, plays: Map<String, Int> = emptyMap()): List<DownloadEntity> {
     if (pick == null) return rows
+    smartList(rows, pick, plays)?.let { return it }
     if (pick == "fav") return rows.filter { it.id in lists.favourites }
     val playlist = lists.playlists.firstOrNull { it.id == pick } ?: return rows
     val byId = rows.associateBy { it.id }
     return playlist.trackIds.mapNotNull { byId[it] }
+}
+
+const val SMART_MOST = "smart:most"
+const val SMART_RECENT = "smart:recent"
+const val SMART_NEVER = "smart:never"
+internal val SMART_LISTS = listOf(SMART_MOST, SMART_RECENT, SMART_NEVER)
+internal const val SMART_MOST_LIMIT = 50
+internal const val SMART_RECENT_LIMIT = 100
+internal const val SMART_NEVER_LIMIT = 100
+
+/**
+ * The automatic playlists over downloaded audio [rows]; null when [pick] is not one. [plays] is play count per item id (history).
+ * Most played: played at least once, most first (ties keep row order). Recently added: newest completion first.
+ * Never played: no history row, newest first.
+ */
+internal fun smartList(rows: List<DownloadEntity>, pick: String, plays: Map<String, Int>): List<DownloadEntity>? = when (pick) {
+    SMART_MOST -> rows.filter { (plays[it.id] ?: 0) > 0 }.sortedByDescending { plays[it.id] }.take(SMART_MOST_LIMIT)
+    SMART_RECENT -> rows.sortedByDescending { it.updatedAt }.take(SMART_RECENT_LIMIT)
+    SMART_NEVER -> rows.filter { it.id !in plays }.sortedByDescending { it.updatedAt }.take(SMART_NEVER_LIMIT)
+    else -> null
 }
 
 internal const val BROWSE_FOLDERS = "folders"
@@ -142,7 +165,8 @@ class MediaViewModel @Inject constructor(
     private val ytEnqueuer: YouTubeEnqueuer,
     private val audioLists: AudioLists,
     private val localImporter: com.abhinavxt.debforge.download.LocalImporter,
-    private val playbackPositions: com.abhinavxt.debforge.data.playback.PlaybackPositions
+    private val playbackPositions: com.abhinavxt.debforge.data.playback.PlaybackPositions,
+    history: com.abhinavxt.debforge.data.history.PlayHistory
 ) : ViewModel() {
 
     private data class Ui(val query: String, val sort: SortOrder, val kind: FileKind, val selected: Set<String>, val audioList: String? = null, val openGroup: String? = null)
@@ -207,9 +231,14 @@ class MediaViewModel @Inject constructor(
     private val completed = dao.observeCompleted().distinctUntilChanged()
         .map { rows -> rows.map { Row(it, kindOf(it.filename), it.displayTitle()) } }
 
-    private val listsAndRoot = combine(audioLists.state, settings.downloadDirFlow) { l, r -> l to r }
+    /** Play count per audio item id, from history. */
+    private val audioPlays = history.observe()
+        .map { rows -> rows.filter { it.kind == com.abhinavxt.debforge.data.history.HistoryKind.AUDIO }.associate { it.itemId to it.playCount } }
+        .distinctUntilChanged()
 
-    val state: StateFlow<MediaUiState> = combine(completed, ui, activeSummary, listsAndRoot, ytDownloads) { rows, u, active, (lists, root), ytDl ->
+    private val listsAndRoot = combine(audioLists.state, settings.downloadDirFlow, audioPlays) { l, r, p -> Triple(l, r, p) }
+
+    val state: StateFlow<MediaUiState> = combine(completed, ui, activeSummary, listsAndRoot, ytDownloads) { rows, u, active, (lists, root, plays), ytDl ->
         val q = u.query.trim()
         val byKind = rows.groupBy { it.kind }
         val shown = FileKind.entries.associateWith { kind ->
@@ -230,8 +259,10 @@ class MediaViewModel @Inject constructor(
         }
         val view = shown.toMutableMap().also { m ->
             if (browse != null) m[FileKind.Audio] = browse.tracks
-            else if (u.audioList != null) m[FileKind.Audio] = audioListView(m[FileKind.Audio].orEmpty(), lists, u.audioList)
+            else if (u.audioList != null) m[FileKind.Audio] = audioListView(m[FileKind.Audio].orEmpty(), lists, u.audioList, plays)
         }
+        val allAudio = byKind[FileKind.Audio].orEmpty().map { it.entity }
+        val smart = SMART_LISTS.filter { smartList(allAudio, it, plays).orEmpty().isNotEmpty() }
         val selected = pruneSelection(u.selected, view[u.kind].orEmpty().map { it.id })
         val typed = u.audioList?.let { pick -> lists.typedPlaylists().firstOrNull { it.id == pick } }
         val playlistRows = typed?.let {
@@ -239,7 +270,7 @@ class MediaViewModel @Inject constructor(
             playlistRows(it.entries, shown[FileKind.Audio].orEmpty().associateBy { e -> e.id }, lists.ytMeta, locals, u.query)
         }
         val toDownload = typed?.let { youTubeToDownload(it.entries, ytDl) }.orEmpty()
-        MediaUiState(view, rows.size, u.query, u.sort, u.kind, selected, active, u.audioList, lists, audioMatching, true, playlistRows, toDownload, browse?.groups, browse?.open)
+        MediaUiState(view, rows.size, u.query, u.sort, u.kind, selected, active, u.audioList, lists, audioMatching, true, playlistRows, toDownload, browse?.groups, browse?.open, smart)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MediaUiState(loaded = false))
 
     private fun comparator(sort: SortOrder): Comparator<Row> = when (sort) {

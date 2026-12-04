@@ -1282,6 +1282,9 @@
     <string name="shell_dl_empty_body">Завершённые загрузки находятся в разделе «Медиа».</string>
     <string name="shell_dl_open_media">Открыть «Медиа»</string>
     <string name="media_list_favourites">Избранное</string>
+    <string name="media_list_most_played">Самые прослушиваемые</string>
+    <string name="media_list_recently_added">Недавно добавленные</string>
+    <string name="media_list_never_played">Ни разу не слушали</string>
     <string name="media_new_playlist">Новый плейлист</string>
     <string name="media_fav_add">Добавить в избранное</string>
     <string name="media_fav_remove">Убрать из избранного</string>

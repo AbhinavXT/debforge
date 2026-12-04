@@ -1180,6 +1180,9 @@
     <string name="shell_dl_empty_body">Fertige Downloads findest du unter Medien.</string>
     <string name="shell_dl_open_media">Medien öffnen</string>
     <string name="media_list_favourites">Favoriten</string>
+    <string name="media_list_most_played">Meistgespielt</string>
+    <string name="media_list_recently_added">Zuletzt hinzugefügt</string>
+    <string name="media_list_never_played">Nie gespielt</string>
     <string name="media_new_playlist">Neue Playlist</string>
     <string name="media_fav_add">Zu Favoriten hinzufügen</string>
     <string name="media_fav_remove">Aus Favoriten entfernen</string>

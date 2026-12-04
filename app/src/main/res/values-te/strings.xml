@@ -1180,6 +1180,9 @@
     <string name="shell_dl_empty_body">పూర్తయిన డౌన్‌లోడ్‌లు మీడియాలో ఉన్నాయి.</string>
     <string name="shell_dl_open_media">మీడియా తెరువు</string>
     <string name="media_list_favourites">ఇష్టమైనవి</string>
+    <string name="media_list_most_played">ఎక్కువగా ప్లే చేసినవి</string>
+    <string name="media_list_recently_added">ఇటీవల జోడించినవి</string>
+    <string name="media_list_never_played">ఎప్పుడూ ప్లే చేయనివి</string>
     <string name="media_new_playlist">కొత్త ప్లేలిస్ట్</string>
     <string name="media_fav_add">ఇష్టమైనవాటికి జోడించండి</string>
     <string name="media_fav_remove">ఇష్టమైనవాటి నుండి తీసివేయండి</string>

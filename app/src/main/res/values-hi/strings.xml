@@ -1180,6 +1180,9 @@
     <string name="shell_dl_empty_body">पूरे हो चुके डाउनलोड मीडिया में हैं।</string>
     <string name="shell_dl_open_media">मीडिया खोलें</string>
     <string name="media_list_favourites">पसंदीदा</string>
+    <string name="media_list_most_played">सबसे ज़्यादा सुने गए</string>
+    <string name="media_list_recently_added">हाल में जोड़े गए</string>
+    <string name="media_list_never_played">कभी नहीं सुने</string>
     <string name="media_new_playlist">नई प्लेलिस्ट</string>
     <string name="media_fav_add">पसंदीदा में जोड़ें</string>
     <string name="media_fav_remove">पसंदीदा से हटाएँ</string>

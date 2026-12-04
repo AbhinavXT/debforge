@@ -1129,6 +1129,9 @@
     <string name="shell_dl_empty_body">Unduhan yang selesai ada di Media.</string>
     <string name="shell_dl_open_media">Buka Media</string>
     <string name="media_list_favourites">Favorit</string>
+    <string name="media_list_most_played">Paling sering diputar</string>
+    <string name="media_list_recently_added">Baru ditambahkan</string>
+    <string name="media_list_never_played">Belum pernah diputar</string>
     <string name="media_new_playlist">Playlist baru</string>
     <string name="media_fav_add">Tambahkan ke favorit</string>
     <string name="media_fav_remove">Hapus dari favorit</string>
