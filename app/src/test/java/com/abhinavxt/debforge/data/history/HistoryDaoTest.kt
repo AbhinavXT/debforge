@@ -66,6 +66,9 @@ class HistoryDaoTest {
         dao.mergeFromBackup(listOf(entry("a", 10), entry("c", 11).copy(playCount = 4)))
         assertEquals(2, dao.get("a")!!.playCount)
         assertEquals(4, dao.get("c")!!.playCount)
+        dao.mergeFromBackup(listOf(entry("a", 0).copy(playCount = 7))) // older than local, higher count
+        assertEquals(7, dao.get("a")!!.playCount)
+        assertEquals(10, dao.get("a")!!.playedAt)
     }
 
     @Test

@@ -231,7 +231,6 @@ class MediaViewModel @Inject constructor(
     private val completed = dao.observeCompleted().distinctUntilChanged()
         .map { rows -> rows.map { Row(it, kindOf(it.filename), it.displayTitle()) } }
 
-    /** Play count per audio item id, from history. */
     /** Every audio history id with its count (0 = played, not yet counted); position writes during playback do not change it. */
     private val audioPlays = history.observe()
         .map { rows -> rows.filter { it.kind == com.abhinavxt.debforge.data.history.HistoryKind.AUDIO }.associate { it.itemId to it.playCount } }

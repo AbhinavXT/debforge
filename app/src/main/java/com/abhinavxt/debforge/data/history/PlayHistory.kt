@@ -120,8 +120,13 @@ abstract class HistoryDao {
         val local = all()
         val have = local.associate { it.itemId to it.playedAt }
         val counts = local.associate { it.itemId to it.playCount }
+        val written = HashSet<String>()
         val todo = com.abhinavxt.debforge.data.backup.HistoryBackup.toWrite(have, rows, keep)
-        todo.forEach { upsert(it.copy(playCount = maxOf(it.playCount, counts[it.itemId] ?: 0))) }
+        todo.forEach { written += it.itemId; upsert(it.copy(playCount = maxOf(it.playCount, counts[it.itemId] ?: 0))) }
+        // The count is the higher of the two even when the local row is the newer one (everything else follows the newer row).
+        local.associateBy { it.itemId }.let { byId ->
+            rows.forEach { r -> byId[r.itemId]?.takeIf { it.itemId !in written && r.playCount > it.playCount }?.let { upsert(it.copy(playCount = r.playCount)) } }
+        }
         prune(keep)
         return todo.count { get(it.itemId) != null }
     }

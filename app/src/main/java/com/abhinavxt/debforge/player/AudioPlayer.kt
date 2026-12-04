@@ -213,11 +213,11 @@ fun repeatFromPlayerMode(mode: Int): AudioRepeat = when (mode) {
 fun wantsToPlay(playWhenReady: Boolean, playbackState: Int): Boolean =
     playWhenReady && playbackState != Player.STATE_IDLE && playbackState != Player.STATE_ENDED
 
-/** Indices from [current] following [nextOf] (-1 / C.INDEX_UNSET ends it); stops on a cycle. */
 /** A play starts when playback begins on an item other than the last one counted, or when repeat-one loops it. */
 internal fun startsNewPlay(lastStartId: String?, currentId: String?, repeat: Boolean): Boolean =
     currentId != null && (repeat || currentId != lastStartId)
 
+/** Indices from [current] following [nextOf] (-1 / C.INDEX_UNSET ends it); stops on a cycle. */
 fun playOrder(count: Int, current: Int, nextOf: (Int) -> Int): List<Int> {
     val out = ArrayList<Int>()
     var i = current
@@ -438,6 +438,7 @@ class AudioPlayer @Inject constructor(
             if (replacing || sameItem) return
             // Already playing through a change (auto-advance, repeat-one, a skip); a paused skip counts when play starts.
             if (player?.isPlaying == true) noteStart(mediaItem?.mediaId, reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
+            else lastStartId = null // moved to another item while paused: playing it later is a new play
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && fadeOutArmed && fadeMs > 0) {
                 fadeInPending = true; fadeOutArmed = false; fadeTick()
             } else resetFade()

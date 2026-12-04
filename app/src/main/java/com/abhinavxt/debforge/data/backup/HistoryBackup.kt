@@ -57,7 +57,7 @@ object HistoryBackup {
                 positionMs = (num("pos") ?: 0L).coerceAtLeast(0),
                 durationMs = (num("dur") ?: 0L).coerceAtLeast(0),
                 playedAt = at,
-                playCount = (num("n") ?: 1L).coerceIn(1L, 1_000_000L).toInt()
+                playCount = (num("n") ?: 1L).coerceIn(0L, 1_000_000L).toInt()
             )
         }.distinctBy { it.itemId }
     }
