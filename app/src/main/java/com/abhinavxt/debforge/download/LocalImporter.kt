@@ -94,6 +94,7 @@ class LocalImporter @Inject constructor(
     private suspend fun scanLocked() {
         if (!settings.importLocalFilesFlow.first()) {
             deleteAllLocal()
+            metadata.kick() // still gives earlier downloads their frame thumbnails
             return
         }
         val dir = settings.downloadDirFlow.first()
