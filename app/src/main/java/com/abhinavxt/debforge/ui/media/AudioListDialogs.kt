@@ -1,6 +1,12 @@
 package com.abhinavxt.debforge.ui.media
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,7 +44,9 @@ class AudioListActions(
     val onOpenVideo: (PlaylistRow.YouTube) -> Unit = {},
     val onDownloadAll: (List<com.abhinavxt.debforge.data.playback.PlaylistEntry.YouTube>) -> Unit = {},
     val downloadAllRunning: Boolean = false,
-    val onImport: (android.net.Uri) -> Unit = {}
+    val onImport: (android.net.Uri) -> Unit = {},
+    /** ids, title, artist, album, album artist (null = keep), new cover. */
+    val onEditTags: (List<String>, String?, String?, String?, String?, android.net.Uri?) -> Unit = { _, _, _, _, _, _ -> }
 )
 
 /** Single text field for creating or renaming a playlist. Save is off while the name is blank. */
@@ -85,6 +93,57 @@ internal fun AddToPlaylistDialog(playlists: List<Playlist>, onPick: (Playlist) -
             }
         },
         confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
+    )
+}
+
+/**
+ * Edits the tags of [rows]. One song: all fields (the title can't be blank) and a cover. Several: artist, album and
+ * album artist only, where an empty field keeps what each song has.
+ */
+@Composable
+internal fun TagEditDialog(
+    rows: List<com.abhinavxt.debforge.data.local.DownloadEntity>,
+    onSave: (title: String?, artist: String?, album: String?, albumArtist: String?, cover: android.net.Uri?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val single = rows.singleOrNull()
+    var title by remember { mutableStateOf(single?.displayTitle().orEmpty()) }
+    var artist by remember { mutableStateOf(single?.artist.orEmpty()) }
+    var album by remember { mutableStateOf(single?.album.orEmpty()) }
+    var albumArtist by remember { mutableStateOf(single?.albumArtist.orEmpty()) }
+    var cover by remember { mutableStateOf<android.net.Uri?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { if (it != null) cover = it }
+    fun field(v: String, set: (String) -> Unit, label: Int) = @Composable {
+        OutlinedTextField(value = v, onValueChange = set, singleLine = true, label = { Text(stringResource(label)) }, modifier = Modifier.fillMaxWidth())
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tags_edit)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (single != null) { field(title, { title = it }, R.string.tags_title)(); Spacer(Modifier.height(8.dp)) }
+                field(artist, { artist = it }, R.string.tags_artist)(); Spacer(Modifier.height(8.dp))
+                field(album, { album = it }, R.string.tags_album)(); Spacer(Modifier.height(8.dp))
+                field(albumArtist, { albumArtist = it }, R.string.tags_album_artist)()
+                if (single == null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(stringResource(R.string.tags_keep_hint), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                } else TextButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
+                    Text(stringResource(R.string.tags_cover) + if (cover != null) " ✓" else "")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (single != null) onSave(title, artist, album, albumArtist, cover)
+                    else onSave(null, artist.ifBlank { null }, album.ifBlank { null }, albumArtist.ifBlank { null }, null)
+                    onDismiss()
+                },
+                enabled = single == null || title.isNotBlank()
+            ) { Text(stringResource(R.string.action_save)) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } }
     )
 }

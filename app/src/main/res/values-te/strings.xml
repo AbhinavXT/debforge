@@ -1418,6 +1418,14 @@
     <string name="set_fade_between">ట్రాక్‌ల మధ్య ఫేడ్</string>
     <string name="set_fade_between_detail">ట్రాక్‌ల మధ్య శబ్దం తగ్గి మళ్లీ పెరుగుతుంది. పాటలు ఒకదానిపై ఒకటి వినిపించవు.</string>
     <string name="media_extract">ఎక్స్‌ట్రాక్ట్ చేయి</string>
+    <string name="tags_edit">ట్యాగ్‌లను సవరించు</string>
+    <string name="tags_title">శీర్షిక</string>
+    <string name="tags_artist">కళాకారుడు</string>
+    <string name="tags_album">ఆల్బమ్</string>
+    <string name="tags_album_artist">ఆల్బమ్ కళాకారుడు</string>
+    <string name="tags_cover">కవర్‌ను ఎంచుకోండి</string>
+    <string name="tags_keep_hint">ఉన్నట్లుగా ఉంచడానికి ఫీల్డ్‌ను ఖాళీగా ఉంచండి.</string>
+    <string name="tags_cover_failed">ఆ చిత్రాన్ని చదవలేకపోయాం.</string>
     <string name="extract_title">%1$s ఎక్స్‌ట్రాక్ట్ అవుతోంది</string>
     <string name="extract_progress">ఇప్పటివరకు ఎక్స్‌ట్రాక్ట్ అయిన ఫైళ్లు: %1$d</string>
     <plurals name="extract_done">

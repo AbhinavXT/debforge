@@ -1478,6 +1478,14 @@
     <string name="set_fade_between">Fondu entre les pistes</string>
     <string name="set_fade_between_detail">Fondu sortant puis entrant entre les pistes. Les titres ne se chevauchent pas.</string>
     <string name="media_extract">Extraire</string>
+    <string name="tags_edit">Modifier les tags</string>
+    <string name="tags_title">Titre</string>
+    <string name="tags_artist">Artiste</string>
+    <string name="tags_album">Album</string>
+    <string name="tags_album_artist">Artiste de l\'album</string>
+    <string name="tags_cover">Choisir la pochette</string>
+    <string name="tags_keep_hint">Laissez un champ vide pour le conserver tel quel.</string>
+    <string name="tags_cover_failed">Impossible de lire cette image.</string>
     <string name="extract_title">Extraction de %1$s</string>
     <string name="extract_progress">Fichiers extraits jusqu\'ici : %1$d</string>
     <plurals name="extract_done">

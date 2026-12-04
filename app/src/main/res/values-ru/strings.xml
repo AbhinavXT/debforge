@@ -1538,6 +1538,14 @@
     <string name="set_fade_between">Плавный переход между треками</string>
     <string name="set_fade_between_detail">Затухание и нарастание звука между треками. Песни не накладываются.</string>
     <string name="media_extract">Извлечь</string>
+    <string name="tags_edit">Изменить теги</string>
+    <string name="tags_title">Название</string>
+    <string name="tags_artist">Исполнитель</string>
+    <string name="tags_album">Альбом</string>
+    <string name="tags_album_artist">Исполнитель альбома</string>
+    <string name="tags_cover">Выбрать обложку</string>
+    <string name="tags_keep_hint">Оставьте поле пустым, чтобы не менять его.</string>
+    <string name="tags_cover_failed">Не удалось прочитать это изображение.</string>
     <string name="extract_title">Извлечение: %1$s</string>
     <string name="extract_progress">Извлечено файлов: %1$d</string>
     <plurals name="extract_done">

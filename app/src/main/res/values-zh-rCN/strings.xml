@@ -1358,6 +1358,14 @@
     <string name="set_fade_between">曲目之间淡入淡出</string>
     <string name="set_fade_between_detail">曲目之间淡出再淡入。歌曲不会重叠。</string>
     <string name="media_extract">解压</string>
+    <string name="tags_edit">编辑标签</string>
+    <string name="tags_title">标题</string>
+    <string name="tags_artist">艺术家</string>
+    <string name="tags_album">专辑</string>
+    <string name="tags_album_artist">专辑艺术家</string>
+    <string name="tags_cover">选择封面</string>
+    <string name="tags_keep_hint">留空则保持不变。</string>
+    <string name="tags_cover_failed">无法读取该图片。</string>
     <string name="extract_title">正在解压 %1$s</string>
     <string name="extract_progress">已解压文件数：%1$d</string>
     <plurals name="extract_done">

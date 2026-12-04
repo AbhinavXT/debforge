@@ -1418,6 +1418,14 @@
     <string name="set_fade_between">ट्रॅकमध्ये फेड</string>
     <string name="set_fade_between_detail">ट्रॅकमध्ये आवाज कमी होऊन पुन्हा वाढतो. गाणी एकमेकांवर येत नाहीत.</string>
     <string name="media_extract">एक्सट्रॅक्ट करा</string>
+    <string name="tags_edit">टॅग संपादित करा</string>
+    <string name="tags_title">शीर्षक</string>
+    <string name="tags_artist">कलाकार</string>
+    <string name="tags_album">अल्बम</string>
+    <string name="tags_album_artist">अल्बम कलाकार</string>
+    <string name="tags_cover">कव्हर निवडा</string>
+    <string name="tags_keep_hint">आहे तसे ठेवण्यासाठी रकाना रिकामा सोडा.</string>
+    <string name="tags_cover_failed">ते चित्र वाचता आले नाही.</string>
     <string name="extract_title">%1$s एक्सट्रॅक्ट होत आहे</string>
     <string name="extract_progress">आतापर्यंत एक्सट्रॅक्ट झालेल्या फाइल: %1$d</string>
     <plurals name="extract_done">

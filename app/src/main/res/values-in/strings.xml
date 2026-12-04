@@ -1358,6 +1358,14 @@
     <string name="set_fade_between">Pudar antar lagu</string>
     <string name="set_fade_between_detail">Memudar keluar dan masuk di antara lagu. Lagu tidak saling tumpang tindih.</string>
     <string name="media_extract">Ekstrak</string>
+    <string name="tags_edit">Edit tag</string>
+    <string name="tags_title">Judul</string>
+    <string name="tags_artist">Artis</string>
+    <string name="tags_album">Album</string>
+    <string name="tags_album_artist">Artis album</string>
+    <string name="tags_cover">Pilih sampul</string>
+    <string name="tags_keep_hint">Biarkan kolom kosong agar tetap seperti semula.</string>
+    <string name="tags_cover_failed">Gambar itu tidak dapat dibaca.</string>
     <string name="extract_title">Mengekstrak %1$s</string>
     <string name="extract_progress">File yang sudah diekstrak: %1$d</string>
     <plurals name="extract_done">

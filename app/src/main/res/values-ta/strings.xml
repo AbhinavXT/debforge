@@ -1418,6 +1418,14 @@
     <string name="set_fade_between">பாடல்களுக்கிடையே ஃபேட்</string>
     <string name="set_fade_between_detail">பாடல்களுக்கிடையே ஒலி குறைந்து மீண்டும் உயரும். பாடல்கள் ஒன்றின் மேல் ஒன்று ஒலிக்காது.</string>
     <string name="media_extract">பிரித்தெடு</string>
+    <string name="tags_edit">குறிச்சொற்களைத் திருத்து</string>
+    <string name="tags_title">தலைப்பு</string>
+    <string name="tags_artist">கலைஞர்</string>
+    <string name="tags_album">ஆல்பம்</string>
+    <string name="tags_album_artist">ஆல்பம் கலைஞர்</string>
+    <string name="tags_cover">அட்டையைத் தேர்ந்தெடு</string>
+    <string name="tags_keep_hint">அப்படியே வைத்திருக்க புலத்தை காலியாக விடவும்.</string>
+    <string name="tags_cover_failed">அந்தப் படத்தைப் படிக்க முடியவில்லை.</string>
     <string name="extract_title">%1$s பிரித்தெடுக்கப்படுகிறது</string>
     <string name="extract_progress">இதுவரை பிரித்தெடுத்த கோப்புகள்: %1$d</string>
     <plurals name="extract_done">

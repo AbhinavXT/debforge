@@ -55,6 +55,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -261,6 +262,11 @@ fun MediaScreen(
             onOpenVideo = viewModel::openVideo,
             onDownloadAll = viewModel::downloadAll,
             downloadAllRunning = bulkRunning,
+            onEditTags = { ids, t, a, al, aa, c ->
+                viewModel.editTags(ids, t, a, al, aa, c) { coverFailed ->
+                    if (coverFailed) tell(context.getString(R.string.tags_cover_failed))
+                }
+            },
             onImport = { uri ->
                 viewModel.importM3u(uri) { name, added, missing ->
                     tell(if (missing < 0) context.getString(R.string.media_import_unreadable)
@@ -336,6 +342,7 @@ internal fun MediaContent(
         runCatching { backFocus.requestFocus() }
     }
     var addTo by remember { mutableStateOf<List<String>?>(null) }
+    var editTags by remember { mutableStateOf<List<DownloadEntity>?>(null) }
     var nameFor by remember { mutableStateOf<Pair<String?, List<String>>?>(null) } // (playlist id when renaming, tracks to add when creating)
     var deleteList by remember { mutableStateOf<com.abhinavxt.debforge.data.playback.Playlist?>(null) }
     val pickedList = state.lists.playlists.firstOrNull { it.id == state.audioList }
@@ -356,6 +363,9 @@ internal fun MediaContent(
                     IconButton(onClick = { addTo = state.current.filter { it.id in state.selected }.map { it.id } }) {
                         Icon(Icons.Rounded.PlaylistAdd, stringResource(R.string.media_add_to_playlist))
                     }
+                }
+                if (state.kind == FileKind.Audio) IconButton(onClick = { editTags = state.current.filter { it.id in state.selected } }) {
+                    Icon(Icons.Rounded.Edit, stringResource(R.string.tags_edit))
                 }
                 IconButton(onClick = { confirm = state.current.filter { it.id in state.selected } }) {
                     Icon(Icons.Rounded.Delete, stringResource(R.string.media_delete), tint = cs.error)
@@ -577,6 +587,7 @@ internal fun MediaContent(
                                     favourite = e.id in state.lists.favourites,
                                     onFavourite = { lists.onToggleFavourite(e.id) },
                                     onAddToPlaylist = { addTo = listOf(e.id) },
+                                    onEditTags = { editTags = listOf(e) },
                                     removeFrom = pickedList.name to { lists.onRemoveFrom(pickedList.id, e.id) }
                                 )
                             }
@@ -610,6 +621,7 @@ internal fun MediaContent(
                                 favourite = e.id in state.lists.favourites,
                                 onFavourite = { lists.onToggleFavourite(e.id) },
                                 onAddToPlaylist = { addTo = listOf(e.id) },
+                                onEditTags = { editTags = listOf(e) },
                                 removeFrom = pickedList?.let { p -> p.name to { lists.onRemoveFrom(p.id, e.id) } }
                             )
                             FileKind.File -> MediaRow(
@@ -643,6 +655,13 @@ internal fun MediaContent(
             initial = state.lists.playlists.firstOrNull { it.id == renaming }?.name.orEmpty(),
             onSave = { n -> if (renaming == null) { lists.onCreate(n, ids); if (ids.isNotEmpty()) onClearSelection() } else lists.onRename(renaming, n) },
             onDismiss = { nameFor = null }
+        )
+    }
+    editTags?.let { rows ->
+        TagEditDialog(
+            rows,
+            onSave = { t, a, al, aa, c -> lists.onEditTags(rows.map { it.id }, t, a, al, aa, c); if (rows.size > 1) onClearSelection() },
+            onDismiss = { editTags = null }
         )
     }
     deleteList?.let { p ->
@@ -844,7 +863,8 @@ private fun MediaRow(
     onFavourite: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
     removeFrom: Pair<String, () -> Unit>? = null,
-    onExtract: (() -> Unit)? = null
+    onExtract: (() -> Unit)? = null,
+    onEditTags: (() -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
@@ -916,6 +936,11 @@ private fun MediaRow(
                     text = { Text(stringResource(R.string.media_add_to_playlist_menu)) },
                     leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, null) },
                     onClick = { menu = false; onAddToPlaylist() }
+                )
+                if (onEditTags != null) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.tags_edit)) },
+                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                    onClick = { menu = false; onEditTags() }
                 )
                 if (removeFrom != null) DropdownMenuItem(
                     text = { Text(stringResource(R.string.action_remove_from, removeFrom.first)) },

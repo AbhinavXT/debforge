@@ -1418,6 +1418,14 @@
     <string name="set_fade_between">Zwischen Titeln überblenden</string>
     <string name="set_fade_between_detail">Blendet zwischen Titeln aus und ein. Die Songs überlappen nicht.</string>
     <string name="media_extract">Entpacken</string>
+    <string name="tags_edit">Tags bearbeiten</string>
+    <string name="tags_title">Titel</string>
+    <string name="tags_artist">Interpret</string>
+    <string name="tags_album">Album</string>
+    <string name="tags_album_artist">Album-Interpret</string>
+    <string name="tags_cover">Cover wählen</string>
+    <string name="tags_keep_hint">Leeres Feld lassen, um den Wert beizubehalten.</string>
+    <string name="tags_cover_failed">Das Bild konnte nicht gelesen werden.</string>
     <string name="extract_title">%1$s wird entpackt</string>
     <string name="extract_progress">Bisher entpackte Dateien: %1$d</string>
     <plurals name="extract_done">

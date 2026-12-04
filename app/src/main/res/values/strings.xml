@@ -1420,6 +1420,14 @@
     <string name="set_fade_between">Fade between tracks</string>
     <string name="set_fade_between_detail">Fade out and in between tracks. Songs do not overlap.</string>
     <string name="media_extract">Extract</string>
+    <string name="tags_edit">Edit tags</string>
+    <string name="tags_title">Title</string>
+    <string name="tags_artist">Artist</string>
+    <string name="tags_album">Album</string>
+    <string name="tags_album_artist">Album artist</string>
+    <string name="tags_cover">Choose cover</string>
+    <string name="tags_keep_hint">Leave a field empty to keep it as it is.</string>
+    <string name="tags_cover_failed">Couldn\'t read that picture.</string>
     <string name="extract_title">Extracting %1$s</string>
     <string name="extract_progress">Files extracted so far: %1$d</string>
     <plurals name="extract_done">

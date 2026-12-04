@@ -1478,6 +1478,14 @@
     <string name="set_fade_between">Fundido entre pistas</string>
     <string name="set_fade_between_detail">Baja y sube el volumen entre pistas. Las canciones no se superponen.</string>
     <string name="media_extract">Extraer</string>
+    <string name="tags_edit">Editar etiquetas</string>
+    <string name="tags_title">Título</string>
+    <string name="tags_artist">Artista</string>
+    <string name="tags_album">Álbum</string>
+    <string name="tags_album_artist">Artista del álbum</string>
+    <string name="tags_cover">Elegir portada</string>
+    <string name="tags_keep_hint">Deja un campo vacío para conservarlo tal cual.</string>
+    <string name="tags_cover_failed">No se pudo leer esa imagen.</string>
     <string name="extract_title">Extrayendo %1$s</string>
     <string name="extract_progress">Archivos extraídos hasta ahora: %1$d</string>
     <plurals name="extract_done">

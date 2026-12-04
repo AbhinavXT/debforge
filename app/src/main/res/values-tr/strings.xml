@@ -1418,6 +1418,14 @@
     <string name="set_fade_between">Parçalar arasında geçiş</string>
     <string name="set_fade_between_detail">Parçalar arasında ses azalır ve artar. Şarkılar üst üste binmez.</string>
     <string name="media_extract">Çıkar</string>
+    <string name="tags_edit">Etiketleri düzenle</string>
+    <string name="tags_title">Başlık</string>
+    <string name="tags_artist">Sanatçı</string>
+    <string name="tags_album">Albüm</string>
+    <string name="tags_album_artist">Albüm sanatçısı</string>
+    <string name="tags_cover">Kapak seç</string>
+    <string name="tags_keep_hint">Olduğu gibi bırakmak için alanı boş bırakın.</string>
+    <string name="tags_cover_failed">Bu resim okunamadı.</string>
     <string name="extract_title">%1$s çıkarılıyor</string>
     <string name="extract_progress">Şimdiye kadar çıkarılan dosya: %1$d</string>
     <plurals name="extract_done">

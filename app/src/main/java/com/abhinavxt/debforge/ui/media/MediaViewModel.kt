@@ -164,6 +164,7 @@ class MediaViewModel @Inject constructor(
     private val videoHandoff: com.abhinavxt.debforge.player.VideoHandoff,
     private val ytEnqueuer: YouTubeEnqueuer,
     private val audioLists: AudioLists,
+    private val tagEditor: com.abhinavxt.debforge.download.TagEditor,
     private val localImporter: com.abhinavxt.debforge.download.LocalImporter,
     private val playbackPositions: com.abhinavxt.debforge.data.playback.PlaybackPositions,
     history: com.abhinavxt.debforge.data.history.PlayHistory
@@ -479,6 +480,17 @@ class MediaViewModel @Inject constructor(
                 audioLists.prune(deleted.toSet())
             }
             if (failed > 0) onFailed(failed)
+        }
+    }
+
+    /** Saves a tag edit (null = keep) and refreshes the playing queue; [onDone] gets true when the new cover could not be read. */
+    fun editTags(ids: List<String>, title: String?, artist: String?, album: String?, albumArtist: String?, cover: android.net.Uri?, onDone: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            if (!tagEditor.updateTags(ids, title, artist, album, albumArtist)) return@launch
+            val coverFailed = cover != null && ids.size == 1 && !tagEditor.setArtwork(ids[0], cover)
+            if (cover != null && !coverFailed) dao.updateTags(ids, null, null, null, null) // bumps updatedAt so the row's picture reloads
+            audioPlayer.refreshTags(ids.mapNotNull { dao.getById(it) })
+            onDone(coverFailed)
         }
     }
 }

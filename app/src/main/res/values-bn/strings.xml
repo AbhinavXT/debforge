@@ -1418,6 +1418,14 @@
     <string name="set_fade_between">ট্র্যাকের মাঝে ফেড</string>
     <string name="set_fade_between_detail">ট্র্যাকের মাঝে আওয়াজ কমে আবার বাড়ে। গান একে অপরের উপর চলে না।</string>
     <string name="media_extract">এক্সট্র্যাক্ট করুন</string>
+    <string name="tags_edit">ট্যাগ সম্পাদনা করুন</string>
+    <string name="tags_title">শিরোনাম</string>
+    <string name="tags_artist">শিল্পী</string>
+    <string name="tags_album">অ্যালবাম</string>
+    <string name="tags_album_artist">অ্যালবাম শিল্পী</string>
+    <string name="tags_cover">কভার বেছে নিন</string>
+    <string name="tags_keep_hint">যেমন আছে তেমন রাখতে ঘরটি খালি রাখুন।</string>
+    <string name="tags_cover_failed">ছবিটি পড়া যায়নি।</string>
     <string name="extract_title">%1$s এক্সট্র্যাক্ট হচ্ছে</string>
     <string name="extract_progress">এ পর্যন্ত এক্সট্র্যাক্ট হওয়া ফাইল: %1$d</string>
     <plurals name="extract_done">

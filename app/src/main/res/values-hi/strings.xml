@@ -1418,6 +1418,14 @@
     <string name="set_fade_between">ट्रैक के बीच फ़ेड</string>
     <string name="set_fade_between_detail">ट्रैक के बीच आवाज़ धीमी होकर फिर बढ़ती है। गाने आपस में नहीं मिलते।</string>
     <string name="media_extract">एक्सट्रैक्ट करें</string>
+    <string name="tags_edit">टैग संपादित करें</string>
+    <string name="tags_title">शीर्षक</string>
+    <string name="tags_artist">कलाकार</string>
+    <string name="tags_album">एल्बम</string>
+    <string name="tags_album_artist">एल्बम कलाकार</string>
+    <string name="tags_cover">कवर चुनें</string>
+    <string name="tags_keep_hint">जैसा है वैसा रखने के लिए फ़ील्ड खाली छोड़ें।</string>
+    <string name="tags_cover_failed">वह चित्र पढ़ा नहीं जा सका।</string>
     <string name="extract_title">%1$s एक्सट्रैक्ट हो रही है</string>
     <string name="extract_progress">अब तक एक्सट्रैक्ट हुईं फ़ाइलें: %1$d</string>
     <plurals name="extract_done">

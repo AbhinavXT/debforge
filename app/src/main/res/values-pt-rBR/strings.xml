@@ -1478,6 +1478,14 @@
     <string name="set_fade_between">Esmaecer entre faixas</string>
     <string name="set_fade_between_detail">Diminui e aumenta o volume entre faixas. As músicas não se sobrepõem.</string>
     <string name="media_extract">Extrair</string>
+    <string name="tags_edit">Editar tags</string>
+    <string name="tags_title">Título</string>
+    <string name="tags_artist">Artista</string>
+    <string name="tags_album">Álbum</string>
+    <string name="tags_album_artist">Artista do álbum</string>
+    <string name="tags_cover">Escolher capa</string>
+    <string name="tags_keep_hint">Deixe um campo vazio para mantê-lo como está.</string>
+    <string name="tags_cover_failed">Não foi possível ler essa imagem.</string>
     <string name="extract_title">Extraindo %1$s</string>
     <string name="extract_progress">Arquivos extraídos até agora: %1$d</string>
     <plurals name="extract_done">
