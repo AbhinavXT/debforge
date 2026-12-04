@@ -1464,6 +1464,12 @@
     <string name="player_autosubs_undo">Desfazer</string>
     <string name="set_even_out_volume">Equilibrar volume</string>
     <string name="set_even_out_volume_detail">Aproxima o volume de faixas altas e baixas.</string>
+    <string name="eq_title">Equalizador</string>
+    <string name="eq_enable">Equalizador ativado</string>
+    <string name="eq_custom">Personalizado</string>
+    <string name="eq_bass">Reforço de graves</string>
+    <string name="eq_unsupported">O equalizador não é compatível com este dispositivo.</string>
+    <string name="eq_settings_detail">Predefinições, controles de banda e reforço de graves para música.</string>
     <string name="set_keep_playing_swiped">Continuar tocando ao deslizar</string>
     <string name="set_keep_playing_swiped_detail">A música continua com sua notificação ao remover o DebForge dos apps recentes. O vídeo ainda para.</string>
     <string name="set_skip_silence">Pular silêncio</string>

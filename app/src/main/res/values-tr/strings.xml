@@ -1404,6 +1404,12 @@
     <string name="player_autosubs_undo">Geri al</string>
     <string name="set_even_out_volume">Sesi dengele</string>
     <string name="set_even_out_volume_detail">Yüksek ve alçak sesli parçaları birbirine yaklaştırır.</string>
+    <string name="eq_title">Ekolayzır</string>
+    <string name="eq_enable">Ekolayzır açık</string>
+    <string name="eq_custom">Özel</string>
+    <string name="eq_bass">Bas güçlendirme</string>
+    <string name="eq_unsupported">Bu cihazda ekolayzır desteklenmiyor.</string>
+    <string name="eq_settings_detail">Müzik için hazır ayarlar, bant kaydırıcıları ve bas güçlendirme.</string>
     <string name="set_keep_playing_swiped">Kaydırınca çalmaya devam et</string>
     <string name="set_keep_playing_swiped_detail">DebForge son uygulamalardan kaydırılsa da müzik bildirimiyle birlikte çalmaya devam eder. Video yine durur.</string>
     <string name="set_skip_silence">Sessizliği atla</string>

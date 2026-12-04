@@ -1404,6 +1404,12 @@
     <string name="player_autosubs_undo">पूर्ववत करा</string>
     <string name="set_even_out_volume">आवाज समान करा</string>
     <string name="set_even_out_volume_detail">मोठ्या आणि हळू गाण्यांचा आवाज सारखा ठेवतो.</string>
+    <string name="eq_title">इक्वलायझर</string>
+    <string name="eq_enable">इक्वलायझर चालू</string>
+    <string name="eq_custom">कस्टम</string>
+    <string name="eq_bass">बास बूस्ट</string>
+    <string name="eq_unsupported">या डिव्हाइसवर इक्वलायझर समर्थित नाही.</string>
+    <string name="eq_settings_detail">संगीतासाठी प्रीसेट, बँड स्लायडर आणि बास बूस्ट.</string>
     <string name="set_keep_playing_swiped">स्वाइप केल्यावरही सुरू ठेवा</string>
     <string name="set_keep_playing_swiped_detail">अलीकडील अॅप्समधून DebForge काढल्यावरही संगीत सूचनेसह सुरू राहते. व्हिडिओ मात्र थांबतो.</string>
     <string name="set_skip_silence">शांतता वगळा</string>

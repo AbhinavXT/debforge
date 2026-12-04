@@ -358,6 +358,10 @@ class AudioPlayer @Inject constructor(
     private var evenOut = false
     private var evenOutEffect: NightMode? = null
 
+    /** Equalizer + bass boost: same attach/re-attach on the audio session. */
+    private var eqSettings = EqSettings()
+    private var eqFx: EqualizerFx? = null
+
     /** "Skip silence": ExoPlayer's own audio processor, so it is independent of the effect above and keeps gapless playback. */
     private var skipSilence = false
 
@@ -393,8 +397,17 @@ class AudioPlayer @Inject constructor(
         if (evenOut && id != C.AUDIO_SESSION_ID_UNSET) evenOutEffect = NightMode.attach(id)
     }
 
+    private fun applyEq() {
+        eqFx?.release()
+        eqFx = null
+        val id = player?.audioSessionId ?: return
+        if (!eqSettings.enabled || id == C.AUDIO_SESSION_ID_UNSET) return
+        val info = EqualizerFx.info() ?: return
+        eqFx = EqualizerFx.attach(id)?.also { it.apply(eqSettings, info) }
+    }
+
     private val listener = object : Player.Listener {
-        override fun onAudioSessionIdChanged(audioSessionId: Int) = applyEvenOut()
+        override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEvenOut(); applyEq() }
 
         override fun onEvents(player: Player, events: Player.Events) {
             publish()
@@ -724,6 +737,7 @@ class AudioPlayer @Inject constructor(
 
     init {
         scope.launch { settings.evenOutVolumeFlow.collect { evenOut = it; applyEvenOut() } }
+        scope.launch { settings.eqFlow.collect { eqSettings = it; applyEq() } }
         scope.launch { settings.skipSilenceFlow.collect { skipSilence = it; player?.skipSilenceEnabled = it } }
         scope.launch {
             combine(settings.fadeBetweenTracksFlow, playing) { sec, on -> if (on) sec * 1000L else 0L }.distinctUntilChanged().collectLatest { ms ->
@@ -805,7 +819,7 @@ class AudioPlayer @Inject constructor(
         .also {
             // A downloaded video file plays here as sound only: no frames are decoded.
             it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
-            it.addListener(listener); player = it; applyEvenOut(); it.skipSilenceEnabled = skipSilence
+            it.addListener(listener); player = it; applyEvenOut(); applyEq(); it.skipSilenceEnabled = skipSilence
         }
 
     private var playJob: Job? = null
@@ -1627,6 +1641,7 @@ class AudioPlayer @Inject constructor(
             BackgroundPlayback.stop(context)
         }
         evenOutEffect?.release(); evenOutEffect = null
+        eqFx?.release(); eqFx = null
         p.removeListener(listener)
         p.release()
         tracks = emptyList()

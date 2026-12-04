@@ -1404,6 +1404,12 @@
     <string name="player_autosubs_undo">पूर्ववत करें</string>
     <string name="set_even_out_volume">वॉल्यूम बराबर करें</string>
     <string name="set_even_out_volume_detail">तेज़ और धीमे गानों की आवाज़ को एक जैसा रखता है।</string>
+    <string name="eq_title">इक्वलाइज़र</string>
+    <string name="eq_enable">इक्वलाइज़र चालू</string>
+    <string name="eq_custom">कस्टम</string>
+    <string name="eq_bass">बास बूस्ट</string>
+    <string name="eq_unsupported">इस डिवाइस पर इक्वलाइज़र समर्थित नहीं है।</string>
+    <string name="eq_settings_detail">संगीत के लिए प्रीसेट, बैंड स्लाइडर और बास बूस्ट।</string>
     <string name="set_keep_playing_swiped">स्वाइप करने पर भी चलता रहे</string>
     <string name="set_keep_playing_swiped_detail">DebForge को हाल के ऐप्स से हटाने पर भी संगीत नोटिफ़िकेशन के साथ चलता रहता है। वीडियो फिर भी रुक जाता है।</string>
     <string name="set_skip_silence">चुप्पी छोड़ें</string>

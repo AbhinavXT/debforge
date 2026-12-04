@@ -69,6 +69,10 @@ class SettingsStore @Inject constructor(
     private val keySponsorBlock = booleanPreferencesKey("sponsorblock_enabled")
     private val keySponsorCategories = stringPreferencesKey("sponsorblock_categories")
     private val keyEvenOutVolume = booleanPreferencesKey("audio_even_out_volume")
+    private val keyEqEnabled = booleanPreferencesKey("audio_eq_enabled")
+    private val keyEqPreset = intPreferencesKey("audio_eq_preset")
+    private val keyEqLevels = stringPreferencesKey("audio_eq_levels")
+    private val keyEqBass = intPreferencesKey("audio_eq_bass")
     private val keyNightMode = booleanPreferencesKey("player_night_mode")
     private val keyStreamPreviews = booleanPreferencesKey("player_stream_previews")
     private val keyPlayerArtColor = booleanPreferencesKey("player_art_color")
@@ -283,6 +287,17 @@ class SettingsStore @Inject constructor(
     /** Music: even out loud and quiet tracks (dynamic range compression on the audio player). Off by default. */
     val evenOutVolumeFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyEvenOutVolume] ?: false }
     suspend fun setEvenOutVolume(v: Boolean) = context.settingsDataStore.edit { it[keyEvenOutVolume] = v }
+
+    /** Music: equalizer and bass boost. Off by default. */
+    val eqFlow: Flow<com.abhinavxt.debforge.player.EqSettings> = context.settingsDataStore.data.map {
+        com.abhinavxt.debforge.player.EqSettings(
+            it[keyEqEnabled] ?: false, it[keyEqPreset] ?: com.abhinavxt.debforge.player.EqSettings.CUSTOM,
+            com.abhinavxt.debforge.player.EqSettings.decodeLevels(it[keyEqLevels]), it[keyEqBass] ?: 0
+        )
+    }
+    suspend fun setEq(v: com.abhinavxt.debforge.player.EqSettings) = context.settingsDataStore.edit {
+        it[keyEqEnabled] = v.enabled; it[keyEqPreset] = v.preset; it[keyEqLevels] = v.encodeLevels(); it[keyEqBass] = v.bass
+    }
 
     /** Player → More: night mode (dynamic range compression). Off by default. */
     val nightModeFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyNightMode] ?: false }

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.SkipNext
@@ -41,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -527,6 +529,15 @@ private fun LazyListScope.audioItems(viewModel: SettingsViewModel) {
                 checked = evenOutVolume,
                 onChange = viewModel::setEvenOutVolume
             )
+            RowDivider()
+            var eqOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            SettingRow(
+                icon = Icons.Rounded.Tune,
+                title = stringResource(R.string.eq_title),
+                subtitle = stringResource(R.string.eq_settings_detail),
+                onClick = { eqOpen = true }
+            )
+            if (eqOpen) com.abhinavxt.debforge.ui.player.EqualizerDialog({ eqOpen = false })
             RowDivider()
             SwitchSettingRow(
                 icon = Icons.Rounded.Palette,

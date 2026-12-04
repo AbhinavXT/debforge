@@ -1344,6 +1344,12 @@
     <string name="player_autosubs_undo">撤销</string>
     <string name="set_even_out_volume">均衡音量</string>
     <string name="set_even_out_volume_detail">让音量大和音量小的曲目听起来响度接近。</string>
+    <string name="eq_title">均衡器</string>
+    <string name="eq_enable">开启均衡器</string>
+    <string name="eq_custom">自定义</string>
+    <string name="eq_bass">低音增强</string>
+    <string name="eq_unsupported">此设备不支持均衡器。</string>
+    <string name="eq_settings_detail">音乐的预设、频段滑块和低音增强。</string>
     <string name="set_keep_playing_swiped">滑掉后继续播放</string>
     <string name="set_keep_playing_swiped_detail">从最近任务中滑掉 DebForge 后，音乐会带着通知继续播放。视频仍会停止。</string>
     <string name="set_skip_silence">跳过静音</string>

@@ -231,19 +231,23 @@ fun NowPlaying(
                                 Icon(Icons.Rounded.Download, stringResource(R.string.action_download))
                             }
                         }
-                        if (onSaveQueue != null && state.queue.any { it.youtube != null || !it.isRemoteStream }) {
+                        run {
                             var menu by remember { mutableStateOf(false) }
                             var naming by remember { mutableStateOf(false) }
+                            var eqOpen by remember { mutableStateOf(false) }
+                            val canSave = onSaveQueue != null && state.queue.any { it.youtube != null || !it.isRemoteStream }
                             val mx = remember { MutableInteractionSource() }
                             Box {
                                 IconButton({ menu = true }, Modifier.size(48.dp).focusRing(mx, CircleShape), interactionSource = mx) {
                                     Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more))
                                 }
                                 DropdownMenu(menu, { menu = false }) {
-                                    DropdownMenuItem({ Text(stringResource(R.string.queue_save_playlist)) }, { menu = false; naming = true })
+                                    if (canSave) DropdownMenuItem({ Text(stringResource(R.string.queue_save_playlist)) }, { menu = false; naming = true })
+                                    DropdownMenuItem({ Text(stringResource(R.string.eq_title)) }, { menu = false; eqOpen = true })
                                 }
                             }
-                            if (naming) com.abhinavxt.debforge.ui.media.PlaylistNameDialog(
+                            if (eqOpen) EqualizerDialog({ eqOpen = false })
+                            if (naming && onSaveQueue != null) com.abhinavxt.debforge.ui.media.PlaylistNameDialog(
                                 stringResource(R.string.queue_save_playlist), "", onSaveQueue, { naming = false }
                             )
                         }

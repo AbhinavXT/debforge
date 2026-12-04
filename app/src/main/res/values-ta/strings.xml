@@ -1404,6 +1404,12 @@
     <string name="player_autosubs_undo">செயல்தவிர்</string>
     <string name="set_even_out_volume">ஒலியளவை சமப்படுத்து</string>
     <string name="set_even_out_volume_detail">சத்தமான மற்றும் மெதுவான பாடல்களின் ஒலியளவை சமமாக்குகிறது.</string>
+    <string name="eq_title">ஈக்வலைசர்</string>
+    <string name="eq_enable">ஈக்வலைசர் இயக்கத்தில்</string>
+    <string name="eq_custom">தனிப்பயன்</string>
+    <string name="eq_bass">பாஸ் பூஸ்ட்</string>
+    <string name="eq_unsupported">இந்தச் சாதனத்தில் ஈக்வலைசர் ஆதரிக்கப்படவில்லை.</string>
+    <string name="eq_settings_detail">இசைக்கான முன்அமைவுகள், பேண்ட் ஸ்லைடர்கள், பாஸ் பூஸ்ட்.</string>
     <string name="set_keep_playing_swiped">ஸ்வைப் செய்தாலும் தொடர்க</string>
     <string name="set_keep_playing_swiped_detail">சமீபத்திய பயன்பாடுகளிலிருந்து DebForge ஐ நீக்கினாலும் இசை அறிவிப்புடன் தொடரும். வீடியோ இன்னும் நிற்கும்.</string>
     <string name="set_skip_silence">அமைதியைத் தவிர்</string>
