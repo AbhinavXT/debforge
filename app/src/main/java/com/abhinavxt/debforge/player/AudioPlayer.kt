@@ -686,6 +686,23 @@ class AudioPlayer @Inject constructor(
         if (skipToast.shouldShow(SystemClock.uptimeMillis())) Toast.makeText(context, R.string.yt_skipped_unavailable, Toast.LENGTH_SHORT).show()
     }
 
+    /** After a tag edit: queued downloads among [rows] get their new title, artist and cover without interrupting playback. Main thread. */
+    fun refreshTags(rows: List<com.abhinavxt.debforge.data.local.DownloadEntity>) {
+        val p = player ?: return
+        var changed = false
+        for (e in rows) {
+            val at = tracks.indexOfFirst { it.id == e.id && it.youtube == null }
+            if (at < 0) continue
+            val fresh = trackOf(context, e, tracks[at].uri)
+            tracks = tracks.toMutableList().also { it[at] = fresh }
+            val pos = p.currentPosition
+            replaceKeepingOrder(p, at, fresh)
+            if (at == p.currentMediaItemIndex) p.seekTo(at, pos) // the replace resets it when the item cannot update in place
+            changed = true
+        }
+        if (changed) { queueChanged.value++; publish() } // queueChanged re-saves the queue snapshot
+    }
+
     /** Swaps the item at [index] for [track]; with shuffle on, the replace would put it at a random spot, so the old order is put back. */
     private fun replaceKeepingOrder(p: ExoPlayer, index: Int, track: AudioTrack) {
         val order = if (p.shuffleModeEnabled && p.mediaItemCount == tracks.size) shuffleOrderOf(p) else null
