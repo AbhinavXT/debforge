@@ -50,10 +50,22 @@ class HistoryDaoTest {
     }
 
     @Test
-    fun eachReplayAddsOneToThePlayCount() = runBlocking {
-        dao.record(entry("a", 1)); dao.record(entry("a", 2)); dao.record(entry("b", 3))
+    fun onlyTheCallThatStartsAPlayAddsToTheCount() = runBlocking {
+        dao.record(entry("a", 1), countPlay = true)
+        dao.record(entry("a", 2)); dao.record(entry("a", 3)) // position writes while playing
+        dao.record(entry("a", 4), countPlay = true) // replay
+        dao.record(entry("b", 5))
+        dao.insertIfNewer(entry("a", 9))
         assertEquals(2, dao.get("a")!!.playCount)
-        assertEquals(1, dao.get("b")!!.playCount)
+        assertEquals(0, dao.get("b")!!.playCount)
+    }
+
+    @Test
+    fun restoreKeepsTheHigherCount() = runBlocking {
+        dao.record(entry("a", 1), countPlay = true); dao.record(entry("a", 2), countPlay = true)
+        dao.mergeFromBackup(listOf(entry("a", 10), entry("c", 11).copy(playCount = 4)))
+        assertEquals(2, dao.get("a")!!.playCount)
+        assertEquals(4, dao.get("c")!!.playCount)
     }
 
     @Test

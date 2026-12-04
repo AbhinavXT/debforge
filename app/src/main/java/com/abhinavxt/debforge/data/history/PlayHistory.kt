@@ -101,8 +101,9 @@ abstract class HistoryDao {
 
     /** Upsert and prune together so the table never overshoots. */
     @Transaction
-    open suspend fun record(entity: HistoryEntity, keep: Int = HISTORY_LIMIT) {
-        upsert(entity.copy(playCount = (get(entity.itemId)?.playCount ?: 0) + 1))
+    open suspend fun record(entity: HistoryEntity, countPlay: Boolean = false, keep: Int = HISTORY_LIMIT) {
+        // record runs every few seconds while playing: only the call that marks a play start adds to the count.
+        upsert(entity.copy(playCount = (get(entity.itemId)?.playCount ?: 0) + if (countPlay) 1 else 0))
         prune(keep)
     }
 
@@ -110,15 +111,17 @@ abstract class HistoryDao {
     @Transaction
     open suspend fun insertIfNewer(entity: HistoryEntity, keep: Int = HISTORY_LIMIT) {
         val existing = get(entity.itemId)
-        if (existing == null || existing.playedAt < entity.playedAt) record(entity, keep)
+        if (existing == null || existing.playedAt < entity.playedAt) record(entity, keep = keep)
     }
 
     /** For restore: writes the rows newer than what is stored, then prunes once. Returns how many were written. */
     @Transaction
     open suspend fun mergeFromBackup(rows: List<HistoryEntity>, keep: Int = HISTORY_LIMIT): Int {
-        val have = all().associate { it.itemId to it.playedAt }
+        val local = all()
+        val have = local.associate { it.itemId to it.playedAt }
+        val counts = local.associate { it.itemId to it.playCount }
         val todo = com.abhinavxt.debforge.data.backup.HistoryBackup.toWrite(have, rows, keep)
-        todo.forEach { upsert(it) }
+        todo.forEach { upsert(it.copy(playCount = maxOf(it.playCount, counts[it.itemId] ?: 0))) }
         prune(keep)
         return todo.count { get(it.itemId) != null }
     }
@@ -140,18 +143,19 @@ class PlayHistory internal constructor(
         this(dao, settings.historyPausedFlow, CoroutineScope(SupervisorJob() + Dispatchers.IO))
 
     /** Writes go through one queue, so two records of the same item land in the order they were made. */
-    private val pending = Channel<HistoryEntity>(Channel.UNLIMITED)
+    private val pending = Channel<Pair<HistoryEntity, Boolean>>(Channel.UNLIMITED)
 
     init {
         scope.launch {
-            for (entry in pending) {
-                runCatching { if (!paused.first()) dao.record(entry) }
+            for ((entry, countPlay) in pending) {
+                runCatching { if (!paused.first()) dao.record(entry, countPlay) }
             }
         }
     }
 
-    fun record(entry: HistoryEntity) {
-        pending.trySend(entry)
+    /** [countPlay]: this write is the first of a new play, so the play count goes up by one. */
+    fun record(entry: HistoryEntity, countPlay: Boolean = false) {
+        pending.trySend(entry to countPlay)
     }
 
     fun observe(): Flow<List<HistoryEntity>> = dao.observeAll()

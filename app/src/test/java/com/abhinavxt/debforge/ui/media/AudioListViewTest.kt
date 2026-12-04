@@ -25,7 +25,7 @@ class AudioListViewTest {
         assertEquals(listOf("c", "a"), ids(audioListView(rows.reversed(), lists, "p")))
     @Test fun unknownPlaylistFallsBackToAll() = assertEquals(ids(rows), ids(audioListView(rows, lists, "zzz")))
 
-    private fun at(id: String, t: Long) = row(id).copy(updatedAt = t)
+    private fun at(id: String, t: Long) = row(id).copy(createdAt = t)
 
     @Test fun mostPlayedOrdersByCountAndSkipsUnplayed() =
         assertEquals(listOf("c", "a"), ids(audioListView(rows, lists, SMART_MOST, mapOf("a" to 2, "c" to 5, "gone" to 9))))

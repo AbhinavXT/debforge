@@ -110,13 +110,13 @@ internal const val SMART_NEVER_LIMIT = 100
 
 /**
  * The automatic playlists over downloaded audio [rows]; null when [pick] is not one. [plays] is play count per item id (history).
- * Most played: played at least once, most first (ties keep row order). Recently added: newest completion first.
+ * Most played: played at least once, most first (ties keep row order). Recently added: newest first by createdAt (when it was queued or imported; no completion time is stored).
  * Never played: no history row, newest first.
  */
 internal fun smartList(rows: List<DownloadEntity>, pick: String, plays: Map<String, Int>): List<DownloadEntity>? = when (pick) {
     SMART_MOST -> rows.filter { (plays[it.id] ?: 0) > 0 }.sortedByDescending { plays[it.id] }.take(SMART_MOST_LIMIT)
-    SMART_RECENT -> rows.sortedByDescending { it.updatedAt }.take(SMART_RECENT_LIMIT)
-    SMART_NEVER -> rows.filter { it.id !in plays }.sortedByDescending { it.updatedAt }.take(SMART_NEVER_LIMIT)
+    SMART_RECENT -> rows.sortedByDescending { it.createdAt }.take(SMART_RECENT_LIMIT)
+    SMART_NEVER -> rows.filter { it.id !in plays }.sortedByDescending { it.createdAt }.take(SMART_NEVER_LIMIT)
     else -> null
 }
 
@@ -232,6 +232,7 @@ class MediaViewModel @Inject constructor(
         .map { rows -> rows.map { Row(it, kindOf(it.filename), it.displayTitle()) } }
 
     /** Play count per audio item id, from history. */
+    /** Every audio history id with its count (0 = played, not yet counted); position writes during playback do not change it. */
     private val audioPlays = history.observe()
         .map { rows -> rows.filter { it.kind == com.abhinavxt.debforge.data.history.HistoryKind.AUDIO }.associate { it.itemId to it.playCount } }
         .distinctUntilChanged()

@@ -214,6 +214,10 @@ fun wantsToPlay(playWhenReady: Boolean, playbackState: Int): Boolean =
     playWhenReady && playbackState != Player.STATE_IDLE && playbackState != Player.STATE_ENDED
 
 /** Indices from [current] following [nextOf] (-1 / C.INDEX_UNSET ends it); stops on a cycle. */
+/** A play starts when playback begins on an item other than the last one counted, or when repeat-one loops it. */
+internal fun startsNewPlay(lastStartId: String?, currentId: String?, repeat: Boolean): Boolean =
+    currentId != null && (repeat || currentId != lastStartId)
+
 fun playOrder(count: Int, current: Int, nextOf: (Int) -> Int): List<Int> {
     val out = ArrayList<Int>()
     var i = current
@@ -327,6 +331,13 @@ class AudioPlayer @Inject constructor(
     private val restoreLock = Mutex()
     /** Restored from disk and not yet prepared: nothing plays, no service runs, until the user acts ([activate]). */
     private var restoredPending = false
+    /** The item whose play was last started, and the one waiting for its first history write (5 s in) to count. */
+    private var lastStartId: String? = null
+    private var pendingCountId: String? = null
+
+    private fun noteStart(id: String?, repeat: Boolean = false) {
+        if (startsNewPlay(lastStartId, id, repeat)) { lastStartId = id; pendingCountId = id }
+    }
     private var activating = false
     private var activateJob: Job? = null
     /** The restored current track's length, shown while the unprepared player cannot report it. */
@@ -401,7 +412,7 @@ class AudioPlayer @Inject constructor(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) youtubeBreaker.reset() else { saveCurrent(); savePositionNow() }
+            if (isPlaying) { youtubeBreaker.reset(); noteStart(player?.currentMediaItem?.mediaId) } else { saveCurrent(); savePositionNow() }
         }
 
         override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
@@ -425,6 +436,8 @@ class AudioPlayer @Inject constructor(
             val sameItem = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem?.mediaId == lastTransitionId
             lastTransitionId = mediaItem?.mediaId
             if (replacing || sameItem) return
+            // Already playing through a change (auto-advance, repeat-one, a skip); a paused skip counts when play starts.
+            if (player?.isPlaying == true) noteStart(mediaItem?.mediaId, reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && fadeOutArmed && fadeMs > 0) {
                 fadeInPending = true; fadeOutArmed = false; fadeTick()
             } else resetFade()
@@ -982,6 +995,7 @@ class AudioPlayer @Inject constructor(
         recoverJob?.cancel()
         cancelLookups()
         lastTransitionId = null
+        lastStartId = null; pendingCountId = null
         recoverAttempts.clear(); recoverCounts.clear()
         activateJob?.cancel()
         pendingAction = null
@@ -1563,7 +1577,11 @@ class AudioPlayer @Inject constructor(
         val windowMs = if (index < timeline.windowCount) timeline.getWindow(index, Timeline.Window()).durationMs else C.TIME_UNSET
         val duration = if (windowMs != C.TIME_UNSET) windowMs
             else if (index == p.currentMediaItemIndex) currentDurationMs(p) else 0L
-        audioHistoryEntry(track, positionMs, duration, ended, System.currentTimeMillis())?.let(history::record)
+        audioHistoryEntry(track, positionMs, duration, ended, System.currentTimeMillis())?.let {
+            val count = pendingCountId == track.id
+            if (count) pendingCountId = null
+            history.record(it, count)
+        }
         if (track.youtube == null) scope.launch { podcastPlayed.markFinished(track.resumeId, positionMs, duration, ended) }
     }
 
