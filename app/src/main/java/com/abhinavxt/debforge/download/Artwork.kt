@@ -1,6 +1,9 @@
 package com.abhinavxt.debforge.download
 
 import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -17,6 +20,23 @@ fun artworkFile(context: Context, id: String): File {
     val sha1 = MessageDigest.getInstance("SHA-1").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }
     return File(context.filesDir, "artwork/$sha1.jpg")
 }
+
+/**
+ * [file] (a cover under filesDir/artwork) as a content:// uri Android Auto can read; it cannot open file:// uris.
+ * Falls back to the file uri if the provider refuses. Cars may read it only through the grant made here.
+ */
+fun artworkContentUri(context: Context, file: File, version: Long = file.lastModified()): Uri {
+    // The ?v= query makes the uri change with the cover; FileProvider resolves the file from the path alone.
+    val uri = runCatching { FileProvider.getUriForFile(context, "${context.packageName}.files", file) }.getOrNull()
+        ?.buildUpon()?.appendQueryParameter("v", version.toString())?.build() ?: return file.toUri().buildUpon().appendQueryParameter("v", version.toString()).build()
+    // Granted once per uri and process; a missing Android Auto makes the grant throw, which is fine.
+    if (granted.add(uri.toString())) runCatching { context.grantUriPermission(ANDROID_AUTO_PACKAGE, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    return uri
+}
+
+private val granted: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+private const val ANDROID_AUTO_PACKAGE = "com.google.android.projection.gearhead"
 
 /**
  * Disk checks for artwork, done off the main thread. The UI reads [cachedFile] / [cachedKey] synchronously

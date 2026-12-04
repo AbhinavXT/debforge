@@ -8,7 +8,6 @@ import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.OptIn
-import androidx.core.net.toUri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -38,6 +37,7 @@ import com.abhinavxt.debforge.data.sponsor.SponsorSegmentRepository
 import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.SponsorSegment
 import com.abhinavxt.debforge.domain.SponsorSkip
+import com.abhinavxt.debforge.download.artworkContentUri
 import com.abhinavxt.debforge.download.LocalFiles
 import com.abhinavxt.debforge.data.youtube.YouTubeException
 import com.abhinavxt.debforge.data.youtube.YouTubeResolver
@@ -1718,7 +1718,7 @@ class AudioPlayer @Inject constructor(
             MediaMetadata.Builder()
                 .setTitle(title)
                 .setArtist(artist)
-                .setArtworkUri(artworkFile?.toUri()?.buildUpon()?.appendQueryParameter("v", artworkVersion.toString())?.build() ?: artworkUrl?.let { Uri.parse(it) })
+                .setArtworkUri(artworkFile?.let { artworkContentUri(context, it, artworkVersion) } ?: artworkUrl?.let { Uri.parse(it) })
                 .build()
         )
         .build()

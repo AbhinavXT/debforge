@@ -18,6 +18,8 @@ import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.FileKind
 import com.abhinavxt.debforge.domain.kindOf
 import com.abhinavxt.debforge.download.LocalFiles
+import com.abhinavxt.debforge.download.artworkContentUri
+import com.abhinavxt.debforge.download.artworkFile
 import com.abhinavxt.debforge.player.AudioPlayer
 import com.abhinavxt.debforge.player.WidgetAction
 import com.abhinavxt.debforge.player.audioTrackFor
@@ -210,15 +212,16 @@ class CarLibrary @Inject constructor(
         null -> g.secondary?.let { "${g.name} - $it" } ?: g.name
     }
 
-    private fun trackItem(parent: String, e: DownloadEntity, entry: String) = playable(playId(parent, entry), e.displayTitle(), e.artist)
+    private fun trackItem(parent: String, e: DownloadEntity, entry: String) =
+        playable(playId(parent, entry), e.displayTitle(), e.artist, artworkFile(context, e.id).takeIf { it.exists() }?.let { artworkContentUri(context, it) })
 
-    // shortcut: no artwork in lists; a car cannot read our files, so it needs a content provider first.
-    private fun folder(id: String, title: String) = row(id, title, null, browsable = true)
-    private fun playable(id: String, title: String, artist: String?) = row(id, title, artist, browsable = false)
+    // Only local covers: group and podcast rows have none of ours.
+    private fun folder(id: String, title: String) = row(id, title, null, null, browsable = true)
+    private fun playable(id: String, title: String, artist: String?, art: Uri? = null) = row(id, title, artist, art, browsable = false)
 
-    private fun row(id: String, title: String, artist: String?, browsable: Boolean): MediaItem = MediaItem.Builder().setMediaId(id)
+    private fun row(id: String, title: String, artist: String?, art: Uri?, browsable: Boolean): MediaItem = MediaItem.Builder().setMediaId(id)
         .setMediaMetadata(
-            MediaMetadata.Builder().setTitle(title).setArtist(artist).setIsBrowsable(browsable).setIsPlayable(!browsable)
+            MediaMetadata.Builder().setTitle(title).setArtist(artist).setArtworkUri(art).setIsBrowsable(browsable).setIsPlayable(!browsable)
                 .setMediaType(if (browsable) MediaMetadata.MEDIA_TYPE_FOLDER_MIXED else MediaMetadata.MEDIA_TYPE_MUSIC).build()
         ).build()
 

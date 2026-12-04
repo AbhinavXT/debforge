@@ -4,4 +4,6 @@
      content:// URIs. -->
 <paths>
     <external-path name="storage" path="." />
+    <!-- Cover art, which Android Auto reads through a per-uri grant. -->
+    <files-path name="artwork" path="artwork/" />
 </paths>
