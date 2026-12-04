@@ -1349,6 +1349,7 @@
     <string name="eq_custom">自定义</string>
     <string name="eq_bass">低音增强</string>
     <string name="eq_unsupported">此设备不支持均衡器。</string>
+    <string name="eq_needs_playback">请先播放音乐以设置均衡器。</string>
     <string name="eq_settings_detail">音乐的预设、频段滑块和低音增强。</string>
     <string name="set_keep_playing_swiped">滑掉后继续播放</string>
     <string name="set_keep_playing_swiped_detail">从最近任务中滑掉 DebForge 后，音乐会带着通知继续播放。视频仍会停止。</string>

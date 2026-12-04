@@ -1349,6 +1349,7 @@
     <string name="eq_custom">Kustom</string>
     <string name="eq_bass">Penguat bass</string>
     <string name="eq_unsupported">Ekualizer tidak didukung di perangkat ini.</string>
+    <string name="eq_needs_playback">Putar musik untuk mengatur ekualizer.</string>
     <string name="eq_settings_detail">Preset, penggeser pita, dan penguat bass untuk musik.</string>
     <string name="set_keep_playing_swiped">Tetap putar saat digeser</string>
     <string name="set_keep_playing_swiped_detail">Musik tetap diputar dengan notifikasinya setelah DebForge digeser dari aplikasi terbaru. Video tetap berhenti.</string>

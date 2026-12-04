@@ -73,6 +73,7 @@ class SettingsStore @Inject constructor(
     private val keyEqPreset = intPreferencesKey("audio_eq_preset")
     private val keyEqLevels = stringPreferencesKey("audio_eq_levels")
     private val keyEqBass = intPreferencesKey("audio_eq_bass")
+    private val keyEqPresetName = stringPreferencesKey("audio_eq_preset_name")
     private val keyNightMode = booleanPreferencesKey("player_night_mode")
     private val keyStreamPreviews = booleanPreferencesKey("player_stream_previews")
     private val keyPlayerArtColor = booleanPreferencesKey("player_art_color")
@@ -292,11 +293,12 @@ class SettingsStore @Inject constructor(
     val eqFlow: Flow<com.abhinavxt.debforge.player.EqSettings> = context.settingsDataStore.data.map {
         com.abhinavxt.debforge.player.EqSettings(
             it[keyEqEnabled] ?: false, it[keyEqPreset] ?: com.abhinavxt.debforge.player.EqSettings.CUSTOM,
-            com.abhinavxt.debforge.player.EqSettings.decodeLevels(it[keyEqLevels]), it[keyEqBass] ?: 0
+            com.abhinavxt.debforge.player.EqSettings.decodeLevels(it[keyEqLevels]), it[keyEqBass] ?: 0, it[keyEqPresetName]
         )
     }
     suspend fun setEq(v: com.abhinavxt.debforge.player.EqSettings) = context.settingsDataStore.edit {
         it[keyEqEnabled] = v.enabled; it[keyEqPreset] = v.preset; it[keyEqLevels] = v.encodeLevels(); it[keyEqBass] = v.bass
+        if (v.presetName != null) it[keyEqPresetName] = v.presetName else it.remove(keyEqPresetName)
     }
 
     /** Player → More: night mode (dynamic range compression). Off by default. */
@@ -482,15 +484,15 @@ class SettingsStore @Inject constructor(
     private val backupBooleans get() = listOf(
         keyDynamicColor, keyPosterView, keyOrganize, keyWifiOnly, keyChargingOnly,
         keyScheduleOn, keyAutoUpdate, keyRemoveAfter, keyPureBlack, keyShowExtras, keyClipboardOffer, keyAdBlock,
-        keyInternalPlayer, keyAutoplayNext, keyPip, keyAutoSkipIntro, keySponsorBlock, keyYouTubeAutoplay, keyShowTrending, keyShowNewFeed, keyNightMode, keyEvenOutVolume, keyStreamPreviews,
+        keyInternalPlayer, keyAutoplayNext, keyPip, keyAutoSkipIntro, keySponsorBlock, keyYouTubeAutoplay, keyShowTrending, keyShowNewFeed, keyNightMode, keyEvenOutVolume, keyEqEnabled, keyStreamPreviews,
         keyPlayerArtColor, keyPlayerGestures, keyPlayerShowRemaining, keyPlayerBackground, keyKeepPlayingSwiped, keySkipSilence, keyHistoryPaused, keyVideoFullScreen,
         keyFetchSubsOnDownload, keyAddOnlyIfCached
     )
     /** May be blank on purpose (nothing avoided, no site left unblocked). */
     private val backupStrings get() = listOf(keyReleaseAvoid, keyReleasePrefer, keyAdBlockOffSites, keyYouTubeQuality,
-        keyAudioLanguage, keySubtitleLanguage, keySubtitleStyle, keyNotificationButtons, keySponsorCategories, keyOnlineSubsWhenNone, keyGridSize, keyHomeRowsHidden, keyTabs, keyStartTab)
+        keyAudioLanguage, keySubtitleLanguage, keySubtitleStyle, keyNotificationButtons, keySponsorCategories, keyOnlineSubsWhenNone, keyGridSize, keyHomeRowsHidden, keyTabs, keyStartTab, keyEqLevels, keyEqPresetName)
     private val backupInts get() = listOf(keySortOrder, keyThemeMode, keyScheduleStart, keyScheduleEnd, keySpeedLimit, keyAutoDeleteDays,
-        keyExpiryReminder, keyAudioSkipSeconds, keyStorageLimitGb, keyFadeSeconds)
+        keyExpiryReminder, keyAudioSkipSeconds, keyStorageLimitGb, keyFadeSeconds, keyEqPreset, keyEqBass)
 
     /** Only values the user actually set; defaults stay defaults on the new phone. */
     suspend fun backupValues(): Map<String, Any> {

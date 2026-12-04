@@ -1469,6 +1469,7 @@
     <string name="eq_custom">Personnalisé</string>
     <string name="eq_bass">Renfort des basses</string>
     <string name="eq_unsupported">L\'égaliseur n\'est pas pris en charge sur cet appareil.</string>
+    <string name="eq_needs_playback">Lancez la lecture de musique pour régler l\'égaliseur.</string>
     <string name="eq_settings_detail">Préréglages, curseurs de bandes et renfort des basses pour la musique.</string>
     <string name="set_keep_playing_swiped">Continuer la lecture après fermeture</string>
     <string name="set_keep_playing_swiped_detail">La musique continue avec sa notification quand vous retirez DebForge des applis récentes. La vidéo s\'arrête toujours.</string>

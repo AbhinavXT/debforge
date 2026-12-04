@@ -1529,6 +1529,7 @@
     <string name="eq_custom">Свой</string>
     <string name="eq_bass">Усиление баса</string>
     <string name="eq_unsupported">Эквалайзер не поддерживается на этом устройстве.</string>
+    <string name="eq_needs_playback">Включите музыку, чтобы настроить эквалайзер.</string>
     <string name="eq_settings_detail">Пресеты, ползунки полос и усиление баса для музыки.</string>
     <string name="set_keep_playing_swiped">Играть после смахивания</string>
     <string name="set_keep_playing_swiped_detail">Музыка продолжает играть с уведомлением, если смахнуть DebForge из недавних. Видео всё равно останавливается.</string>

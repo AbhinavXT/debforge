@@ -1409,6 +1409,7 @@
     <string name="eq_custom">Özel</string>
     <string name="eq_bass">Bas güçlendirme</string>
     <string name="eq_unsupported">Bu cihazda ekolayzır desteklenmiyor.</string>
+    <string name="eq_needs_playback">Ekolayzırı ayarlamak için müzik çalın.</string>
     <string name="eq_settings_detail">Müzik için hazır ayarlar, bant kaydırıcıları ve bas güçlendirme.</string>
     <string name="set_keep_playing_swiped">Kaydırınca çalmaya devam et</string>
     <string name="set_keep_playing_swiped_detail">DebForge son uygulamalardan kaydırılsa da müzik bildirimiyle birlikte çalmaya devam eder. Video yine durur.</string>

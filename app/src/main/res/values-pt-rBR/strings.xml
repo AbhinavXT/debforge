@@ -1469,6 +1469,7 @@
     <string name="eq_custom">Personalizado</string>
     <string name="eq_bass">Reforço de graves</string>
     <string name="eq_unsupported">O equalizador não é compatível com este dispositivo.</string>
+    <string name="eq_needs_playback">Reproduza música para configurar o equalizador.</string>
     <string name="eq_settings_detail">Predefinições, controles de banda e reforço de graves para música.</string>
     <string name="set_keep_playing_swiped">Continuar tocando ao deslizar</string>
     <string name="set_keep_playing_swiped_detail">A música continua com sua notificação ao remover o DebForge dos apps recentes. O vídeo ainda para.</string>

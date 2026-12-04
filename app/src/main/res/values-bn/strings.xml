@@ -1409,6 +1409,7 @@
     <string name="eq_custom">কাস্টম</string>
     <string name="eq_bass">বাস বুস্ট</string>
     <string name="eq_unsupported">এই ডিভাইসে ইকুয়ালাইজার সমর্থিত নয়।</string>
+    <string name="eq_needs_playback">ইকুয়ালাইজার সেট করতে গান চালু করুন।</string>
     <string name="eq_settings_detail">গানের জন্য প্রিসেট, ব্যান্ড স্লাইডার ও বাস বুস্ট।</string>
     <string name="set_keep_playing_swiped">সোয়াইপ করলেও চলতে থাকুক</string>
     <string name="set_keep_playing_swiped_detail">সাম্প্রতিক অ্যাপ থেকে DebForge সরালেও গান নোটিফিকেশনসহ চলতে থাকে। ভিডিও তবুও থেমে যায়।</string>

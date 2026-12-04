@@ -26,4 +26,11 @@ class EqSettingsTest {
         assertEquals(listOf(4), EqSettings.decodeLevels("x,4"))
         assertEquals(emptyList<Int>(), EqSettings.decodeLevels(null))
     }
+
+    @Test fun presetResolvedByNameElseCustom() {
+        val s = EqSettings(preset = 0, presetName = "Rock", levels = listOf(1, 2, 3))
+        assertEquals(1, s.resolved(info).preset)
+        val gone = s.copy(presetName = "Jazz").resolved(info)
+        assertEquals(EqSettings.CUSTOM, gone.preset); assertEquals(listOf(1, 2, 3), gone.levels)
+    }
 }

@@ -1409,6 +1409,7 @@
     <string name="eq_custom">Benutzerdefiniert</string>
     <string name="eq_bass">Bassverstärkung</string>
     <string name="eq_unsupported">Der Equalizer wird auf diesem Gerät nicht unterstützt.</string>
+    <string name="eq_needs_playback">Starte die Musikwiedergabe, um den Equalizer einzurichten.</string>
     <string name="eq_settings_detail">Voreinstellungen, Bandregler und Bassverstärkung für Musik.</string>
     <string name="set_keep_playing_swiped">Weiterspielen nach Wegwischen</string>
     <string name="set_keep_playing_swiped_detail">Musik läuft mit ihrer Benachrichtigung weiter, wenn du DebForge aus den letzten Apps wegwischst. Videos stoppen weiterhin.</string>

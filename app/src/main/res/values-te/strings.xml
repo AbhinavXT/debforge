@@ -1409,6 +1409,7 @@
     <string name="eq_custom">కస్టమ్</string>
     <string name="eq_bass">బాస్ బూస్ట్</string>
     <string name="eq_unsupported">ఈ పరికరంలో ఈక్వలైజర్‌కు మద్దతు లేదు.</string>
+    <string name="eq_needs_playback">ఈక్వలైజర్‌ను సెట్ చేయడానికి సంగీతం ప్లే చేయండి.</string>
     <string name="eq_settings_detail">సంగీతం కోసం ప్రీసెట్లు, బ్యాండ్ స్లైడర్లు, బాస్ బూస్ట్.</string>
     <string name="set_keep_playing_swiped">స్వైప్ చేసినా ప్లే అవుతూ ఉండనివ్వు</string>
     <string name="set_keep_playing_swiped_detail">ఇటీవలి యాప్‌ల నుండి DebForge ను తీసివేసినా సంగీతం నోటిఫికేషన్‌తో కొనసాగుతుంది. వీడియో మాత్రం ఆగుతుంది.</string>

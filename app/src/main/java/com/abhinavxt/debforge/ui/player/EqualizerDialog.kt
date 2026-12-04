@@ -19,7 +19,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -30,7 +32,7 @@ import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.player.EqSettings
-import com.abhinavxt.debforge.player.EqualizerFx
+import com.abhinavxt.debforge.player.EqState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.launch
@@ -45,22 +47,29 @@ class EqualizerViewModel @Inject constructor(private val store: SettingsStore) :
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EqualizerDialog(onDismiss: () -> Unit, vm: EqualizerViewModel = hiltViewModel()) {
-    val info = remember { EqualizerFx.info() }
-    val s by vm.settings.collectAsState(EqSettings())
+    val info by EqState.info.collectAsState()
+    val failed by EqState.failed.collectAsState()
+    val saved by vm.settings.collectAsState(EqSettings())
+    // Local copy while dragging; the player hears it through EqState.live, DataStore is written on release.
+    var drag by remember { mutableStateOf<EqSettings?>(null) }
+    val s = drag ?: info?.let { saved.resolved(it) } ?: saved
+    fun live(n: EqSettings) { drag = n; EqState.live.value = n }
+    fun commit(n: EqSettings) { drag = null; vm.save(n) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.eq_title)) },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.action_done)) } },
         text = {
-            if (info == null) Text(stringResource(R.string.eq_unsupported))
+            val info = info
+            if (info == null) Text(stringResource(if (failed) R.string.eq_unsupported else R.string.eq_needs_playback))
             else Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(stringResource(R.string.eq_enable), style = MaterialTheme.typography.titleSmall)
-                    Switch(s.enabled, { vm.save(s.copy(enabled = it, levels = s.levelsFor(info))) })
+                    Switch(s.enabled, { commit(s.copy(enabled = it, levels = s.levelsFor(info))) })
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    info.presetNames.forEachIndexed { i, n -> FilterChip(s.preset == i, { vm.save(s.withPreset(i, info)) }, { Text(n) }, enabled = s.enabled) }
-                    FilterChip(s.preset == EqSettings.CUSTOM, { vm.save(s.copy(preset = EqSettings.CUSTOM, levels = s.levelsFor(info))) }, { Text(stringResource(R.string.eq_custom)) }, enabled = s.enabled)
+                    info.presetNames.forEachIndexed { i, n -> FilterChip(s.preset == i, { commit(s.withPreset(i, info)) }, { Text(n) }, enabled = s.enabled) }
+                    FilterChip(s.preset == EqSettings.CUSTOM, { commit(s.copy(preset = EqSettings.CUSTOM, presetName = null, levels = s.levelsFor(info))) }, { Text(stringResource(R.string.eq_custom)) }, enabled = s.enabled)
                 }
                 val levels = s.levelsFor(info)
                 levels.forEachIndexed { b, l ->
@@ -68,14 +77,14 @@ fun EqualizerDialog(onDismiss: () -> Unit, vm: EqualizerViewModel = hiltViewMode
                         val hz = info.centerHz[b]
                         Text(if (hz >= 1000) "${hz / 1000}k" else "$hz", Modifier.width(40.dp), style = MaterialTheme.typography.labelMedium)
                         Slider(
-                            l.toFloat(), { vm.save(s.withBand(b, it.toInt(), info)) }, enabled = s.enabled,
+                            l.toFloat(), { live(s.withBand(b, it.toInt(), info)) }, enabled = s.enabled, onValueChangeFinished = { drag?.let(::commit) },
                             valueRange = info.minLevel.toFloat()..info.maxLevel.toFloat()
                         )
                     }
                 }
                 if (info.hasBass) {
                     Text(stringResource(R.string.eq_bass), style = MaterialTheme.typography.titleSmall)
-                    Slider(s.bass.toFloat(), { vm.save(s.copy(bass = it.toInt(), levels = levels)) }, enabled = s.enabled, valueRange = 0f..EqSettings.BASS_MAX.toFloat())
+                    Slider(s.bass.toFloat(), { live(s.copy(bass = it.toInt(), levels = levels)) }, enabled = s.enabled, onValueChangeFinished = { drag?.let(::commit) }, valueRange = 0f..EqSettings.BASS_MAX.toFloat())
                 }
             }
         }

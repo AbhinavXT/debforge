@@ -397,17 +397,26 @@ class AudioPlayer @Inject constructor(
         if (evenOut && id != C.AUDIO_SESSION_ID_UNSET) evenOutEffect = NightMode.attach(id)
     }
 
-    private fun applyEq() {
+    /** Attaches on the real session whenever there is one (disabled when off), so the dialog can read the device's bands. */
+    private fun attachEq() {
         eqFx?.release()
         eqFx = null
         val id = player?.audioSessionId ?: return
-        if (!eqSettings.enabled || id == C.AUDIO_SESSION_ID_UNSET) return
-        val info = EqualizerFx.info() ?: return
-        eqFx = EqualizerFx.attach(id)?.also { it.apply(eqSettings, info) }
+        if (id == C.AUDIO_SESSION_ID_UNSET) return
+        eqFx = EqualizerFx.attach(id)
+        EqState.failed.value = eqFx == null
+        eqFx?.let { EqState.info.value = it.info; it.apply(eqSettings.resolved(it.info)) }
+    }
+
+    /** Settings changes only update the existing effect; it is recreated just for a new session. */
+    private fun applyEq(s: EqSettings) {
+        eqSettings = s
+        val fx = eqFx ?: return attachEq()
+        fx.apply(s.resolved(fx.info))
     }
 
     private val listener = object : Player.Listener {
-        override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEvenOut(); applyEq() }
+        override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEvenOut(); attachEq() }
 
         override fun onEvents(player: Player, events: Player.Events) {
             publish()
@@ -737,7 +746,8 @@ class AudioPlayer @Inject constructor(
 
     init {
         scope.launch { settings.evenOutVolumeFlow.collect { evenOut = it; applyEvenOut() } }
-        scope.launch { settings.eqFlow.collect { eqSettings = it; applyEq() } }
+        scope.launch { settings.eqFlow.collect { EqState.live.value = null; applyEq(it) } }
+        scope.launch { EqState.live.collect { it?.let { s -> applyEq(s) } } }
         scope.launch { settings.skipSilenceFlow.collect { skipSilence = it; player?.skipSilenceEnabled = it } }
         scope.launch {
             combine(settings.fadeBetweenTracksFlow, playing) { sec, on -> if (on) sec * 1000L else 0L }.distinctUntilChanged().collectLatest { ms ->
@@ -819,7 +829,7 @@ class AudioPlayer @Inject constructor(
         .also {
             // A downloaded video file plays here as sound only: no frames are decoded.
             it.trackSelectionParameters = it.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
-            it.addListener(listener); player = it; applyEvenOut(); applyEq(); it.skipSilenceEnabled = skipSilence
+            it.addListener(listener); player = it; applyEvenOut(); attachEq(); it.skipSilenceEnabled = skipSilence
         }
 
     private var playJob: Job? = null
@@ -1641,7 +1651,7 @@ class AudioPlayer @Inject constructor(
             BackgroundPlayback.stop(context)
         }
         evenOutEffect?.release(); evenOutEffect = null
-        eqFx?.release(); eqFx = null
+        eqFx?.release(); eqFx = null; EqState.info.value = null
         p.removeListener(listener)
         p.release()
         tracks = emptyList()
