@@ -35,7 +35,7 @@ object CarAccess {
         own -> true
         packageName == "com.android.systemui" -> false
         packageUid != null && packageUid != callerUid -> false
-        trusted -> true
+        trusted -> true // also notification-listener apps and Bluetooth, which System UI-style browsing needs
         else -> packageUid == callerUid && knownCar()
     }
 

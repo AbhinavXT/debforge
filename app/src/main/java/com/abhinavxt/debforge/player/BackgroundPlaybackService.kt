@@ -112,7 +112,8 @@ class BackgroundPlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         BackgroundPlayback.service = this
-        attach() // nothing handed over: onStartCommand ends the service (after any required startForeground), or a car only binds
+        // No attach() here: a bind alone (car, System UI, Bluetooth) must not take a stale player, or isUp would say
+        // "started" and a later play would skip startForegroundService. onStartCommand attaches.
     }
 
     /** Puts the handed-over player into its session, in place of what was there. */

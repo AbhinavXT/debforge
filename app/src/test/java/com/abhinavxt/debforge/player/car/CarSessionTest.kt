@@ -123,6 +123,18 @@ class CarSessionTest {
         assertSame(lib, library())
     }
 
+    @Test fun aBindAloneDoesNotTakeAStalePlayer() {
+        val p = player()
+        handOver(p, audio = true) // left behind by a stop that kept the player
+        control.create()
+        assertNotNull(service.onBind(browserBind))
+        assertFalse(service.isUp)
+        assertTrue(library().player is IdlePlayer)
+        control.startCommand(0, 1) // a real start attaches it
+        assertTrue(service.isUp)
+        assertSame(p, library().player)
+    }
+
     @Test fun withoutACarTheSessionIsBuiltAroundThePlayerAndEndsWithTheService() {
         val p = player()
         handOver(p, audio = true)
