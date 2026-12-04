@@ -54,7 +54,10 @@ fun EqualizerDialog(onDismiss: () -> Unit, vm: EqualizerViewModel = hiltViewMode
     var drag by remember { mutableStateOf<EqSettings?>(null) }
     val s = drag ?: info?.let { saved.resolved(it) } ?: saved
     fun live(n: EqSettings) { drag = n; EqState.live.value = n }
-    fun commit(n: EqSettings) { drag = null; vm.save(n) }
+    // After a write the local value stays until DataStore emits the new one, so there is no flash of the old value.
+    var committed by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(saved) { if (committed) { drag = null; committed = false } }
+    fun commit(n: EqSettings) { drag = n; committed = true; vm.save(n) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.eq_title)) },
