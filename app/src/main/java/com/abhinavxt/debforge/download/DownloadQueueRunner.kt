@@ -56,6 +56,7 @@ class DownloadQueueRunner @Inject constructor(
     private val serviceCleaner: ServiceCleaner,
     private val sponsorSegments: com.abhinavxt.debforge.data.sponsor.SponsorSegmentRepository,
     private val subtitleFetcher: SubtitleFetcher,
+    private val localMetadata: LocalMetadata,
     private val settings: com.abhinavxt.debforge.data.prefs.SettingsStore,
     @ApplicationContext private val context: Context
 ) {
@@ -327,6 +328,7 @@ class DownloadQueueRunner @Inject constructor(
                         serviceCleaner.onCompleted(entity)
                         prefetchSponsorSegments(entity)
                         scope.launch { subtitleFetcher.fetchFor(entity) }
+                        scope.launch { runCatching { localMetadata.fillFrame(entity) } }
                     }
                     null -> Unit
                 }

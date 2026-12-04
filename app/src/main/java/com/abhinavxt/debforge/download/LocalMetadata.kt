@@ -93,6 +93,9 @@ object LocalMetadataLogic {
 
     fun isDark(argb: IntArray): Boolean = meanLuma(argb) < DARK_LUMA
 
+    /** A video whose artwork is missing or near-black gets a frame; anything with real artwork is left alone. */
+    fun needsFrame(isVideo: Boolean, artExists: Boolean, artDark: Boolean): Boolean = isVideo && (!artExists || artDark)
+
     /** Sample size so a decoded picture isn't much larger than [ART_SIZE]. */
     fun sampleSize(width: Int, height: Int): Int {
         var s = 1
@@ -248,19 +251,24 @@ class LocalMetadata @Inject constructor(
         return try { LocalMetadataLogic.isDark(samplePixels(b)) } finally { b.recycle() }
     }
 
-    /** Once per install: redo saved video frames that are near-black (or missing). Embedded pictures are left alone. */
+    /** Saves a frame for a video row (any provider) unless it already has real artwork. Best effort; blocking, call off Main. */
+    suspend fun fillFrame(row: DownloadEntity) {
+        val art = artworkFile(context, row.id)
+        val exists = art.exists()
+        if (!LocalMetadataLogic.needsFrame(ExtraFiles.isVideoName(row.filename), exists, exists && isDarkArtwork(art))) return
+        val job = scope.async { runCatching { regenerateFrame(row) } }
+        withTimeoutOrNull(LocalMetadataLogic.FILE_TIMEOUT_MS) { job.await() } ?: job.cancel()
+    }
+
+    /** Once per install: redo saved video frames that are near-black or missing, for imported and downloaded rows. */
     private suspend fun refreshDarkFrames() {
         val prefs = context.getSharedPreferences("local_metadata", Context.MODE_PRIVATE)
-        if (prefs.getBoolean(FRAMES_V2, false)) return
-        for (row in dao.localRows()) {
+        if (prefs.getBoolean(FRAMES_V3, false)) return
+        for (row in (dao.localRows() + dao.completed()).distinctBy { it.id }) {
             kotlin.coroutines.coroutineContext.ensureActive()
-            if (!ExtraFiles.isVideoName(row.filename)) continue
-            val art = artworkFile(context, row.id)
-            if (art.exists() && !isDarkArtwork(art)) continue
-            val job = scope.async { runCatching { regenerateFrame(row) } }
-            withTimeoutOrNull(LocalMetadataLogic.FILE_TIMEOUT_MS) { job.await() } ?: job.cancel()
+            fillFrame(row)
         }
-        prefs.edit().putBoolean(FRAMES_V2, true).apply()
+        prefs.edit().putBoolean(FRAMES_V3, true).apply()
     }
 
     private fun regenerateFrame(row: DownloadEntity) {
@@ -296,5 +304,5 @@ class LocalMetadata @Inject constructor(
         }
     }
 
-    private companion object { const val TAG = "LocalMetadata"; const val FRAMES_V2 = "frames_v2" }
+    private companion object { const val TAG = "LocalMetadata"; const val FRAMES_V3 = "frames_v3" }
 }

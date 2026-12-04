@@ -21,4 +21,11 @@ class LocalMetadataFrameTest {
         assertFalse(LocalMetadataLogic.isDark(IntArray(64) { 0xFF808080.toInt() }))
         assertFalse(LocalMetadataLogic.isDark(IntArray(64) { 0xFFFFFFFF.toInt() }))
     }
+
+    @Test fun frameOnlyForVideosWithoutRealArt() {
+        assertTrue(LocalMetadataLogic.needsFrame(true, artExists = false, artDark = false))
+        assertTrue(LocalMetadataLogic.needsFrame(true, artExists = true, artDark = true))
+        assertFalse(LocalMetadataLogic.needsFrame(true, artExists = true, artDark = false))
+        assertFalse(LocalMetadataLogic.needsFrame(false, artExists = false, artDark = false))
+    }
 }
