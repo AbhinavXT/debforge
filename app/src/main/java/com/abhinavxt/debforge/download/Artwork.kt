@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -21,7 +24,7 @@ fun artworkFile(context: Context, id: String): File {
  */
 object ArtworkProbe {
     /** Bumped when a cover is replaced, so lists that read it re-check the file. */
-    var version by androidx.compose.runtime.mutableIntStateOf(0)
+    var version by mutableIntStateOf(0)
         private set
 
     fun changed() { version++ }
