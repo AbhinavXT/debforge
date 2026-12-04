@@ -81,8 +81,8 @@ internal fun rememberArtColor(track: AudioTrack, enabled: Boolean): Color? {
     val context = LocalContext.current
     val artFile = track.artworkFile
     val artUrl = track.artworkUrl
-    var result by remember(artFile, artUrl, enabled) { mutableStateOf<Color?>(null) }
-    LaunchedEffect(artFile, artUrl, enabled) {
+    var result by remember(artFile, artUrl, enabled, track.artworkVersion) { mutableStateOf<Color?>(null) }
+    LaunchedEffect(artFile, artUrl, enabled, track.artworkVersion) {
         if (!enabled) { result = null; return@LaunchedEffect }
         // Same source and cache key as TrackArt, so a bitmap the mini player decoded is reused.
         val (data, key) = withContext(Dispatchers.IO) {

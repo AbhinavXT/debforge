@@ -124,8 +124,8 @@ interface DownloadDao {
     suspend fun setLocalAlbum(id: String, album: String, albumArtist: String?, trackNo: Int?): Int
 
     /** A tag edit: null keeps the stored value (see TagEditLogic). */
-    @Query("UPDATE downloads SET title = COALESCE(:title, title), artist = COALESCE(:artist, artist), album = COALESCE(:album, album), albumArtist = COALESCE(:albumArtist, albumArtist), updatedAt = :at WHERE rdId IN (:ids)")
-    suspend fun updateTags(ids: List<String>, title: String?, artist: String?, album: String?, albumArtist: String?, at: Long = System.currentTimeMillis()): Int
+    @Query("UPDATE downloads SET title = COALESCE(:title, title), artist = COALESCE(:artist, artist), album = COALESCE(:album, album), albumArtist = COALESCE(:albumArtist, albumArtist) WHERE rdId IN (:ids)")
+    suspend fun updateTags(ids: List<String>, title: String?, artist: String?, album: String?, albumArtist: String?): Int
 
     @Query("DELETE FROM downloads WHERE provider = 'LOCAL'")
     suspend fun deleteLocal()

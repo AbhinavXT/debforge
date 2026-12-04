@@ -137,7 +137,10 @@ internal fun TagEditDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (single != null) onSave(title, artist, album, albumArtist, cover)
+                    if (single != null) onSave(
+                        title.takeIf { it != single.displayTitle() }, artist.takeIf { it != single.artist.orEmpty() },
+                        album.takeIf { it != single.album.orEmpty() }, albumArtist.takeIf { it != single.albumArtist.orEmpty() }, cover
+                    )
                     else onSave(null, artist.ifBlank { null }, album.ifBlank { null }, albumArtist.ifBlank { null }, null)
                     onDismiss()
                 },

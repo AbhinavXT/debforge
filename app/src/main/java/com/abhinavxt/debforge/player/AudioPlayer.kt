@@ -93,7 +93,9 @@ data class AudioTrack(
     val isVideoFile: Boolean = false,
     /** Album tag (lower-cased, with the album artist) and track number of a download, for [fadeEligible]. */
     val albumKey: String? = null,
-    val trackNo: Int? = null
+    val trackNo: Int? = null,
+    /** Last-modified time of [artworkFile]: a replaced cover changes it, so image keys and caches refresh. */
+    val artworkVersion: Long = 0
 ) {
     /** The video of this item can be opened: a downloaded video file or a streamed YouTube video; never a podcast or audio file. */
     val canWatch: Boolean get() = isVideoFile || youtube != null
@@ -690,9 +692,8 @@ class AudioPlayer @Inject constructor(
     fun refreshTags(rows: List<com.abhinavxt.debforge.data.local.DownloadEntity>) {
         val p = player ?: return
         var changed = false
-        for (e in rows) {
-            val at = tracks.indexOfFirst { it.id == e.id && it.youtube == null }
-            if (at < 0) continue
+        for (e in rows) for (at in tracks.indices) {
+            if (tracks[at].id != e.id || tracks[at].youtube != null) continue
             val fresh = trackOf(context, e, tracks[at].uri)
             tracks = tracks.toMutableList().also { it[at] = fresh }
             val pos = p.currentPosition
@@ -1717,7 +1718,7 @@ class AudioPlayer @Inject constructor(
             MediaMetadata.Builder()
                 .setTitle(title)
                 .setArtist(artist)
-                .setArtworkUri(artworkFile?.toUri() ?: artworkUrl?.let { Uri.parse(it) })
+                .setArtworkUri(artworkFile?.toUri()?.buildUpon()?.appendQueryParameter("v", artworkVersion.toString())?.build() ?: artworkUrl?.let { Uri.parse(it) })
                 .build()
         )
         .build()

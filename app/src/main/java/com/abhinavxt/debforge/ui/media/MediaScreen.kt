@@ -779,7 +779,7 @@ private fun Modifier.mediaClickable(
 private fun Art(e: DownloadEntity, modifier: Modifier, tag: String) {
     val context = LocalContext.current
     // The metadata pass saves art before it sets the title, so a changed title/artist re-checks the file.
-    val file by produceState(ArtworkProbe.cachedFile(e.id), e.id, e.title, e.artist, e.updatedAt) {
+    val file by produceState(ArtworkProbe.cachedFile(e.id), e.id, e.title, e.artist, e.updatedAt, ArtworkProbe.version) {
         value = ArtworkProbe.existing(context, e.id) ?: value
     }
     val art = file

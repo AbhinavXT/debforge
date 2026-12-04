@@ -20,6 +20,12 @@ fun artworkFile(context: Context, id: String): File {
  * (memory only) for its first frame and fills them with [existing] / [key] from a background dispatcher.
  */
 object ArtworkProbe {
+    /** Bumped when a cover is replaced, so lists that read it re-check the file. */
+    var version by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+
+    fun changed() { version++ }
+
     /** An existing artwork file and its image-cache key (set explicitly so Coil never stats the file on Main). */
     class Art(val file: File, val key: String)
 
@@ -72,6 +78,7 @@ suspend fun setArtwork(context: Context, id: String, uri: Uri): Boolean = withCo
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: return@runCatching false
         saveArtwork(context, id, bitmap)
+        ArtworkProbe.changed()
         true
     }.getOrDefault(false)
 }

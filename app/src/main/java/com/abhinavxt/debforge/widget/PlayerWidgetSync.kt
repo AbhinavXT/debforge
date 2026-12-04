@@ -65,12 +65,12 @@ class PlayerWidgetSync @Inject constructor(
         if (!audio.isActive) { renderSaved(); return }
         val a = audio.state.value
         val track = a.track
-        val cached = track?.let { t -> art?.takeIf { it.first == t.id }?.second }
+        val cached = track?.let { t -> art?.takeIf { it.first == "${t.id}:${t.artworkVersion}" }?.second }
         runCatching { PlayerWidgetRenderer.push(context, stateOf(a, cached, audio.isActive && !startBlocked.value)) }
         if (track == null) { art = null; return }
         if (cached != null) return
         val bmp = loadArt(track) ?: return
-        art = track.id to bmp
+        art = "${track.id}:${track.artworkVersion}" to bmp
         val now = audio.state.value
         if (now.track?.id == track.id) {
             runCatching { PlayerWidgetRenderer.push(context, stateOf(now, bmp, audio.isActive && !startBlocked.value)) }

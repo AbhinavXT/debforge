@@ -114,10 +114,10 @@ internal fun TrackArt(track: AudioTrack, modifier: Modifier = Modifier) {
         val context = LocalContext.current
         // Disk and cache lookups happen once per artwork file, not on every recomposition.
         val artUrl = track.artworkUrl
-        val fileKey by produceState(artFile?.let { ArtworkProbe.cachedKey(it) }, artFile) {
+        val fileKey by produceState(artFile?.let { ArtworkProbe.cachedKey(it) }, artFile, track.artworkVersion) {
             value = artFile?.let { ArtworkProbe.key(it) }
         }
-        val art = remember(artFile, artUrl, fileKey) {
+        val art = remember(artFile, artUrl, fileKey, track.artworkVersion) {
             // A local file wins; a streamed YouTube track uses its thumbnail URL.
             val source: Pair<Any, String>? = artFile?.let { file -> fileKey?.let { file to it } }
                 ?: artUrl?.let { it to "art:$it" }

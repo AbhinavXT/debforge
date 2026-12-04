@@ -488,7 +488,6 @@ class MediaViewModel @Inject constructor(
         viewModelScope.launch {
             if (!tagEditor.updateTags(ids, title, artist, album, albumArtist)) return@launch
             val coverFailed = cover != null && ids.size == 1 && !tagEditor.setArtwork(ids[0], cover)
-            if (cover != null && !coverFailed) dao.updateTags(ids, null, null, null, null) // bumps updatedAt so the row's picture reloads
             audioPlayer.refreshTags(ids.mapNotNull { dao.getById(it) })
             onDone(coverFailed)
         }
