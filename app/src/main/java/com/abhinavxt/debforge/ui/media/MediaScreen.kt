@@ -84,6 +84,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -449,21 +452,37 @@ internal fun MediaContent(
                     FilterChip(state.audioList == BROWSE_ARTISTS, { lists.onPick(BROWSE_ARTISTS) }, { Text(stringResource(R.string.media_browse_artists)) })
                     FilterChip(state.audioList == BROWSE_ALBUMS, { lists.onPick(BROWSE_ALBUMS) }, { Text(stringResource(R.string.media_browse_albums)) })
                     FilterChip(state.audioList == "fav", { lists.onPick("fav") }, { Text(stringResource(R.string.media_list_favourites)) })
-                    state.smartLists.forEach { id ->
-                        val label = when (id) {
-                            SMART_MOST -> R.string.media_list_most_played
-                            SMART_RECENT -> R.string.media_list_recently_added
-                            else -> R.string.media_list_never_played
-                        }
-                        FilterChip(state.audioList == id, { lists.onPick(id) }, { Text(stringResource(label)) })
+                    var showLists by remember { mutableStateOf(false) }
+                    fun smartLabel(id: String) = when (id) {
+                        SMART_MOST -> R.string.media_list_most_played
+                        SMART_RECENT -> R.string.media_list_recently_added
+                        else -> R.string.media_list_never_played
                     }
-                    state.lists.playlists.forEach { p ->
-                        FilterChip(state.audioList == p.id, { lists.onPick(p.id) }, { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                    }
+                    val smartPick = state.audioList?.takeIf { it in state.smartLists }
                     FilterChip(
-                        false, { nameFor = null to emptyList() }, { Text(stringResource(R.string.media_new_playlist)) },
-                        leadingIcon = { Icon(Icons.Rounded.Add, null) }
+                        smartPick != null || pickedList != null, { showLists = true },
+                        {
+                            Text(
+                                smartPick?.let { stringResource(smartLabel(it)) } ?: pickedList?.name ?: stringResource(R.string.yt_type_playlists),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     )
+                    if (showLists) ModalBottomSheet(onDismissRequest = { showLists = false }) {
+                        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                            state.smartLists.forEach { id ->
+                                ListPickRow(stringResource(smartLabel(id)), state.audioList == id) { showLists = false; lists.onPick(id) }
+                            }
+                            state.lists.playlists.forEach { p ->
+                                ListPickRow(p.name, state.audioList == p.id) { showLists = false; lists.onPick(p.id) }
+                            }
+                            ListItem(
+                                headlineContent = { Text(stringResource(R.string.media_new_playlist)) },
+                                leadingContent = { Icon(Icons.Rounded.Add, null) },
+                                modifier = Modifier.clickable { showLists = false; nameFor = null to emptyList() }
+                            )
+                        }
+                    }
                     val importM3u = androidx.activity.compose.rememberLauncherForActivityResult(
                         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
                     ) { uri -> if (uri != null) lists.onImport(uri) }
@@ -1190,3 +1209,13 @@ private fun PreviewHost(s: MediaUiState, playingId: String? = null) = DebforgeTh
 @Preview(showBackground = true, heightDp = 700) @Composable private fun AudioPreview() = PreviewHost(previewState(FileKind.Audio), "3")
 @Preview(showBackground = true, heightDp = 700) @Composable private fun FilesPreview() = PreviewHost(previewState(FileKind.File))
 @Preview(showBackground = true, heightDp = 700) @Composable private fun EmptyPreview() = PreviewHost(previewState(FileKind.Video, empty = true))
+
+@Composable
+private fun ListPickRow(label: String, picked: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    ListItem(
+        headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        trailingContent = if (picked) ({ Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) }) else null,
+        modifier = Modifier.focusRing(source, RoundedCornerShape(12.dp)).clickable(source, null, onClick = onClick)
+    )
+}
