@@ -1,0 +1,8 @@
+• Android Auto: browse and play your music, playlists and podcasts in the car
+• Equalizer and bass boost for audio
+• Smart playlists: most played, recently added and never played
+• Save the queue as a playlist
+• Edit title, artist, album and cover of downloaded songs
+• Download button in the full player
+• Real frame thumbnails for downloaded movies and shows
+• Smoother scrolling in followed channel lists
