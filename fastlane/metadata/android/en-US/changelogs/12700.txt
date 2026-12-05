@@ -1,0 +1,8 @@
+• Up next keeps up to 5 related tracks for YouTube audio, downloaded YouTube audio included
+• Play as audio starts a fresh queue
+• Media: Video, Audio and Files each keep their own search
+• Playlists open in their own list instead of one long chip row
+• Recent YouTube searches show under the search field
+• No more "pasted from your clipboard" notice on every app open
+• Continue watching cards no longer cut off text
+• Mini player artist name no longer opens the channel
