@@ -638,7 +638,6 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
                 onClose = shell.audio::clear,
                 onWatch = { shell.watchVideo() },
                 watchBusy = watchBusy,
-                onChannel = openChannel,
                 modifier = Modifier.onFocusChanged { if (it.hasFocus) miniHasFocus = true },
                 sharedScope = if (sharedMotion) sharedScope else null,
                 expanded = nowPlaying,

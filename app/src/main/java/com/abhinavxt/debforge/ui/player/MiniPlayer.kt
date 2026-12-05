@@ -101,7 +101,6 @@ import androidx.compose.ui.layout.ContentScale
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.player.AudioState
 import com.abhinavxt.debforge.player.AudioTrack
-import com.abhinavxt.debforge.ui.components.channelLink
 import com.abhinavxt.debforge.ui.components.GeneratedArt
 import com.abhinavxt.debforge.ui.theme.DebforgeTheme
 
@@ -232,8 +231,6 @@ fun MiniPlayer(
     /** Continues this item as video; the button shows only when the track can be watched. */
     onWatch: (() -> Unit)? = null,
     watchBusy: Boolean = false,
-    /** Opens the artist's channel page: (name, url). Only offered for a track that has a channel url. */
-    onChannel: (String, String) -> Unit = { _, _ -> },
     /** The shared transition scope; null when no shared transition runs. */
     sharedScope: SharedTransitionScope? = null,
     /** True while the full player is open: the artwork then lives there and this slot stays empty. */
@@ -248,8 +245,6 @@ fun MiniPlayer(
     // The row is a focus target around the buttons; arrows do not enter it on their own, so route them.
     val rowFocus = expandFocus ?: remember { FocusRequester() }
     val toggleFocus = remember { FocusRequester() }
-    val linkFocus = remember { FocusRequester() }
-    val hasLink = !track.artist.isNullOrBlank() && track.artistUrl != null
     // Swiping the bar away to either side stops playback and clears the queue. The offset is our own
     // Animatable, so it is never NaN (a fresh Material swipe state is until its anchors are set).
     // Live drag position is plain state so each delta is visible to onDragStopped at once; the Animatable only settles.
@@ -361,7 +356,7 @@ fun MiniPlayer(
             Row(
                 Modifier.fillMaxWidth().height(60.dp)
                     .focusRequester(rowFocus)
-                    .focusProperties { right = if (hasLink) linkFocus else toggleFocus }
+                    .focusProperties { right = toggleFocus }
                     .clickable(interactionSource = barSource, indication = androidx.compose.material3.ripple(), onClickLabel = expandLabel, onClick = onExpand)
                     .padding(start = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -383,18 +378,16 @@ fun MiniPlayer(
                 Crossfade(track, Modifier.weight(1f), label = "track") { t ->
                     Column {
                         Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        val artistUrl = t.artistUrl?.takeIf { !t.artist.isNullOrBlank() }
                         Text(
                             t.artist ?: stringResource(R.string.audio_unknown_artist),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = if (artistUrl != null && t.artist != null) Modifier.channelLink(stringResource(R.string.yt_open_channel, t.artist), focusRequester = linkFocus, focusOrder = { left = rowFocus; right = toggleFocus }) { onChannel(t.artist, artistUrl) } else Modifier
+                            maxLines = 1, overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 val s1 = remember { MutableInteractionSource() }
-                IconButton(onToggle, Modifier.size(48.dp).focusRequester(toggleFocus).focusProperties { left = if (hasLink) linkFocus else rowFocus }.focusRing(s1, RoundedCornerShape(24.dp)), interactionSource = s1) {
+                IconButton(onToggle, Modifier.size(48.dp).focusRequester(toggleFocus).focusProperties { left = rowFocus }.focusRing(s1, RoundedCornerShape(24.dp)), interactionSource = s1) {
                     PlayPauseIcon(state.isPlaying)
                 }
                 if (onWatch != null && track.canWatch) WatchVideoButton(watchBusy, onWatch)
