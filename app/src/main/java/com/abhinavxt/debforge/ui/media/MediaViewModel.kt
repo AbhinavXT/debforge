@@ -170,7 +170,9 @@ class MediaViewModel @Inject constructor(
     history: com.abhinavxt.debforge.data.history.PlayHistory
 ) : ViewModel() {
 
-    private data class Ui(val query: String, val sort: SortOrder, val kind: FileKind, val selected: Set<String>, val audioList: String? = null, val openGroup: String? = null)
+    private data class Ui(val queries: Map<FileKind, String>, val sort: SortOrder, val kind: FileKind, val selected: Set<String>, val audioList: String? = null, val openGroup: String? = null) {
+        val query get() = queries[kind].orEmpty()
+    }
 
     init {
         // Pick up files added to the folder since the last scan (at most every 30 s).
@@ -194,7 +196,7 @@ class MediaViewModel @Inject constructor(
         }
     }
 
-    private val ui = MutableStateFlow(Ui("", SortOrder.DATE_DESC, FileKind.Video, emptySet()))
+    private val ui = MutableStateFlow(Ui(emptyMap(), SortOrder.DATE_DESC, FileKind.Video, emptySet()))
 
     /** Settings: DebForge's player, or the "open with" chooser. */
     val useInternalPlayer: StateFlow<Boolean> = settings.internalPlayerFlow
@@ -240,9 +242,10 @@ class MediaViewModel @Inject constructor(
     private val listsAndRoot = combine(audioLists.state, settings.downloadDirFlow, audioPlays) { l, r, p -> Triple(l, r, p) }
 
     val state: StateFlow<MediaUiState> = combine(completed, ui, activeSummary, listsAndRoot, ytDownloads) { rows, u, active, (lists, root, plays), ytDl ->
-        val q = u.query.trim()
+        val audioQuery = u.queries[FileKind.Audio].orEmpty()
         val byKind = rows.groupBy { it.kind }
         val shown = FileKind.entries.associateWith { kind ->
+            val q = u.queries[kind].orEmpty().trim()
             byKind[kind].orEmpty()
                 .filter { q.isEmpty() || it.title.contains(q, true) || it.entity.filename.contains(q, true) || it.entity.artist?.contains(q, true) == true }
                 .sortedWith(comparator(u.sort))
@@ -252,7 +255,7 @@ class MediaViewModel @Inject constructor(
         // Browse picks group every audio row (not only the matching ones): a folder or artist name can match the query.
         val browse = browseModeOf(u.audioList)?.let {
             val all = byKind[FileKind.Audio].orEmpty().sortedWith(comparator(u.sort)).map { r -> r.entity }
-            browseView(all, u.audioList, u.openGroup, root, u.query)
+            browseView(all, u.audioList, u.openGroup, root, audioQuery)
         }
         // The open group emptied: forget it, so it doesn't reopen by itself when files with that key return.
         if (browse != null && u.openGroup != null && browse.open == null) {
@@ -268,7 +271,7 @@ class MediaViewModel @Inject constructor(
         val typed = u.audioList?.let { pick -> lists.typedPlaylists().firstOrNull { it.id == pick } }
         val playlistRows = typed?.let {
             val locals = YouTubeLocals.of(rows.map { r -> r.entity })
-            playlistRows(it.entries, shown[FileKind.Audio].orEmpty().associateBy { e -> e.id }, lists.ytMeta, locals, u.query)
+            playlistRows(it.entries, shown[FileKind.Audio].orEmpty().associateBy { e -> e.id }, lists.ytMeta, locals, audioQuery)
         }
         val toDownload = typed?.let { youTubeToDownload(it.entries, ytDl) }.orEmpty()
         MediaUiState(view, rows.size, u.query, u.sort, u.kind, selected, active, u.audioList, lists, audioMatching, true, playlistRows, toDownload, browse?.groups, browse?.open, smart)
@@ -283,7 +286,7 @@ class MediaViewModel @Inject constructor(
         SortOrder.SIZE_ASC -> compareBy { it.entity.filesize }
     }
 
-    fun setQuery(q: String) = ui.update { it.copy(query = q) }
+    fun setQuery(q: String) = ui.update { it.copy(queries = it.queries + (it.kind to q)) }
     fun setSort(s: SortOrder) = ui.update { it.copy(sort = s) }
     /** Selection belongs to one segment, so switching drops it. */
     fun setKind(k: FileKind) = ui.update { it.copy(kind = k, selected = emptySet(), openGroup = null) }
