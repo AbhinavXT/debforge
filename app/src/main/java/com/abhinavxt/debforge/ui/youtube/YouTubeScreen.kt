@@ -211,7 +211,7 @@ fun YouTubeScreen(
     // Android only lets the focused window read the clipboard, so read when focus arrives, and again on tapping Paste.
     var clip by remember { mutableStateOf<String?>(null) }
     val focused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(focused) { if (focused) clip = readClipLink(context) }
+    LaunchedEffect(focused) { if (focused) clip = peekClipLink(context) }
     val scope = rememberCoroutineScope()
     val folderPrompt by viewModel.folderPrompt.collectAsStateWithLifecycle()
     val pickFolder = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -387,6 +387,22 @@ fun YouTubeScreen(
     }
 }
 
+private var peekedStamp = -1L
+private var peekedLink: String? = null
+
+/** On focus: the description is readable without Android's "pasted from clipboard" notice; the content is read once per new clip. */
+private fun peekClipLink(context: Context): String? = runCatching {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val desc = cm.primaryClipDescription ?: return@runCatching null
+    if (!desc.hasMimeType("text/*")) return@runCatching null
+    if (android.os.Build.VERSION.SDK_INT >= 33 && desc.extras?.getBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE) == true) return@runCatching null
+    if (desc.timestamp != peekedStamp) {
+        peekedLink = readClipLink(context)
+        peekedStamp = desc.timestamp
+    }
+    peekedLink
+}.getOrNull()
+
 private fun readClipLink(context: Context): String? = runCatching {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
@@ -457,7 +473,7 @@ internal fun YouTubeContent(
         when (state) {
             YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew, hasChannels, onOpenChannels)
             YouTubeUi.Resolving -> Skeleton()
-            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, resultsList, onDownloadResult, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
+            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, recent, onRemoveRecent, onClearRecent, resultsList, onDownloadResult, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
             is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview)
             is YouTubeUi.Playlist -> PlaylistState(state, onReset, onToggle, onSelectAll, onQuality, onDownloadPlaylist, onCancelBatch, onChannel)
             is YouTubeUi.Error -> MessageState(
@@ -489,6 +505,33 @@ private fun errorText(k: YouTubeErrorKind) = when (k) {
     YouTubeErrorKind.UNAVAILABLE -> R.string.yt_err_unavailable
     YouTubeErrorKind.NETWORK -> R.string.yt_err_network
     YouTubeErrorKind.GENERIC -> R.string.yt_err_generic
+}
+
+/** The search field with the recent searches dropping down under it while focus is anywhere in this group (field or list). */
+@Composable
+private fun FieldWithRecent(
+    input: String,
+    onInput: (String) -> Unit,
+    onSubmit: (String) -> Unit,
+    onPaste: () -> Unit,
+    focus: FocusRequester,
+    recent: List<String>,
+    onRemoveRecent: (String) -> Unit,
+    onClearRecent: () -> Unit,
+    down: FocusRequester = FocusRequester.Default,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    var groupFocused by remember { mutableStateOf(false) }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    val matches = remember(recent, input) { if (input.isBlank()) recent else recent.filter { it.contains(input, ignoreCase = true) } }
+    val showRecent = groupFocused && matches.isNotEmpty()
+    androidx.activity.compose.BackHandler(showRecent) { focusManager.clearFocus() }
+    Column(Modifier.onFocusChanged { groupFocused = it.hasFocus }) {
+        LinkOrSearchField(input, onInput, onSubmit, onPaste, focus, if (showRecent) FocusRequester.Default else down)
+        if (showRecent) {
+            RecentSearches(matches, onRun = { keyboard?.hide(); focusManager.clearFocus(); onSubmit(it) }, onRemove = onRemoveRecent, onClear = onClearRecent)
+        }
+    }
 }
 
 @Composable
@@ -549,6 +592,9 @@ private fun ResultsState(
     onChannel: (String, String) -> Unit,
     onLoadMore: () -> Unit,
     onFilters: (YouTubeFilters) -> Unit,
+    recent: List<String>,
+    onRemoveRecent: (String) -> Unit,
+    onClearRecent: () -> Unit,
     listState: LazyListState,
     onDownload: (YouTubeSearchResult) -> Unit,
     streamingUrl: String?,
@@ -603,7 +649,7 @@ private fun ResultsState(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        item { LinkOrSearchField(input, onInput, onSubmit, onPaste, focus, down = if (r.channelUrl != null) followFocus else chipFocus) }
+        item { FieldWithRecent(input, onInput, onSubmit, onPaste, focus, recent, onRemoveRecent, onClearRecent, down = if (r.channelUrl != null) followFocus else chipFocus) }
         if (showFilters) item { SearchFilterRow(r.filters, onFilters, chipFocus) }
         if (r.channelUrl != null) {
             item {
@@ -911,7 +957,7 @@ private fun EmptyState(
             .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        LinkOrSearchField(input, onInput, onSubmit, onPaste, focus)
+        FieldWithRecent(input, onInput, onSubmit, onPaste, focus, recent, onRemoveRecent, onClearRecent)
         if (clipLink != null) {
             AssistChip(
                 onClick = { keyboard?.hide(); onSubmit(clipLink) },
@@ -920,31 +966,18 @@ private fun EmptyState(
                 modifier = Modifier.heightIn(min = 48.dp),
             )
         }
-        // New uploads sit above the recent searches, which can fill the screen.
         if (newItems.isNotEmpty()) NewRow(newItems, onNew, onMarkAllSeen, onDismissNew, hasChannels, onOpenChannels)
         else if (caughtUp) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.yt_new_caught_up), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
             ChannelsButton(onOpenChannels)
         }
         else if (hasChannels) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ChannelsButton(onOpenChannels) }
-        val shown = recent.take(RECENT_SHOWN)
-        if (shown.isNotEmpty()) {
-            // The sentence stays above, shorter: the list below is what this screen is for once there is one.
-            MessageState(
-                icon = Icons.Rounded.PlayCircle,
-                title = stringResource(R.string.yt_empty_title),
-                body = stringResource(R.string.yt_empty_body),
-                modifier = Modifier.heightIn(min = 0.dp),
-            )
-            RecentSearches(shown, onRun = { keyboard?.hide(); onSubmit(it) }, onRemove = onRemoveRecent, onClear = onClearRecent)
-        } else {
-            MessageState(
-                icon = Icons.Rounded.PlayCircle,
-                title = stringResource(R.string.yt_empty_title),
-                body = stringResource(R.string.yt_empty_body),
-                modifier = Modifier.heightIn(min = if (trending.isEmpty()) 280.dp else 160.dp),
-            )
-        }
+        MessageState(
+            icon = Icons.Rounded.PlayCircle,
+            title = stringResource(R.string.yt_empty_title),
+            body = stringResource(R.string.yt_empty_body),
+            modifier = Modifier.heightIn(min = if (trending.isEmpty()) 280.dp else 160.dp),
+        )
         if (trending.isNotEmpty()) {
             Text(stringResource(R.string.yt_trending), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -958,8 +991,6 @@ private fun EmptyState(
         }
     }
 }
-
-private const val RECENT_SHOWN = 6
 
 /** Unseen uploads from followed channels: a header with "Mark all seen" above tiles that scroll sideways. */
 @Composable
@@ -1013,7 +1044,7 @@ private fun NewRow(items: List<NewFeedItem>, onOpen: (NewFeedItem) -> Unit, onMa
     }
 }
 
-/** The user's last YouTube searches on the empty screen: tap to run one again, remove one, or clear all. */
+/** The user's YouTube searches under the field (about 4 rows, then scrolls): tap to run one again, remove one, or clear all. */
 @Composable
 private fun RecentSearches(recent: List<String>, onRun: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
     Column {
@@ -1025,7 +1056,7 @@ private fun RecentSearches(recent: List<String>, onRun: (String) -> Unit, onRemo
             )
             TextButton(onClick = onClear) { Text(stringResource(R.string.search_clear_recent)) }
         }
-        recent.forEach { q ->
+        LazyColumn(Modifier.heightIn(max = 192.dp)) { items(recent, key = { it }) { q ->
             val source = remember { MutableInteractionSource() }
             Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RowShape).focusRing(source, RowShape)) {
                 Row(
@@ -1048,7 +1079,7 @@ private fun RecentSearches(recent: List<String>, onRun: (String) -> Unit, onRemo
                     }
                 }
             }
-        }
+        } }
     }
 }
 
