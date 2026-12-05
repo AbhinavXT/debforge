@@ -10,6 +10,7 @@ import com.abhinavxt.debforge.data.subscriptions.SubscriptionEntity
 import com.abhinavxt.debforge.domain.DirectLinkParser
 import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.FileKind
+import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.domain.kindOf
 import com.abhinavxt.debforge.download.LocalFiles
 import com.abhinavxt.debforge.download.artworkFile
@@ -36,7 +37,7 @@ internal fun trackOf(context: Context, e: DownloadEntity, uri: Uri) =
     AudioTrack(e.id, uri, e.displayTitle(), e.artist?.takeIf { it.isNotBlank() }, artworkFile(context, e.id).takeIf { it.exists() },
         isVideoFile = kindOf(e.filename) == FileKind.Video,
         albumKey = e.album?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { it + "\u0000" + (e.albumArtist?.takeIf { it.isNotBlank() } ?: e.artist).orEmpty().trim().lowercase() },
-        trackNo = e.trackNo, artworkVersion = artworkFile(context, e.id).lastModified())
+        trackNo = e.trackNo, sourceVideoId = YouTubeLinks.parseSourceRef(e.sourceRef)?.videoId, artworkVersion = artworkFile(context, e.id).lastModified())
 
 /** Where the tapped item ([tappedId]) is in [tracks] after unplayable files were skipped; the first one if it is gone. */
 internal fun startIndexOf(tracks: List<AudioTrack>, tappedId: String?): Int =

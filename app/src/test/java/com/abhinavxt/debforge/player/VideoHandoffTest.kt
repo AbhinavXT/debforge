@@ -32,15 +32,15 @@ class VideoHandoffTest {
         assertEquals(HandoffPlan.JumpTo(0), handoffPlan(q, 0, file("a", video = true)))
     }
 
-    @Test fun otherItemIsInsertedRightAfterTheCurrentOne() {
+    @Test fun otherItemStartsAFreshQueue() {
         val q = listOf(file("a"), file("b"), file("c"))
-        assertEquals(HandoffPlan.InsertAt(2), handoffPlan(q, 1, file("x", video = true)))
-        assertEquals(HandoffPlan.InsertAt(3), handoffPlan(q, 2, yt("vid")))
+        assertEquals(HandoffPlan.StartNew, handoffPlan(q, 1, file("x", video = true)))
+        assertEquals(HandoffPlan.StartNew, handoffPlan(q, 2, yt("vid")))
     }
 
-    @Test fun itemQueuedElsewhereIsJumpedToNotDuplicated() {
+    @Test fun itemQueuedElsewhereStartsAFreshQueue() {
         val q = listOf(file("a"), yt("vid"), file("b"))
-        assertEquals(HandoffPlan.JumpTo(1), handoffPlan(q, 2, yt("vid")))
+        assertEquals(HandoffPlan.StartNew, handoffPlan(q, 2, yt("vid")))
     }
 
     @Test fun emptyQueueStartsAOneItemQueue() {
@@ -48,7 +48,7 @@ class VideoHandoffTest {
     }
 
     @Test fun staleCurrentIndexIsClamped() {
-        assertEquals(HandoffPlan.InsertAt(2), handoffPlan(listOf(file("a"), file("b")), 9, file("x")))
+        assertEquals(HandoffPlan.StartNew, handoffPlan(listOf(file("a"), file("b")), 9, file("x")))
     }
 
     @Test fun canWatchOnlyForVideoFilesAndYouTube() {

@@ -48,18 +48,18 @@ class VideoStartTest {
     private fun file(id: String) = AudioTrack(id, Uri.parse("file:///$id"), id, null, null)
     private fun stream(v: String) = lazyYouTubeTrack(v, YouTubeMeta("t", "c", 1))
 
-    @Test fun streamHandoffJumpsToTheLocalDownloadOfTheSameVideo() {
+    @Test fun streamHandoffStartsFreshEvenWhenItsDownloadIsQueued() {
         val q = listOf(file("a"), file("dl1"), file("b"))
-        assertEquals(HandoffPlan.JumpTo(1), handoffPlan(q, 0, stream("vid"), localId = "dl1", videoId = "vid"))
+        assertEquals(HandoffPlan.StartNew, handoffPlan(q, 0, stream("vid"), localId = "dl1", videoId = "vid"))
     }
 
-    @Test fun localDownloadHandoffJumpsToTheQueuedStreamOfTheSameVideo() {
+    @Test fun localDownloadHandoffStartsFreshEvenWhenItsStreamIsQueued() {
         val q = listOf(file("a"), stream("vid"))
-        assertEquals(HandoffPlan.JumpTo(1), handoffPlan(q, 0, file("dl1"), videoId = "vid"))
+        assertEquals(HandoffPlan.StartNew, handoffPlan(q, 0, file("dl1"), videoId = "vid"))
     }
 
     @Test fun unrelatedVideoIsStillInsertedAfterCurrent() {
         val q = listOf(file("a"), file("dl1"))
-        assertEquals(HandoffPlan.InsertAt(1), handoffPlan(q, 0, stream("other"), localId = "dl9", videoId = "other"))
+        assertEquals(HandoffPlan.StartNew, handoffPlan(q, 0, stream("other"), localId = "dl9", videoId = "other"))
     }
 }

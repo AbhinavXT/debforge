@@ -40,11 +40,9 @@ fun preferredVideoDownload(rows: List<YouTubeDownloadRow>, videoId: String): Str
 
 /** What a video handing over to audio does to the queue. */
 sealed interface HandoffPlan {
-    /** The item is already queued at [index]: seek there. */
+    /** The item is the current one at [index]: just seek. */
     data class JumpTo(val index: Int) : HandoffPlan
-    /** Insert the item at [index], right after the current one. */
-    data class InsertAt(val index: Int) : HandoffPlan
-    /** Nothing is queued: a one-item queue. */
+    /** Anything else: a fresh one-item queue (the old one is replaced). */
     object StartNew : HandoffPlan
 }
 
@@ -67,9 +65,7 @@ fun handoffPlan(
         (videoId != null && q.youtube?.videoId == videoId)
     val cur = current.coerceIn(queue.indices)
     if (same(queue[cur])) return HandoffPlan.JumpTo(cur)
-    val at = queue.indexOfFirst { same(it) }
-    if (at >= 0) return HandoffPlan.JumpTo(at)
-    return HandoffPlan.InsertAt(cur + 1)
+    return HandoffPlan.StartNew // anything else replaces the queue, so autoplay can fill it
 }
 
 /** Whether the resume-spot seek on reaching [mediaId] is skipped: it is the item a handoff just placed at its own position. */
@@ -147,6 +143,20 @@ fun orderWithPlayNext(order: List<Int>, current: Int, at: Int): List<Int> {
 fun orderWithAppend(order: List<Int>, at: Int): List<Int> =
     order.map { if (it >= at) it + 1 else it } + at
 
+/**
+ * Where an explicit add goes: before the trailing run of [autoplayIds] in [ids] (play order), else the end; never
+ * before [minIndex] (just after the current item, so it cannot land behind the playhead).
+ */
+fun insertIndexBeforeAutoplay(ids: List<String>, autoplayIds: Set<String>, minIndex: Int = 0): Int {
+    var i = ids.size
+    while (i > 0 && ids[i - 1] in autoplayIds) i--
+    return maxOf(i, minIndex.coerceAtMost(ids.size))
+}
+
+/** [orderWithAppend], but the new item plays at position [pos] of the play order instead of last. */
+fun orderWithInsertAt(order: List<Int>, at: Int, pos: Int): List<Int> =
+    order.map { if (it >= at) it + 1 else it }.toMutableList().also { it.add(pos, at) }
+
 /** True when a YouTube video is already queued, as a stream ([ytaudio] id) or as its download, whichever [builtId] is. */
 fun youTubeAlreadyQueued(queueIds: Collection<String>, videoId: String, builtId: String): Boolean =
     builtId in queueIds || YouTubeStreaming.streamPositionKey(videoId, audioOnly = true) in queueIds
@@ -170,6 +180,9 @@ class InFlight<K : Any, V> {
     fun cancelAll() { map.values.forEach { it.cancel() }; map.clear() }
 }
 
+/** How many items autoplay keeps queued after the current one. */
+const val AUTOPLAY_AHEAD = 5
+
 /**
  * The related video autoplay appends: the first of [related] that was not played this session, is not queued, and is
  * not live (a live stream reports no duration). Null when nothing fits.
@@ -191,11 +204,11 @@ fun pickAutoplayMarked(related: List<YouTubeSearchResult>, playedThisSession: Mu
 }
 
 /**
- * Whether reaching the current item should append a related video: the item is the last in play order and streams
+ * Whether reaching the current item should append a related video: fewer than [AUTOPLAY_AHEAD] items follow it in play order and it streams
  * from YouTube, repeat is off, the setting is on, and a sleep timer set for the end of the track is not armed.
  */
-fun shouldAutoplay(isLastInOrder: Boolean, isYouTube: Boolean, repeat: AudioRepeat, enabled: Boolean, sleepAtEnd: Boolean): Boolean =
-    enabled && isLastInOrder && isYouTube && repeat == AudioRepeat.OFF && !sleepAtEnd
+fun shouldAutoplay(remainingAfterCurrent: Int, isYouTube: Boolean, repeat: AudioRepeat, enabled: Boolean, sleepAtEnd: Boolean): Boolean =
+    enabled && remainingAfterCurrent < AUTOPLAY_AHEAD && isYouTube && repeat == AudioRepeat.OFF && !sleepAtEnd
 
 /** What [AudioPlayer.parkForVideo] does: nothing, only stop a pending activation, or park the playing queue. */
 enum class ParkAction { NONE, CANCEL_ACTIVATION, PARK }

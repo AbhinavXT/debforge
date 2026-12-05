@@ -95,8 +95,13 @@ data class AudioTrack(
     val albumKey: String? = null,
     val trackNo: Int? = null,
     /** Last-modified time of [artworkFile]: a replaced cover changes it, so image keys and caches refresh. */
-    val artworkVersion: Long = 0
+    val artworkVersion: Long = 0,
+    /** The YouTube video a downloaded file came from: autoplay continues from it like from a stream. */
+    val sourceVideoId: String? = null
 ) {
+    /** The YouTube video this item is, streamed or downloaded. */
+    val videoId: String? get() = youtube?.videoId ?: sourceVideoId
+
     /** The video of this item can be opened: a downloaded video file or a streamed YouTube video; never a podcast or audio file. */
     val canWatch: Boolean get() = isVideoFile || youtube != null
 
@@ -524,19 +529,27 @@ class AudioPlayer @Inject constructor(
         if (on) maybeAutoplay()
     }
 
-    private fun isLastInOrder(p: ExoPlayer): Boolean {
+    /** Items after the current one in play order (repeat off, shuffle respected). */
+    private fun remainingAfterCurrent(p: ExoPlayer): Int {
         val tl = p.currentTimeline
-        if (tl.windowCount != tracks.size) return false
-        return tl.getNextWindowIndex(p.currentMediaItemIndex, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled) == C.INDEX_UNSET
+        if (tl.windowCount != tracks.size) return AUTOPLAY_AHEAD
+        var n = 0
+        var i = p.currentMediaItemIndex
+        while (n < AUTOPLAY_AHEAD) {
+            i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, p.shuffleModeEnabled)
+            if (i == C.INDEX_UNSET) break
+            n++
+        }
+        return n
     }
 
     private fun maybeAutoplay() {
         val p = player ?: return
         if (restoredPending) return
         val track = tracks.getOrNull(p.currentMediaItemIndex) ?: return
-        val yt = track.youtube
-        if (yt != null) playedVideos.add(yt.videoId)
-        if (!shouldAutoplay(isLastInOrder(p), yt != null, repeatFromPlayerMode(p.repeatMode), autoplayEnabled, sleepAtEnd)) return
+        val vid = track.videoId
+        if (vid != null) playedVideos.add(vid)
+        if (!shouldAutoplay(remainingAfterCurrent(p), vid != null, repeatFromPlayerMode(p.repeatMode), autoplayEnabled, sleepAtEnd)) return
         if (autoplayFor == track.id && autoplayJob?.isActive == true) return
         autoplayJob?.cancel()
         autoplayFor = track.id
@@ -544,19 +557,27 @@ class AudioPlayer @Inject constructor(
     }
 
     private suspend fun appendAutoplay(track: AudioTrack, p: ExoPlayer) {
-        val yt = track.youtube ?: return
-        // Not cached yet: look the current item up again (shared with resolve-ahead and recovery) so its related list lands.
-        val related = relatedCache.get(yt.videoId) ?: run { refreshed(track); relatedCache.get(yt.videoId) } ?: return
+        val vid = track.videoId ?: return
+        // Not cached yet: look the item up (a stream through resolve-ahead's shared lookup, a download directly) so its related list lands.
+        val related = relatedCache.get(vid) ?: run {
+            if (track.youtube != null) refreshed(track)
+            else try { relatedCache.put(vid, youtubeResolver.resolve("https://www.youtube.com/watch?v=$vid").related) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+            relatedCache.get(vid)
+        } ?: return
         // The queue may have moved on while looking up.
         if (player !== p || tracks.getOrNull(p.currentMediaItemIndex)?.id != track.id) return
-        if (!shouldAutoplay(isLastInOrder(p), true, repeatFromPlayerMode(p.repeatMode), autoplayEnabled, sleepAtEnd)) return
-        val queued = tracks.mapNotNullTo(HashSet()) { it.youtube?.videoId }
-        val pick = pickAutoplayMarked(related, playedVideos, queued) ?: return
-        val id = YouTubeLinks.videoId(pick.url) ?: return
-        val outcome = enqueueYouTube(id, YouTubeMeta(pick.title, pick.channel, pick.durationSec.toInt()))
-        if (outcome == EnqueueOutcome.ADDED) {
-            tracks.lastOrNull()?.let { autoplayIds.add(it.id) }
-            publish()
+        val remaining = remainingAfterCurrent(p)
+        if (!shouldAutoplay(remaining, true, repeatFromPlayerMode(p.repeatMode), autoplayEnabled, sleepAtEnd)) return
+        val queued = tracks.mapNotNullTo(HashSet()) { it.videoId }
+        // The current item's related list first; when it runs dry, the last queued YouTube item's (already cached).
+        val lists = listOf(related, tracks.lastOrNull { it.videoId != null }?.videoId?.let { relatedCache.get(it) } ?: emptyList())
+        repeat(AUTOPLAY_AHEAD - remaining) {
+            // Each add suspends: stop if the queue moved on meanwhile.
+            if (player !== p || tracks.getOrNull(p.currentMediaItemIndex)?.id != track.id) return
+            val pick = lists.firstNotNullOfOrNull { pickAutoplayMarked(it, playedVideos, queued) } ?: return
+            val id = YouTubeLinks.videoId(pick.url) ?: return@repeat
+            queued.add(id)
+            enqueueYouTube(id, YouTubeMeta(pick.title, pick.channel, pick.durationSec.toInt()), beforeAutoplay = false)
         }
     }
 
@@ -731,7 +752,7 @@ class AudioPlayer @Inject constructor(
         val mode = if (p.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
         val order = if (tl.windowCount == tracks.size) playOrder(tracks.size, p.currentMediaItemIndex) { tl.getNextWindowIndex(it, mode, p.shuffleModeEnabled) }
             else tracks.indices.toList().drop(p.currentMediaItemIndex)
-        val track = nextToResolve(tracks, order)?.let { tracks[it] } ?: return
+        val track = nextToResolve(tracks, order.take(2))?.let { tracks[it] } ?: return // only the next item: links expire
         if (aheadId == track.id && aheadJob?.isActive == true) return
         aheadJob?.cancel()
         aheadId = track.id
@@ -862,8 +883,7 @@ class AudioPlayer @Inject constructor(
 
     /**
      * Plays [track] (the item a video was showing) from [startMs] at [speed]. The same item already current just seeks;
-     * one already queued is jumped to; any other is inserted right after the current item (or starts a one-item
-     * queue). A saved audio resume spot never overrides [startMs].
+     * any other replaces the queue with just this item (so autoplay fills it). A saved audio resume spot never overrides [startMs].
      */
     fun playHandoff(track: AudioTrack, startMs: Long, speed: Float) {
         playJob?.cancel()
@@ -879,7 +899,7 @@ class AudioPlayer @Inject constructor(
             var t = track
             val failure = HandoffFailure(track, startMs, speed)
             handoffId = null
-            if (planNow() !is HandoffPlan.JumpTo && !restoredPending && t.youtube != null && t.uri == Uri.EMPTY) {
+            if (planNow() !is HandoffPlan.JumpTo && t.youtube != null && t.uri == Uri.EMPTY) {
                 when (val r = refreshed(t)) {
                     is Refresh.Fresh -> t = r.track
                     Refresh.Offline -> { showOffline(); handoffFailed.tryEmit(failure); return@launch }
@@ -898,12 +918,6 @@ class AudioPlayer @Inject constructor(
                     val p = player ?: return@launch
                     if (plan.index != p.currentMediaItemIndex) { handoffId = tracks[plan.index].id; p.seekTo(plan.index, startMs.coerceAtLeast(0)) }
                     else p.seekTo(startMs.coerceAtLeast(0))
-                }
-                is HandoffPlan.InsertAt -> {
-                    val p = player ?: return@launch
-                    handoffId = t.id
-                    insertKeepingShuffle(p, plan.index, t, next = true)
-                    p.seekTo(plan.index, startMs.coerceAtLeast(0))
                 }
             }
             val p = player ?: return@launch
@@ -1123,7 +1137,7 @@ class AudioPlayer @Inject constructor(
     }
 
     /** Adds a YouTube video to the end of the queue (starts it when nothing is queued); plays the downloaded file if there is one. */
-    suspend fun enqueueYouTube(videoId: String, meta: YouTubeMeta): EnqueueOutcome = addYouTube(videoId, meta, next = false)
+    suspend fun enqueueYouTube(videoId: String, meta: YouTubeMeta, beforeAutoplay: Boolean = true): EnqueueOutcome = addYouTube(videoId, meta, next = false, beforeAutoplay = beforeAutoplay)
 
     /** Like [enqueueYouTube], but right after the current item. */
     suspend fun enqueueYouTubeNext(videoId: String, meta: YouTubeMeta): EnqueueOutcome = addYouTube(videoId, meta, next = true)
@@ -1132,18 +1146,24 @@ class AudioPlayer @Inject constructor(
      * Inserts [track] at queue index [at]. Under shuffle the player puts it at a random spot in the play order, so it
      * is placed right after the current item ([next]) or at the end of the play order instead.
      */
-    private fun insertKeepingShuffle(p: ExoPlayer, at: Int, track: AudioTrack, next: Boolean) {
+    private fun insertKeepingShuffle(p: ExoPlayer, at0: Int, track: AudioTrack, next: Boolean, beforeAutoplay: Boolean = true) {
         val current = p.currentMediaItemIndex
         val order = if (p.shuffleModeEnabled && p.mediaItemCount == tracks.size) shuffleOrderOf(p) else null
+        var at = at0
+        var pos = -1 // play-order position under shuffle; -1 = last
+        if (!next && beforeAutoplay && autoplayIds.isNotEmpty()) {
+            if (order != null) pos = insertIndexBeforeAutoplay(order.map { tracks[it].id }, autoplayIds, order.indexOf(current) + 1)
+            else at = insertIndexBeforeAutoplay(tracks.map { it.id }, autoplayIds, current + 1)
+        }
         tracks = tracks.toMutableList().also { it.add(at, track) }
         p.addMediaItem(at, track.toMediaItem())
         if (order != null && p.mediaItemCount == order.size + 1) {
-            val fixed = if (next) orderWithPlayNext(order, current, at) else orderWithAppend(order, at)
+            val fixed = if (next) orderWithPlayNext(order, current, at) else if (pos in 0 until order.size) orderWithInsertAt(order, at, pos) else orderWithAppend(order, at)
             p.setShuffleOrder(DefaultShuffleOrder(fixed.toIntArray(), System.nanoTime()))
         }
     }
 
-    private suspend fun addYouTube(videoId: String, meta: YouTubeMeta, next: Boolean): EnqueueOutcome {
+    private suspend fun addYouTube(videoId: String, meta: YouTubeMeta, next: Boolean, beforeAutoplay: Boolean = true): EnqueueOutcome {
         val entry = MixedEntry.YouTube(videoId, meta)
         val track = buildTrack(entry, localDownloadsFor(listOf(entry)))
         return withContext(Dispatchers.Main.immediate) {
@@ -1151,7 +1171,8 @@ class AudioPlayer @Inject constructor(
             if (p == null || tracks.isEmpty()) { playMixed(listOf(MixedEntry.Local(track)), 0); return@withContext EnqueueOutcome.STARTED }
             if (youTubeAlreadyQueued(tracks.map { it.id }, videoId, track.id)) return@withContext EnqueueOutcome.ALREADY_QUEUED
             val at = if (next) (p.currentMediaItemIndex + 1).coerceAtMost(tracks.size) else tracks.size
-            insertKeepingShuffle(p, at, track, next)
+            insertKeepingShuffle(p, at, track, next, beforeAutoplay)
+            if (!beforeAutoplay) autoplayIds.add(track.id) // marked before the publish that shows it
             queueChanged.value++
             publish()
             resolveAhead()
@@ -1554,6 +1575,7 @@ class AudioPlayer @Inject constructor(
         p.currentMediaItem?.mediaId?.takeIf { it != before }?.let { applyResume(it) }
         queueChanged.value++
         publish()
+        maybeAutoplay() // top Up next back up (a removed pick is in playedVideos, so it does not return)
     }
 
     private fun currentDurationMs(p: Player): Long =

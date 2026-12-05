@@ -1,12 +1,16 @@
 package com.abhinavxt.debforge.player
 
+import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.domain.YouTubeSearchResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class AutoplayTest {
     private fun r(id: String, dur: Long = 200) =
         YouTubeSearchResult("https://www.youtube.com/watch?v=$id", "t$id", "ch", dur, null)
@@ -37,21 +41,21 @@ class AutoplayTest {
     }
 
     @Test fun triggersOnLastYouTubeItemWithRepeatOff() {
-        assertTrue(shouldAutoplay(true, true, AudioRepeat.OFF, true, false))
+        assertTrue(shouldAutoplay(0, true, AudioRepeat.OFF, true, false))
     }
 
-    @Test fun noTriggerWhenNotLast() = assertFalse(shouldAutoplay(false, true, AudioRepeat.OFF, true, false))
+    @Test fun noTriggerWhenNotLast() = assertFalse(shouldAutoplay(AUTOPLAY_AHEAD, true, AudioRepeat.OFF, true, false))
 
     @Test fun noTriggerWithRepeatAllOrOne() {
-        assertFalse(shouldAutoplay(true, true, AudioRepeat.ALL, true, false))
-        assertFalse(shouldAutoplay(true, true, AudioRepeat.ONE, true, false))
+        assertFalse(shouldAutoplay(0, true, AudioRepeat.ALL, true, false))
+        assertFalse(shouldAutoplay(0, true, AudioRepeat.ONE, true, false))
     }
 
-    @Test fun noTriggerWhenSettingOff() = assertFalse(shouldAutoplay(true, true, AudioRepeat.OFF, false, false))
+    @Test fun noTriggerWhenSettingOff() = assertFalse(shouldAutoplay(0, true, AudioRepeat.OFF, false, false))
 
-    @Test fun noTriggerWhenSleepAtEndArmed() = assertFalse(shouldAutoplay(true, true, AudioRepeat.OFF, true, true))
+    @Test fun noTriggerWhenSleepAtEndArmed() = assertFalse(shouldAutoplay(0, true, AudioRepeat.OFF, true, true))
 
-    @Test fun noTriggerForNonYouTubeLastItem() = assertFalse(shouldAutoplay(true, false, AudioRepeat.OFF, true, false))
+    @Test fun noTriggerForNonYouTubeLastItem() = assertFalse(shouldAutoplay(0, false, AudioRepeat.OFF, true, false))
 
     @Test fun appendPutsNewItemLastInPlayOrder() {
         assertEquals(listOf(2, 0, 1, 3), orderWithAppend(listOf(2, 0, 1), 3))
@@ -70,7 +74,48 @@ class AutoplayTest {
     }
 
     @Test fun noTriggerWhenSleepCancelledOnlyAfterwards() {
-        assertFalse(shouldAutoplay(true, true, AudioRepeat.OFF, true, true))
-        assertTrue(shouldAutoplay(true, true, AudioRepeat.OFF, true, false)) // re-evaluated once the timer is off
+        assertFalse(shouldAutoplay(0, true, AudioRepeat.OFF, true, true))
+        assertTrue(shouldAutoplay(0, true, AudioRepeat.OFF, true, false)) // re-evaluated once the timer is off
+    }
+
+    @Test fun triggersWhileFewerThanFiveRemain() {
+        assertTrue(shouldAutoplay(AUTOPLAY_AHEAD - 1, true, AudioRepeat.OFF, true, false))
+        assertFalse(shouldAutoplay(AUTOPLAY_AHEAD, true, AudioRepeat.OFF, true, false))
+        assertFalse(shouldAutoplay(AUTOPLAY_AHEAD + 3, true, AudioRepeat.OFF, true, false))
+    }
+
+    @Test fun multiPickSkipsPlayedQueuedLiveAndNeverDuplicates() {
+        val related = listOf(r("aaaaaaaaaaa"), r("bbbbbbbbbbb"), r("ccccccccccc", 0), r("ddddddddddd"), r("eeeeeeeeeee"))
+        val played = HashSet(setOf("aaaaaaaaaaa"))
+        val queued = HashSet(setOf("bbbbbbbbbbb"))
+        val ids = generateSequence { pickAutoplayMarked(related, played, queued) }.take(5)
+            .map { YouTubeLinks.videoId(it.url)!!.also { id -> queued.add(id) } }.toList()
+        assertEquals(listOf("ddddddddddd", "eeeeeeeeeee"), ids)
+    }
+
+    @Test fun explicitAddGoesBeforeAutoplayTail() {
+        assertEquals(3, insertIndexBeforeAutoplay(listOf("a", "b", "c"), emptySet()))
+        assertEquals(2, insertIndexBeforeAutoplay(listOf("a", "b", "x", "y", "z"), setOf("x", "y", "z")))
+        assertEquals(5, insertIndexBeforeAutoplay(listOf("a", "x", "b", "c", "d"), setOf("x"))) // not a tail
+        assertEquals(0, insertIndexBeforeAutoplay(listOf("x"), setOf("x")))
+    }
+
+    @Test fun shuffleInsertAtPosition() {
+        assertEquals(listOf(2, 0, 3, 1), orderWithInsertAt(listOf(2, 0, 1), 3, 2))
+    }
+
+    @Test fun explicitAddNeverLandsBehindPlayhead() {
+        // [A,x1..x5] playing x3 (index 3): the tail starts at 1, but the add goes after the current item.
+        val ids = listOf("A", "x1", "x2", "x3", "x4", "x5")
+        assertEquals(4, insertIndexBeforeAutoplay(ids, setOf("x1", "x2", "x3", "x4", "x5"), 4))
+        // shuffle play order [A,x1,x2,x3,x4,x5], current x3 at position 3: not before position 4
+        assertEquals(4, insertIndexBeforeAutoplay(ids, setOf("x1", "x2", "x3", "x4", "x5"), ids.indexOf("x3") + 1))
+    }
+
+    @Test fun downloadedYouTubeFileCountsAsYouTubeForAutoplay() {
+        val t = { yt: YouTubeAudio?, src: String? -> AudioTrack("i", android.net.Uri.parse("file:///i"), "t", null, null, youtube = yt, sourceVideoId = src) }
+        assertEquals("a", t(YouTubeAudio("a", 140), null).videoId)
+        assertEquals("b", t(null, "b").videoId)
+        assertEquals(null, t(null, null).videoId)
     }
 }

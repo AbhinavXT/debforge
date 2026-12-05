@@ -676,7 +676,7 @@ private fun Queue(state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boole
     LazyColumn(modifier.fillMaxWidth()) {
         if (header != null) item { header() }
         val upNext = upNextOrder(state.order, state.index, state.repeat).filter { it in state.queue.indices }
-        val streamed = state.queue.any { it.youtube != null }
+        val streamed = state.queue.any { it.videoId != null }
         if (upNext.isNotEmpty() || streamed) item {
             Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
