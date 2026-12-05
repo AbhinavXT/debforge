@@ -179,7 +179,7 @@ fun PosterGrid(
 }
 
 /** Lets a child use the [horizontal] content padding of its parent as extra width. */
-private fun Modifier.bleedHorizontally(horizontal: androidx.compose.ui.unit.Dp): Modifier =
+internal fun Modifier.bleedHorizontally(horizontal: androidx.compose.ui.unit.Dp): Modifier =
     layout { measurable, constraints ->
         val extra = horizontal.roundToPx() * 2
         val placeable = measurable.measure(constraints.offset(horizontal = extra))

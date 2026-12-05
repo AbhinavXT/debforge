@@ -14,12 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -78,28 +72,11 @@ fun ContinueWatchingRow(
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(bottom = 8.dp)
         )
-        val listState = rememberLazyListState()
         LazyRow(
-            state = listState,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(end = 16.dp),
-            // Fade the cut-off card at the right edge instead of slicing its text mid-letter.
-            modifier = Modifier
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    if (listState.canScrollForward) {
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                0f to Color.Black,
-                                1f to Color.Transparent,
-                                startX = size.width - 32.dp.toPx(),
-                                endX = size.width
-                            ),
-                            blendMode = BlendMode.DstIn
-                        )
-                    }
-                }
+            // Both callers sit in 16dp of padding: bleed to the screen edges, cards still start at the heading.
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier = Modifier.bleedHorizontally(16.dp)
         ) {
             items(entries, key = { it.itemId }) { entry ->
                 val info = remember(entry.filename) { ReleaseNameParser.parse(entry.filename) }
@@ -194,14 +171,15 @@ private fun ContinueCard(
             style = MaterialTheme.typography.bodyMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp, start = 2.dp)
+            modifier = Modifier.padding(top = 6.dp, start = 6.dp, end = 6.dp)
         )
         val minutesLeft = ((entry.durationMs - entry.positionMs) / 60_000L).toInt().coerceAtLeast(1)
         Text(
             pluralRes(R.plurals.continue_minutes_left, minutesLeft, minutesLeft),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 2.dp)
+            // Clear of the card's rounded bottom corners, which clip the column.
+            modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
         )
     }
 }
