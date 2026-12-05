@@ -17,6 +17,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaSessionService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionError
@@ -112,6 +113,9 @@ class BackgroundPlaybackService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         BackgroundPlayback.service = this
+        setListener(object : MediaSessionService.Listener {
+            override fun onForegroundServiceStartNotAllowedException() = onForegroundRefused()
+        })
         // No attach() here: a bind alone (car, System UI, Bluetooth) must not take a stale player, or isUp would say
         // "started" and a later play would skip startForegroundService. onStartCommand attaches.
     }
@@ -135,6 +139,17 @@ class BackgroundPlaybackService : MediaLibraryService() {
             if (kept == null) library = newSession(player, open, AUDIO_SESSION_ID)
             else { kept.setSessionActivity(open); kept.player = player }
             scope.launch(job) { settings.keepPlayingSwipedFlow.collect { keepPlayingSwiped = it } }
+            // Stop (a car, Bluetooth, System UI) ends the audio as Pause after a swipe does: no foreground or stale
+            // notification left behind, and a car's unbind can then end the service. An error also idles: kept, to retry.
+            val listener = object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_IDLE && player.playerError == null) {
+                        scope.launch(job + Dispatchers.Main) { audio.parkForVideo() } // posted: not from within the player's own callback
+                    }
+                }
+            }
+            player.addListener(listener)
+            playerListener = listener
             scope.launch(job) {
                 combine(
                     settings.audioSkipSecondsFlow, settings.notificationButtonsFlow,
@@ -151,7 +166,7 @@ class BackgroundPlaybackService : MediaLibraryService() {
                 }
             }
             player.addListener(listener)
-            videoListener = listener
+            playerListener = listener
             scope.launch(job) { settings.audioSkipSecondsFlow.collect { currentSeconds = validSkipSeconds(it); applyButtons(videoButtons()) } }
         }
     }
@@ -161,8 +176,8 @@ class BackgroundPlaybackService : MediaLibraryService() {
         val player = attached ?: return
         handed?.cancel()
         handed = null
-        videoListener?.let { player.removeListener(it) }
-        videoListener = null
+        playerListener?.let { player.removeListener(it) }
+        playerListener = null
         swipeListener?.let { player.removeListener(it) }
         swipeListener = null
         keepPlayingSwiped = false
@@ -205,7 +220,7 @@ class BackgroundPlaybackService : MediaLibraryService() {
     private var handed: Job? = null
     private var isAudio = false
     @Volatile private var keepPlayingSwiped = false
-    private var videoListener: Player.Listener? = null
+    private var playerListener: Player.Listener? = null
     private var swipeListener: Player.Listener? = null
     @Volatile private var currentButtons: ImmutableList<CommandButton> = ImmutableList.of()
 
@@ -280,6 +295,17 @@ class BackgroundPlaybackService : MediaLibraryService() {
         detach()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /**
+     * Android refused the foreground start Media3 asked for when playback began. It is exempt only for a play that came
+     * from another app's controller (a car, System UI) or while the app is visible; never let audio go on unseen.
+     */
+    internal fun onForegroundRefused() {
+        val p = session?.player ?: return
+        android.util.Log.w("BackgroundPlayback", "Not allowed to start in the foreground: pausing")
+        p.pause()
+        if (isAudio) audio.parkForVideo() // as a stop: lets go of the service, so a car's unbind can end it
     }
 
     /** Set while a legacy browser (Android Auto) binds: Media3 asks for its session without saying who it is. */

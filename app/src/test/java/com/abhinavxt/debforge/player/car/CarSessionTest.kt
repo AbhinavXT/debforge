@@ -255,6 +255,8 @@ class CarSessionTest {
         browser.play()
         waitFor { audio.state.value.queue.size == 3 }
         idle()
+        // Started from the session's callback, inside the window a car's command exempts from the background start ban.
+        assertEquals(BackgroundPlaybackService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
         assertEquals(parsePlayId(second.mediaId)!!.second, audio.state.value.track?.id)
         assertTrue(lib.player is IdlePlayer) // Media3 wrote nothing; the player arrives with the service start
         control.startCommand(0, 1)
@@ -273,6 +275,39 @@ class CarSessionTest {
         assertEquals(audio.state.value.queue.map { it.id }, (0 until 3).map { exo.getMediaItemAt(it).mediaId })
         browser.release()
         idle()
+    }
+
+    @Test fun aStopWhileACarIsBoundLeavesNoForegroundOrNotification() {
+        startPlayingWhileBound()
+        val controller = MediaBrowser.Builder(app, library().token).buildAsync().await()
+        controller.stop()
+        waitFor { !service.isUp }
+        assertTrue(library().player is IdlePlayer)
+        assertTrue(shadowOf(service).isForegroundStopped)
+        assertNull(shadowOf(app.getSystemService(android.app.NotificationManager::class.java)).getNotification(1001))
+        assertTrue(shadowOf(service).isStoppedBySelf) // so the car's unbind ends it
+        controller.release()
+        idle()
+    }
+
+    @Test fun aRefusedForegroundStartPausesAndLetsGo() {
+        startPlayingWhileBound()
+        assertTrue(library().player.playWhenReady)
+        service.onForegroundRefused()
+        assertFalse(service.isUp)
+        assertTrue(library().player is IdlePlayer)
+        assertFalse(audio.state.value.isPlaying)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+    }
+
+    private fun startPlayingWhileBound() {
+        val files = List(2) { i -> File(app.filesDir, "s$i.wav").also { it.writeBytes(silence()) } }
+        control.create()
+        service.onBind(browserBind)
+        audio.play(files.map { AudioTrack(it.name, Uri.fromFile(it), it.name, null, null) }, 0)
+        waitFor { audio.state.value.queue.size == 2 }
+        control.startCommand(0, 1)
+        assertTrue(service.isUp)
     }
 
     @Test fun playlistsOfferOnlyNonEmptySmartLists() = runBlocking {
