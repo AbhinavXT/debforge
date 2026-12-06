@@ -29,7 +29,12 @@ class SyncBackupJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         work = scope.launch {
             try {
-                if (sync.folder != null) runCatching { sync.backUp() } // the error is recorded for the settings screen
+                if (sync.folder != null) {
+                    // The error is recorded for the settings screen. Without access, stop until a folder is chosen again.
+                    runCatching { sync.backUp() }.onFailure {
+                        if (it is SyncFolder.AccessLostException) SyncBackupJobService.sync(this@SyncBackupJobService, false)
+                    }
+                }
             } finally {
                 jobFinished(params, false)
             }

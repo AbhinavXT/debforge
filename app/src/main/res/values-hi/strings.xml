@@ -435,11 +435,26 @@
     <string name="sync_stop">बंद करें</string>
     <string name="sync_backed_up">बैकअप फ़ोल्डर में सहेजा गया।</string>
     <string name="sync_merge_no_files">फ़ोल्डर में अभी दूसरे डिवाइसों के बैकअप नहीं हैं।</string>
-    <string name="sync_merge_all_skipped">फ़ोल्डर की %1$d फ़ाइलें पढ़ी नहीं जा सकीं। वे खराब हो सकती हैं या नए संस्करण की हो सकती हैं।</string>
-    <string name="sync_merge_done">%1$d पोज़िशन, %2$d प्लेलिस्ट मर्ज हुईं।</string>
-    <string name="sync_merge_other">%1$d अन्य आइटम भी जोड़े गए (पसंदीदा, शो, चैनल, खोजें)।</string>
-    <string name="sync_merge_skipped">%1$d न पढ़ी जा सकने वाली फ़ाइलें छोड़ दी गईं।</string>
+    <string name="sync_merge_all_skipped">फ़ोल्डर की फ़ाइलें पढ़ी नहीं जा सकीं। वे खराब हो सकती हैं या नए संस्करण की हो सकती हैं।</string>
     <string name="sync_merge_failed">मर्ज नहीं हो सका: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">%1$d पोज़िशन मर्ज हुई</item>
+        <item quantity="other">%1$d पोज़िशन मर्ज हुईं</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d प्लेलिस्ट</item>
+        <item quantity="other">%1$d प्लेलिस्ट</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">%1$d अन्य आइटम भी जोड़ा गया।</item>
+        <item quantity="other">%1$d अन्य आइटम भी जोड़े गए (पसंदीदा, शो, चैनल, खोजें)।</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">%1$d न पढ़ी जा सकने वाली फ़ाइल छोड़ दी गई।</item>
+        <item quantity="other">%1$d न पढ़ी जा सकने वाली फ़ाइलें छोड़ दी गईं।</item>
+    </plurals>
+    <string name="sync_removal_note">एक डिवाइस पर कुछ हटाने से वह दूसरे डिवाइसों से नहीं हटता।</string>
+    <string name="sync_access_lost">फ़ोल्डर की पहुँच खो गई: फ़ोल्डर फिर से चुनें</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">फ़ोल्डर चुनें</string>
     <string name="set_pick_any_folder">कोई भी फ़ोल्डर चुनें…</string>

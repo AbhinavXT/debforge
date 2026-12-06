@@ -450,11 +450,30 @@
     <string name="sync_stop">Detener</string>
     <string name="sync_backed_up">Copia guardada en la carpeta.</string>
     <string name="sync_merge_no_files">Aún no hay copias de otros dispositivos en la carpeta.</string>
-    <string name="sync_merge_all_skipped">No se pudieron leer los %1$d archivos de la carpeta. Pueden estar dañados o ser de una versión más nueva.</string>
-    <string name="sync_merge_done">Se combinaron %1$d posiciones y %2$d listas.</string>
-    <string name="sync_merge_other">También se añadieron %1$d elementos más (favoritos, series, canales, búsquedas).</string>
-    <string name="sync_merge_skipped">Se omitieron %1$d archivos ilegibles.</string>
+    <string name="sync_merge_all_skipped">No se pudieron leer los archivos de la carpeta. Pueden estar dañados o ser de una versión más nueva.</string>
     <string name="sync_merge_failed">No se pudo combinar: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">Se combinó %1$d posición</item>
+        <item quantity="many">Se combinaron %1$d posiciones</item>
+        <item quantity="other">Se combinaron %1$d posiciones</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d lista</item>
+        <item quantity="many">%1$d listas</item>
+        <item quantity="other">%1$d listas</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">También se añadió %1$d elemento más.</item>
+        <item quantity="many">También se añadieron %1$d elementos más (favoritos, series, canales, búsquedas).</item>
+        <item quantity="other">También se añadieron %1$d elementos más (favoritos, series, canales, búsquedas).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">Se omitió %1$d archivo ilegible.</item>
+        <item quantity="many">Se omitieron %1$d archivos ilegibles.</item>
+        <item quantity="other">Se omitieron %1$d archivos ilegibles.</item>
+    </plurals>
+    <string name="sync_removal_note">Quitar algo en un dispositivo no lo quita en los demás.</string>
+    <string name="sync_access_lost">Se perdió el acceso a la carpeta: elígela de nuevo</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Elige una carpeta</string>
     <string name="set_pick_any_folder">Elegir cualquier carpeta…</string>

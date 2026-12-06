@@ -436,11 +436,26 @@
     <string name="sync_stop">Stop</string>
     <string name="sync_backed_up">Backup saved to the folder.</string>
     <string name="sync_merge_no_files">No backups from other devices in the folder yet.</string>
-    <string name="sync_merge_all_skipped">Couldn\'t read the %1$d files in the folder. They may be damaged or made by a newer version.</string>
-    <string name="sync_merge_done">Merged %1$d positions, %2$d playlists.</string>
-    <string name="sync_merge_other">Also added %1$d other items (favourites, shows, channels, searches).</string>
-    <string name="sync_merge_skipped">%1$d unreadable files skipped.</string>
+    <string name="sync_merge_all_skipped">Couldn\'t read the files in the folder. They may be damaged or made by a newer version.</string>
     <string name="sync_merge_failed">Couldn\'t merge: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">Merged %1$d position</item>
+        <item quantity="other">Merged %1$d positions</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">Also added %1$d other item.</item>
+        <item quantity="other">Also added %1$d other items (favourites, shows, channels, searches).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">%1$d unreadable file skipped.</item>
+        <item quantity="other">%1$d unreadable files skipped.</item>
+    </plurals>
+    <string name="sync_removal_note">Removing something on one device doesn\'t remove it on others.</string>
+    <string name="sync_access_lost">Folder access lost — choose the folder again</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Choose a folder</string>
     <string name="set_pick_any_folder">Choose any folder…</string>

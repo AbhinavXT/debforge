@@ -8,6 +8,7 @@ import com.abhinavxt.debforge.domain.ProviderId
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -48,19 +49,19 @@ class BackupManager @Inject constructor(
     )
 
     /** Builds the backup file contents. [password] non-null = include sign-ins. */
-    suspend fun export(password: CharArray?): String {
+    suspend fun export(password: CharArray?, forFolder: Boolean = false): String {
         val root = linkedMapOf<String, Any?>(
             "app" to APP,
             "format" to FORMAT,
             "created" to Instant.now().toString(),
             "version" to BuildConfig.VERSION_NAME,
-            "settings" to settings.backupValues(),
+            "settings" to settings.backupValues().let { if (forFolder) FolderSync.shareableSettings(it) else it },
             // Followed shows. Not secret; older versions ignore the key.
             "follows" to com.abhinavxt.debforge.data.follow.FollowBackup.toJson(follows.all())
         )
         // Optional sections (each "v":1); older versions ignore them. A failing one is left out.
-        runCatching { AudioListsBackup.toJson(audioLists.snapshot()) }.getOrNull()?.let { root["audioLists"] = it }
-        runCatching { HistoryBackup.toJson(history.all()) }.getOrNull()?.let { root["history"] = it }
+        runCatching { AudioListsBackup.toJson(audioLists.snapshot().let { if (forFolder) FolderSync.shareableLists(it) else it }) }.getOrNull()?.let { root["audioLists"] = it }
+        runCatching { HistoryBackup.toJson(history.all().let { if (forFolder) FolderSync.shareableHistory(it) else it }) }.getOrNull()?.let { root["history"] = it }
         runCatching { BookmarksBackup.toJson(bookmarks.all()) }.getOrNull()?.let { root["bookmarks"] = it }
         runCatching {
             SearchesBackup.toJson(SearchesBackup.Model(searchStore.all(), youtubeSearchStore.all()))
@@ -205,12 +206,12 @@ class BackupManager @Inject constructor(
     )
 
     /** Merges everything except settings and sign-ins. Each section on its own; merge only, never delete. */
-    private suspend fun mergeSections(root: Map<String, Any?>, byName: Boolean): Sections {
+    private suspend fun mergeSections(root: Map<String, Any?>, byName: Boolean, skipHistory: Boolean = false): Sections {
         val followsAdded = runCatching {
             follows.mergeFromBackup(com.abhinavxt.debforge.data.follow.FollowBackup.fromJson(root["follows"]))
         }.getOrDefault(0)
         val lists = runCatching { audioLists.mergeFromBackup(AudioListsBackup.fromJson(root["audioLists"]), byName) }.getOrNull()
-        val historyAdded = runCatching { history.mergeFromBackup(HistoryBackup.fromJson(root["history"])) }.getOrDefault(0)
+        val historyAdded = if (skipHistory) 0 else runCatching { history.mergeFromBackup(HistoryBackup.fromJson(root["history"])) }.getOrDefault(0)
         runCatching { bookmarks.mergeFromBackup(BookmarksBackup.fromJson(root["bookmarks"])) }
         val searches = SearchesBackup.fromJson(root["searches"])
         val searchesAdded = runCatching { searchStore.mergeFromBackup(searches.search) }.getOrDefault(0) +
@@ -241,12 +242,13 @@ class BackupManager @Inject constructor(
      * is damaged, or comes from a newer format is skipped.
      */
     suspend fun mergeFromFolder(files: List<String?>): FolderMerge {
+        val paused = runCatching { settings.historyPausedFlow.first() }.getOrDefault(false)
         var skipped = 0; var positions = 0; var playlists = 0; var other = 0
         for (text in files) {
             val root = text?.let { runCatching { mapAdapter.fromJson(it) }.getOrNull() }
                 ?.let { FolderSync.usableRoot(it) }
             if (root == null) { skipped++; continue }
-            val m = mergeSections(root, byName = true)
+            val m = mergeSections(root, byName = true, skipHistory = paused)
             positions += m.historyAdded
             playlists += m.lists?.playlistsChanged ?: 0
             other += (m.lists?.favouritesAdded ?: 0) + m.followsAdded + m.searchesAdded + m.subscriptionsAdded

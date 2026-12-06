@@ -435,11 +435,26 @@
     <string name="sync_stop">நிறுத்து</string>
     <string name="sync_backed_up">காப்புப்பிரதி கோப்புறையில் சேமிக்கப்பட்டது.</string>
     <string name="sync_merge_no_files">கோப்புறையில் பிற சாதனங்களின் காப்புப்பிரதிகள் இன்னும் இல்லை.</string>
-    <string name="sync_merge_all_skipped">கோப்புறையில் உள்ள %1$d கோப்புகளைப் படிக்க முடியவில்லை. அவை சேதமடைந்திருக்கலாம் அல்லது புதிய பதிப்பினுடையவையாக இருக்கலாம்.</string>
-    <string name="sync_merge_done">%1$d நிலைகள், %2$d பிளேலிஸ்ட்கள் ஒன்றிணைக்கப்பட்டன.</string>
-    <string name="sync_merge_other">மேலும் %1$d பிற உருப்படிகள் சேர்க்கப்பட்டன (பிடித்தவை, நிகழ்ச்சிகள், சேனல்கள், தேடல்கள்).</string>
-    <string name="sync_merge_skipped">படிக்க முடியாத %1$d கோப்புகள் தவிர்க்கப்பட்டன.</string>
+    <string name="sync_merge_all_skipped">கோப்புறையில் உள்ள கோப்புகளைப் படிக்க முடியவில்லை. அவை சேதமடைந்திருக்கலாம் அல்லது புதிய பதிப்பினுடையவையாக இருக்கலாம்.</string>
     <string name="sync_merge_failed">ஒன்றிணைக்க முடியவில்லை: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">%1$d நிலைகள் ஒன்றிணைக்கப்பட்டன</item>
+        <item quantity="other">%1$d நிலைகள் ஒன்றிணைக்கப்பட்டன</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d பிளேலிஸ்ட்கள்</item>
+        <item quantity="other">%1$d பிளேலிஸ்ட்கள்</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">மேலும் %1$d பிற உருப்படிகள் சேர்க்கப்பட்டன (பிடித்தவை, நிகழ்ச்சிகள், சேனல்கள், தேடல்கள்).</item>
+        <item quantity="other">மேலும் %1$d பிற உருப்படிகள் சேர்க்கப்பட்டன (பிடித்தவை, நிகழ்ச்சிகள், சேனல்கள், தேடல்கள்).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">படிக்க முடியாத %1$d கோப்புகள் தவிர்க்கப்பட்டன.</item>
+        <item quantity="other">படிக்க முடியாத %1$d கோப்புகள் தவிர்க்கப்பட்டன.</item>
+    </plurals>
+    <string name="sync_removal_note">ஒரு சாதனத்தில் ஒன்றை அகற்றினால் மற்றவற்றில் அது அகற்றப்படாது.</string>
+    <string name="sync_access_lost">கோப்புறை அணுகல் இழந்தது: கோப்புறையை மீண்டும் தேர்ந்தெடுக்கவும்</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">ஒரு கோப்புறையைத் தேர்ந்தெடு</string>
     <string name="set_pick_any_folder">எந்தக் கோப்புறையையும் தேர்ந்தெடு…</string>

@@ -8,4 +8,5 @@
     <exclude domain="file" path="datastore/debforge_token.preferences_pb" />
     <exclude domain="database" path="debforge.db" />
     <exclude domain="file" path="crash/" />
+    <exclude domain="sharedpref" path="backup_sync.xml" />
 </full-backup-content>

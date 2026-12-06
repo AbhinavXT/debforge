@@ -435,11 +435,26 @@
     <string name="sync_stop">বন্ধ করুন</string>
     <string name="sync_backed_up">ব্যাকআপ ফোল্ডারে সংরক্ষিত হয়েছে।</string>
     <string name="sync_merge_no_files">ফোল্ডারে এখনও অন্য ডিভাইসের ব্যাকআপ নেই।</string>
-    <string name="sync_merge_all_skipped">ফোল্ডারের %1$d টি ফাইল পড়া যায়নি। সেগুলো নষ্ট হতে পারে বা নতুন সংস্করণের হতে পারে।</string>
-    <string name="sync_merge_done">%1$d টি পজিশন ও %2$d টি প্লেলিস্ট মার্জ হয়েছে।</string>
-    <string name="sync_merge_other">আরও %1$d টি আইটেম যোগ হয়েছে (প্রিয়, শো, চ্যানেল, সার্চ)।</string>
-    <string name="sync_merge_skipped">%1$d টি অপঠনযোগ্য ফাইল বাদ দেওয়া হয়েছে।</string>
+    <string name="sync_merge_all_skipped">ফোল্ডারের ফাইল পড়া যায়নি। সেগুলো নষ্ট হতে পারে বা নতুন সংস্করণের হতে পারে।</string>
     <string name="sync_merge_failed">মার্জ করা যায়নি: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">%1$d টি পজিশন মার্জ হয়েছে</item>
+        <item quantity="other">%1$d টি পজিশন মার্জ হয়েছে</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d টি প্লেলিস্ট</item>
+        <item quantity="other">%1$d টি প্লেলিস্ট</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">আরও %1$d টি আইটেম যোগ হয়েছে (প্রিয়, শো, চ্যানেল, সার্চ)।</item>
+        <item quantity="other">আরও %1$d টি আইটেম যোগ হয়েছে (প্রিয়, শো, চ্যানেল, সার্চ)।</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">%1$d টি অপঠনযোগ্য ফাইল বাদ দেওয়া হয়েছে।</item>
+        <item quantity="other">%1$d টি অপঠনযোগ্য ফাইল বাদ দেওয়া হয়েছে।</item>
+    </plurals>
+    <string name="sync_removal_note">এক ডিভাইসে কিছু সরালে অন্য ডিভাইস থেকে তা সরে না।</string>
+    <string name="sync_access_lost">ফোল্ডারের অ্যাক্সেস হারিয়ে গেছে: ফোল্ডারটি আবার বেছে নিন</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">একটি ফোল্ডার বেছে নিন</string>
     <string name="set_pick_any_folder">যেকোনো ফোল্ডার বেছে নিন…</string>

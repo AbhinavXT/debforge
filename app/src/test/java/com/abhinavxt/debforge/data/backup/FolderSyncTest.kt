@@ -80,4 +80,38 @@ class FolderSyncTest {
         assertEquals(0, twice.playlistsChanged)
         assertEquals(0, twice.favouritesAdded)
     }
+
+    @Test fun onlyExactDeviceFilesAreRead() {
+        val names = listOf(
+            "debforge-a.json", "debforge-a (1).json", "debforge-a.sync-conflict-20260101-abc.json",
+            "debforge-pixel-7-a3f9.json", "debforge-.json", "debforge-me.json", "Debforge-b.json"
+        )
+        assertEquals(listOf("debforge-a.json", "debforge-pixel-7-a3f9.json"), FolderSync.otherDeviceFiles(names, "debforge-me.json"))
+    }
+
+    @Test fun linkRefsAreRecognised() {
+        listOf("https://x.com/f.mkv", "http://a/b", "dl:https://x", "magnet:?xt=1", "abc?token=1").forEach { assertEquals(it, true, FolderSync.isLinkRef(it)) }
+        listOf("dQw4w9WgXcQ", "12345|folder/file.mkv", "TORBOX:42", null).forEach { assertEquals(it, false, FolderSync.isLinkRef(it)) }
+    }
+
+    @Test fun folderHistoryDropsLocalAndLinkRows() {
+        val ok = row("ok", 10)
+        val local = row("l", 10).copy(origin = "LOCAL")
+        val direct = row("d", 10).copy(sourceRef = "https://cdn.example/x.mkv?sig=abc")
+        val dl = row("dl", 10).copy(sourceRef = "dl:https://x")
+        val parent = row("p", 10).copy(parentRef = "https://x/y")
+        assertEquals(listOf("ok"), FolderSync.shareableHistory(listOf(ok, local, direct, dl, parent)).map { it.itemId })
+    }
+
+    @Test fun folderListsDropLinkIds() {
+        val s = AudioListsState(linkedSetOf("a", "https://x/y"), listOf(Playlist("1", "P", listOf("a", "dl:https://z", "b"))))
+        val r = FolderSync.shareableLists(s)
+        assertEquals(linkedSetOf("a"), r.favourites)
+        assertEquals(listOf("a", "b"), r.playlists[0].trackIds)
+    }
+
+    @Test fun folderSettingsOmitDownloadDir() {
+        val r = FolderSync.shareableSettings(mapOf("download_dir" to "content://x", "wifi_only" to true))
+        assertEquals(mapOf<String, Any>("wifi_only" to true), r)
+    }
 }

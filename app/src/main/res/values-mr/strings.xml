@@ -435,11 +435,26 @@
     <string name="sync_stop">थांबवा</string>
     <string name="sync_backed_up">बॅकअप फोल्डरमध्ये जतन केला.</string>
     <string name="sync_merge_no_files">फोल्डरमध्ये अजून इतर डिव्हाइसचे बॅकअप नाहीत.</string>
-    <string name="sync_merge_all_skipped">फोल्डरमधील %1$d फाइल वाचता आल्या नाहीत. त्या खराब असू शकतात किंवा नवीन आवृत्तीच्या असू शकतात.</string>
-    <string name="sync_merge_done">%1$d पोझिशन, %2$d प्लेलिस्ट मर्ज केल्या.</string>
-    <string name="sync_merge_other">आणखी %1$d आयटम जोडले (आवडते, शो, चॅनेल, शोध).</string>
-    <string name="sync_merge_skipped">%1$d न वाचता येणाऱ्या फाइल वगळल्या.</string>
+    <string name="sync_merge_all_skipped">फोल्डरमधील फाइल वाचता आल्या नाहीत. त्या खराब असू शकतात किंवा नवीन आवृत्तीच्या असू शकतात.</string>
     <string name="sync_merge_failed">मर्ज करता आले नाही: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">%1$d पोझिशन मर्ज केल्या</item>
+        <item quantity="other">%1$d पोझिशन मर्ज केल्या</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d प्लेलिस्ट</item>
+        <item quantity="other">%1$d प्लेलिस्ट</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">आणखी %1$d आयटम जोडले (आवडते, शो, चॅनेल, शोध).</item>
+        <item quantity="other">आणखी %1$d आयटम जोडले (आवडते, शो, चॅनेल, शोध).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">%1$d न वाचता येणाऱ्या फाइल वगळल्या.</item>
+        <item quantity="other">%1$d न वाचता येणाऱ्या फाइल वगळल्या.</item>
+    </plurals>
+    <string name="sync_removal_note">एका डिव्हाइसवर काही काढल्यास ते इतरांवरून काढले जात नाही.</string>
+    <string name="sync_access_lost">फोल्डरचा अ‍ॅक्सेस गेला: फोल्डर पुन्हा निवडा</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">फोल्डर निवडा</string>
     <string name="set_pick_any_folder">कोणताही फोल्डर निवडा…</string>

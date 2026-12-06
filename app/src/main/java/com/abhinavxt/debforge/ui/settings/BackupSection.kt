@@ -111,29 +111,33 @@ class BackupViewModel @Inject constructor(
 
     fun dismiss() { _ui.value = BackupUi.Idle }
 
-    data class FolderState(val name: String?, val lastBackupAt: Long, val error: String?)
+    data class FolderState(val name: String?, val lastBackupAt: Long, val error: String?, val accessLost: Boolean = false)
 
     private val _folder = MutableStateFlow(readFolder())
     val folder: StateFlow<FolderState> = _folder.asStateFlow()
 
     private fun readFolder() = FolderState(
         sync.folder?.let { u -> Uri.decode(u.lastPathSegment.orEmpty()).substringAfterLast(':').substringAfterLast('/').ifEmpty { u.toString() } },
-        sync.lastBackupAt, sync.lastError
+        sync.lastBackupAt, sync.lastError, sync.accessLost || sync.errorIsAccessLost
     )
 
     /** The user picked the sync folder: remember it, schedule the daily backup and write one now. */
     fun onSyncFolder(uri: Uri?) {
         if (uri == null) return
-        sync.setFolder(uri)
-        com.abhinavxt.debforge.download.SyncBackupJobService.sync(context, true)
-        _folder.value = readFolder()
-        backUpToFolder()
+        viewModelScope.launch {
+            sync.setFolder(uri)
+            com.abhinavxt.debforge.download.SyncBackupJobService.sync(context, true)
+            _folder.value = readFolder()
+            backUpToFolder()
+        }
     }
 
     fun stopSync() {
-        sync.clear()
-        com.abhinavxt.debforge.download.SyncBackupJobService.sync(context, false)
-        _folder.value = readFolder()
+        viewModelScope.launch {
+            sync.clear()
+            com.abhinavxt.debforge.download.SyncBackupJobService.sync(context, false)
+            _folder.value = readFolder()
+        }
     }
 
     fun backUpToFolder() {
@@ -143,7 +147,10 @@ class BackupViewModel @Inject constructor(
                 sync.backUp()
                 BackupUi.Done(context.getString(R.string.sync_backed_up))
             } catch (e: Exception) {
-                BackupUi.Failed(context.getString(R.string.backup_failed, e.message.orEmpty()))
+                BackupUi.Failed(
+                    if (e is com.abhinavxt.debforge.data.backup.SyncFolder.AccessLostException) context.getString(R.string.sync_access_lost)
+                    else context.getString(R.string.backup_failed, e.message.orEmpty())
+                )
             }
             _folder.value = readFolder()
         }
@@ -157,16 +164,22 @@ class BackupViewModel @Inject constructor(
                 com.abhinavxt.debforge.download.follow.FollowJobService.sync(context, r.anyFollows)
                 val text = when {
                     r.files == 0 -> context.getString(R.string.sync_merge_no_files)
-                    r.files == r.skipped -> context.getString(R.string.sync_merge_all_skipped, r.skipped)
+                    r.files == r.skipped -> context.getString(R.string.sync_merge_all_skipped)
                     else -> buildString {
-                        append(context.getString(R.string.sync_merge_done, r.positions, r.playlists))
-                        if (r.other > 0) append("\n").append(context.getString(R.string.sync_merge_other, r.other))
-                        if (r.skipped > 0) append("\n").append(context.getString(R.string.sync_merge_skipped, r.skipped))
+                        val res = context.resources
+                        append(res.getQuantityString(R.plurals.sync_merge_positions, r.positions, r.positions))
+                        append(", ")
+                        append(res.getQuantityString(R.plurals.sync_merge_playlists, r.playlists, r.playlists)).append(".")
+                        if (r.other > 0) append("\n").append(res.getQuantityString(R.plurals.sync_merge_other, r.other, r.other))
+                        if (r.skipped > 0) append("\n").append(res.getQuantityString(R.plurals.sync_merge_skipped, r.skipped, r.skipped))
                     }
                 }
                 BackupUi.Done(text)
             } catch (e: Exception) {
-                BackupUi.Failed(context.getString(R.string.sync_merge_failed, e.message.orEmpty()))
+                BackupUi.Failed(
+                    if (e is com.abhinavxt.debforge.data.backup.SyncFolder.AccessLostException) context.getString(R.string.sync_access_lost)
+                    else context.getString(R.string.sync_merge_failed, e.message.orEmpty())
+                )
             }
         }
     }
@@ -317,8 +330,15 @@ fun BackupSection(viewModel: BackupViewModel = hiltViewModel()) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 68.dp, end = 16.dp, bottom = 8.dp)
         )
+        Text(
+            stringResource(R.string.sync_removal_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 68.dp, end = 16.dp, bottom = 8.dp)
+        )
         if (folder.name != null) {
-            val status = folder.error?.let { stringResource(R.string.sync_last_failed, it) }
+            val status = if (folder.accessLost) stringResource(R.string.sync_access_lost)
+                else folder.error?.let { stringResource(R.string.sync_last_failed, it) }
                 ?: if (folder.lastBackupAt > 0) stringResource(
                     R.string.sync_last_backup,
                     android.text.format.DateUtils.getRelativeTimeSpanString(folder.lastBackupAt).toString()
@@ -326,7 +346,7 @@ fun BackupSection(viewModel: BackupViewModel = hiltViewModel()) {
             if (status != null) Text(
                 status,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (folder.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (folder.error != null || folder.accessLost) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 68.dp, end = 16.dp, bottom = 8.dp)
             )
         }

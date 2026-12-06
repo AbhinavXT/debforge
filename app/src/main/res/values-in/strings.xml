@@ -420,11 +420,22 @@
     <string name="sync_stop">Berhenti</string>
     <string name="sync_backed_up">Cadangan disimpan ke folder.</string>
     <string name="sync_merge_no_files">Belum ada cadangan dari perangkat lain di folder.</string>
-    <string name="sync_merge_all_skipped">%1$d file di folder tidak bisa dibaca. Mungkin rusak atau dibuat oleh versi yang lebih baru.</string>
-    <string name="sync_merge_done">%1$d posisi, %2$d playlist digabungkan.</string>
-    <string name="sync_merge_other">Juga menambahkan %1$d item lain (favorit, serial, kanal, pencarian).</string>
-    <string name="sync_merge_skipped">%1$d file tidak terbaca dilewati.</string>
+    <string name="sync_merge_all_skipped">File di folder tidak bisa dibaca. Mungkin rusak atau dibuat oleh versi yang lebih baru.</string>
     <string name="sync_merge_failed">Tidak bisa menggabungkan: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="other">%1$d posisi digabungkan</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="other">%1$d playlist</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="other">Juga menambahkan %1$d item lain (favorit, serial, kanal, pencarian).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="other">%1$d file tidak terbaca dilewati.</item>
+    </plurals>
+    <string name="sync_removal_note">Menghapus sesuatu di satu perangkat tidak menghapusnya di perangkat lain.</string>
+    <string name="sync_access_lost">Akses folder hilang: pilih folder lagi</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Pilih folder</string>
     <string name="set_pick_any_folder">Pilih folder apa pun…</string>

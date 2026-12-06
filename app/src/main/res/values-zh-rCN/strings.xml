@@ -420,11 +420,22 @@
     <string name="sync_stop">停止</string>
     <string name="sync_backed_up">备份已保存到文件夹。</string>
     <string name="sync_merge_no_files">文件夹中还没有其他设备的备份。</string>
-    <string name="sync_merge_all_skipped">无法读取文件夹中的 %1$d 个文件。它们可能已损坏，或由较新版本创建。</string>
-    <string name="sync_merge_done">已合并 %1$d 个播放位置、%2$d 个播放列表。</string>
-    <string name="sync_merge_other">另外添加了 %1$d 个其他项目（收藏、剧集、频道、搜索）。</string>
-    <string name="sync_merge_skipped">已跳过 %1$d 个无法读取的文件。</string>
+    <string name="sync_merge_all_skipped">无法读取文件夹中的文件。它们可能已损坏，或由较新版本创建。</string>
     <string name="sync_merge_failed">无法合并：%1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="other">已合并 %1$d 个播放位置</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="other">%1$d 个播放列表</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="other">另外添加了 %1$d 个其他项目（收藏、剧集、频道、搜索）。</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="other">已跳过 %1$d 个无法读取的文件。</item>
+    </plurals>
+    <string name="sync_removal_note">在一台设备上删除内容不会在其他设备上删除。</string>
+    <string name="sync_access_lost">文件夹访问权限已丢失，请重新选择文件夹</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">选择文件夹</string>
     <string name="set_pick_any_folder">选择任意文件夹…</string>

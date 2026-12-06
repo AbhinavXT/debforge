@@ -8,6 +8,9 @@ import android.provider.DocumentsContract
 import com.abhinavxt.debforge.domain.readUpTo
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.UUID
@@ -23,13 +26,27 @@ import javax.inject.Singleton
 @Singleton
 class SyncFolder @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val backup: BackupManager
+    private val backup: BackupManager,
+    private val settings: com.abhinavxt.debforge.data.prefs.SettingsStore
 ) {
     private val prefs = context.getSharedPreferences("backup_sync", Context.MODE_PRIVATE)
 
+    private val writeLock = Mutex()
+
+    /** The chosen folder can no longer be used (permission revoked, or the folder was removed). */
+    class AccessLostException : IOException("folder access lost")
+
+    /** True when a folder is chosen but Android no longer holds a grant for it. */
+    val accessLost: Boolean
+        get() {
+            val f = folder ?: return false
+            return context.contentResolver.persistedUriPermissions.none { it.uri == f && it.isReadPermission && it.isWritePermission }
+        }
+
     val folder: Uri? get() = prefs.getString(KEY_FOLDER, null)?.let(Uri::parse)
     val lastBackupAt: Long get() = prefs.getLong(KEY_LAST, 0L)
-    val lastError: String? get() = prefs.getString(KEY_ERROR, null)
+    val lastError: String? get() = prefs.getString(KEY_ERROR, null)?.takeIf { it != LOST }
+    val errorIsAccessLost: Boolean get() = prefs.getString(KEY_ERROR, null) == LOST
 
     /** This device's file name; the id is made once so two phones of one model don't collide. */
     val ownFileName: String
@@ -43,19 +60,25 @@ class SyncFolder @Inject constructor(
         }
 
     /** Remembers [uri] (the caller has just been granted it) and keeps access across restarts. */
-    fun setFolder(uri: Uri) {
+    suspend fun setFolder(uri: Uri) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
-        folder?.takeIf { it != uri }?.let { release(it) }
+        val old = folder
         prefs.edit().putString(KEY_FOLDER, uri.toString()).remove(KEY_ERROR).apply()
+        if (old != null && old != uri) release(old)
     }
 
-    fun clear() {
-        folder?.let { release(it) }
+    suspend fun clear() {
+        val old = folder
         prefs.edit().remove(KEY_FOLDER).remove(KEY_ERROR).apply()
+        if (old != null) release(old)
     }
 
-    private fun release(uri: Uri) {
+    /** Gives the grant back, unless the download folder is (inside) the same tree and still needs it. */
+    private suspend fun release(uri: Uri) {
+        val dir = runCatching { settings.downloadDirFlow.first() }.getOrDefault("")
+        val u = uri.toString()
+        if (dir.isNotBlank() && (dir == u || dir.startsWith(u) || u.startsWith(dir))) return
         runCatching {
             context.contentResolver.releasePersistableUriPermission(
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -82,10 +105,11 @@ class SyncFolder @Inject constructor(
     }
 
     /** Writes (replaces) this device's file. Records the outcome for the settings screen. */
-    suspend fun backUp() = withContext(Dispatchers.IO) {
+    suspend fun backUp() = writeLock.withLock { withContext(Dispatchers.IO) {
         try {
             val tree = folder ?: throw IOException("no folder chosen")
-            val json = backup.export(null)
+            if (accessLost) throw AccessLostException()
+            val json = backup.export(null, forFolder = true)
             val name = ownFileName
             val existing = children(tree).firstOrNull { it.name == name }
             val doc = if (existing != null) {
@@ -99,16 +123,18 @@ class SyncFolder @Inject constructor(
                 ?: throw IOException("can't write there")
             prefs.edit().putLong(KEY_LAST, System.currentTimeMillis()).remove(KEY_ERROR).apply()
         } catch (e: Exception) {
-            prefs.edit().putString(KEY_ERROR, e.message ?: e.javaClass.simpleName).apply()
-            throw e
+            val lost = if (e is SecurityException) AccessLostException() else e
+            prefs.edit().putString(KEY_ERROR, if (lost is AccessLostException) LOST else e.message ?: e.javaClass.simpleName).apply()
+            throw lost
         }
-    }
+    } }
 
     /** Merges every other device's file in the folder. Unreadable files count as skipped. */
     suspend fun mergeOthers(): BackupManager.FolderMerge {
         val texts = withContext(Dispatchers.IO) {
             val tree = folder ?: throw IOException("no folder chosen")
-            val all = children(tree)
+            if (accessLost) throw AccessLostException()
+            val all = try { children(tree) } catch (e: SecurityException) { throw AccessLostException() }
             FolderSync.otherDeviceFiles(all.map { it.name }, ownFileName).mapNotNull { n -> all.firstOrNull { it.name == n } }
                 .map { child ->
                     runCatching {
@@ -127,6 +153,7 @@ class SyncFolder @Inject constructor(
         const val KEY_DEVICE = "device"
         const val KEY_LAST = "last_backup"
         const val KEY_ERROR = "last_error"
+        const val LOST = "access_lost"
         const val MAX_BYTES = 4 * 1024 * 1024
     }
 }

@@ -450,11 +450,30 @@
     <string name="sync_stop">Arrêter</string>
     <string name="sync_backed_up">Sauvegarde enregistrée dans le dossier.</string>
     <string name="sync_merge_no_files">Aucune sauvegarde d\'un autre appareil dans le dossier pour l\'instant.</string>
-    <string name="sync_merge_all_skipped">Impossible de lire les %1$d fichiers du dossier. Ils sont peut-être endommagés ou issus d\'une version plus récente.</string>
-    <string name="sync_merge_done">%1$d positions et %2$d playlists fusionnées.</string>
-    <string name="sync_merge_other">%1$d autres éléments ajoutés (favoris, séries, chaînes, recherches).</string>
-    <string name="sync_merge_skipped">%1$d fichiers illisibles ignorés.</string>
+    <string name="sync_merge_all_skipped">Impossible de lire les fichiers du dossier. Ils sont peut-être endommagés ou issus d\'une version plus récente.</string>
     <string name="sync_merge_failed">Fusion impossible : %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">%1$d position fusionnée</item>
+        <item quantity="many">%1$d positions fusionnées</item>
+        <item quantity="other">%1$d positions fusionnées</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="many">%1$d playlists</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">%1$d autre élément ajouté.</item>
+        <item quantity="many">%1$d autres éléments ajoutés (favoris, séries, chaînes, recherches).</item>
+        <item quantity="other">%1$d autres éléments ajoutés (favoris, séries, chaînes, recherches).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">%1$d fichier illisible ignoré.</item>
+        <item quantity="many">%1$d fichiers illisibles ignorés.</item>
+        <item quantity="other">%1$d fichiers illisibles ignorés.</item>
+    </plurals>
+    <string name="sync_removal_note">Supprimer un élément sur un appareil ne le supprime pas sur les autres.</string>
+    <string name="sync_access_lost">Accès au dossier perdu : choisissez à nouveau le dossier</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Choisir un dossier</string>
     <string name="set_pick_any_folder">Choisir n\'importe quel dossier…</string>

@@ -450,11 +450,30 @@
     <string name="sync_stop">Parar</string>
     <string name="sync_backed_up">Backup salvo na pasta.</string>
     <string name="sync_merge_no_files">Ainda não há backups de outros dispositivos na pasta.</string>
-    <string name="sync_merge_all_skipped">Não foi possível ler os %1$d arquivos da pasta. Podem estar danificados ou ser de uma versão mais nova.</string>
-    <string name="sync_merge_done">%1$d posições e %2$d playlists mescladas.</string>
-    <string name="sync_merge_other">Também foram adicionados %1$d outros itens (favoritos, séries, canais, buscas).</string>
-    <string name="sync_merge_skipped">%1$d arquivos ilegíveis ignorados.</string>
+    <string name="sync_merge_all_skipped">Não foi possível ler os arquivos da pasta. Podem estar danificados ou ser de uma versão mais nova.</string>
     <string name="sync_merge_failed">Não foi possível mesclar: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">%1$d posição mesclada</item>
+        <item quantity="many">%1$d posições mescladas</item>
+        <item quantity="other">%1$d posições mescladas</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="many">%1$d playlists</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">Também foi adicionado %1$d outro item.</item>
+        <item quantity="many">Também foram adicionados %1$d outros itens (favoritos, séries, canais, buscas).</item>
+        <item quantity="other">Também foram adicionados %1$d outros itens (favoritos, séries, canais, buscas).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">%1$d arquivo ilegível ignorado.</item>
+        <item quantity="many">%1$d arquivos ilegíveis ignorados.</item>
+        <item quantity="other">%1$d arquivos ilegíveis ignorados.</item>
+    </plurals>
+    <string name="sync_removal_note">Remover algo em um dispositivo não o remove nos outros.</string>
+    <string name="sync_access_lost">Acesso à pasta perdido: escolha a pasta novamente</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Escolha uma pasta</string>
     <string name="set_pick_any_folder">Escolher qualquer pasta…</string>

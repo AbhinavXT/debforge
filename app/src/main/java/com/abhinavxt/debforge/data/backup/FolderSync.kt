@@ -18,9 +18,38 @@ object FolderSync {
 
     fun fileName(device: String): String = PREFIX + sanitizeDevice(device) + EXT
 
-    /** Backup files in [names] written by other devices (everything named debforge-*.json except [own]). */
+    private val DEVICE_FILE = Regex("^debforge-[a-z0-9]+(-[a-z0-9]+)*\\.json$")
+
+    /**
+     * Backup files in [names] written by other devices: exactly `debforge-<id>.json`, so copies like
+     * "debforge-x (1).json" or Syncthing's ".sync-conflict" files are ignored. [own] is excluded.
+     */
     fun otherDeviceFiles(names: List<String>, own: String): List<String> =
-        names.filter { it.startsWith(PREFIX) && it.endsWith(EXT) && it != own }.distinct().sorted()
+        names.filter { DEVICE_FILE.matches(it) && it != own }.distinct().sorted()
+
+    /** A reference that is a link (direct, signed or account-bound) rather than an id: never written to the shared folder. */
+    fun isLinkRef(ref: String?): Boolean {
+        if (ref == null) return false
+        val r = ref.trim().lowercase()
+        return r.startsWith("dl:") || "://" in r || r.startsWith("magnet:") || ("?" in r && "=" in r)
+    }
+
+    /** History rows safe for a shared folder: not LOCAL, and no row that points at a link. */
+    fun shareableHistory(rows: List<com.abhinavxt.debforge.data.history.HistoryEntity>) = rows.filter {
+        it.origin != com.abhinavxt.debforge.data.history.HistoryOrigin.LOCAL &&
+            !isLinkRef(it.itemId) && !isLinkRef(it.sourceRef) && !isLinkRef(it.parentRef)
+    }
+
+    /** Favourites and playlist tracks without link-like ids. */
+    fun shareableLists(s: com.abhinavxt.debforge.data.playback.AudioListsState) =
+        com.abhinavxt.debforge.data.playback.AudioListsState(
+            s.favourites.filterNotTo(LinkedHashSet()) { isLinkRef(it) },
+            s.playlists.map { p -> p.copy(trackIds = p.trackIds.filterNot { isLinkRef(it) }) },
+            s.ytMeta
+        )
+
+    /** The folder file keeps every setting except the download folder (it means nothing on another device). */
+    fun shareableSettings(values: Map<String, Any>): Map<String, Any> = values - "download_dir"
 
     /**
      * The root of a DebForge backup, or null when [root] is not one or was made by a newer

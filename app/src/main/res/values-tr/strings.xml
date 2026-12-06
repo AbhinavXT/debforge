@@ -435,11 +435,26 @@
     <string name="sync_stop">Durdur</string>
     <string name="sync_backed_up">Yedek klasöre kaydedildi.</string>
     <string name="sync_merge_no_files">Klasörde henüz başka cihazlardan yedek yok.</string>
-    <string name="sync_merge_all_skipped">Klasördeki %1$d dosya okunamadı. Bozuk olabilir veya daha yeni bir sürümden olabilir.</string>
-    <string name="sync_merge_done">%1$d konum, %2$d çalma listesi birleştirildi.</string>
-    <string name="sync_merge_other">Ayrıca %1$d öğe daha eklendi (favoriler, diziler, kanallar, aramalar).</string>
-    <string name="sync_merge_skipped">%1$d okunamayan dosya atlandı.</string>
+    <string name="sync_merge_all_skipped">Klasördeki dosya okunamadı. Bozuk olabilir veya daha yeni bir sürümden olabilir.</string>
     <string name="sync_merge_failed">Birleştirilemedi: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">%1$d konum birleştirildi</item>
+        <item quantity="other">%1$d konum birleştirildi</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d çalma listesi</item>
+        <item quantity="other">%1$d çalma listesi</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">Ayrıca %1$d öğe daha eklendi (favoriler, diziler, kanallar, aramalar).</item>
+        <item quantity="other">Ayrıca %1$d öğe daha eklendi (favoriler, diziler, kanallar, aramalar).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">%1$d okunamayan dosya atlandı.</item>
+        <item quantity="other">%1$d okunamayan dosya atlandı.</item>
+    </plurals>
+    <string name="sync_removal_note">Bir cihazda bir şeyi kaldırmak diğerlerinde kaldırmaz.</string>
+    <string name="sync_access_lost">Klasör erişimi kayboldu; klasörü yeniden seçin</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Bir klasör seçin</string>
     <string name="set_pick_any_folder">Herhangi bir klasör seçin…</string>

@@ -465,11 +465,34 @@
     <string name="sync_stop">Остановить</string>
     <string name="sync_backed_up">Копия сохранена в папку.</string>
     <string name="sync_merge_no_files">В папке пока нет копий других устройств.</string>
-    <string name="sync_merge_all_skipped">Не удалось прочитать файлы в папке (%1$d). Возможно, они повреждены или созданы более новой версией.</string>
-    <string name="sync_merge_done">Объединено позиций: %1$d, плейлистов: %2$d.</string>
-    <string name="sync_merge_other">Также добавлено других элементов: %1$d (избранное, сериалы, каналы, поиски).</string>
-    <string name="sync_merge_skipped">Пропущено нечитаемых файлов: %1$d.</string>
+    <string name="sync_merge_all_skipped">Не удалось прочитать файлы в папке. Возможно, они повреждены или созданы более новой версией.</string>
     <string name="sync_merge_failed">Не удалось объединить: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">Объединена %1$d позиция</item>
+        <item quantity="few">Объединено %1$d позиции</item>
+        <item quantity="many">Объединено %1$d позиций</item>
+        <item quantity="other">Объединено %1$d позиций</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d плейлист</item>
+        <item quantity="few">%1$d плейлиста</item>
+        <item quantity="many">%1$d плейлистов</item>
+        <item quantity="other">%1$d плейлистов</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">Также добавлен %1$d другой элемент.</item>
+        <item quantity="few">Также добавлено %1$d других элемента.</item>
+        <item quantity="many">Также добавлено %1$d других элементов (избранное, сериалы, каналы, поиски).</item>
+        <item quantity="other">Также добавлено %1$d других элементов (избранное, сериалы, каналы, поиски).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">Пропущен %1$d нечитаемый файл.</item>
+        <item quantity="few">Пропущено %1$d нечитаемых файла.</item>
+        <item quantity="many">Пропущено %1$d нечитаемых файлов.</item>
+        <item quantity="other">Пропущено %1$d нечитаемых файлов.</item>
+    </plurals>
+    <string name="sync_removal_note">Удаление на одном устройстве не удаляет то же на других.</string>
+    <string name="sync_access_lost">Доступ к папке потерян: выберите папку снова</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Выберите папку</string>
     <string name="set_pick_any_folder">Выбрать любую папку…</string>

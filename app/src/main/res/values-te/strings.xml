@@ -435,11 +435,26 @@
     <string name="sync_stop">ఆపండి</string>
     <string name="sync_backed_up">బ్యాకప్ ఫోల్డర్‌లో సేవ్ అయింది.</string>
     <string name="sync_merge_no_files">ఫోల్డర్‌లో ఇతర పరికరాల బ్యాకప్‌లు ఇంకా లేవు.</string>
-    <string name="sync_merge_all_skipped">ఫోల్డర్‌లోని %1$d ఫైళ్లను చదవలేకపోయాం. అవి పాడై ఉండవచ్చు లేదా కొత్త వెర్షన్‌వి కావచ్చు.</string>
-    <string name="sync_merge_done">%1$d స్థానాలు, %2$d ప్లేలిస్ట్‌లు విలీనమయ్యాయి.</string>
-    <string name="sync_merge_other">మరో %1$d అంశాలు జోడించబడ్డాయి (ఇష్టమైనవి, షోలు, ఛానెల్‌లు, శోధనలు).</string>
-    <string name="sync_merge_skipped">చదవలేని %1$d ఫైళ్లు వదిలేశాం.</string>
+    <string name="sync_merge_all_skipped">ఫోల్డర్‌లోని ఫైళ్లను చదవలేకపోయాం. అవి పాడై ఉండవచ్చు లేదా కొత్త వెర్షన్‌వి కావచ్చు.</string>
     <string name="sync_merge_failed">విలీనం చేయలేకపోయాం: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">%1$d స్థానాలు విలీనమయ్యాయి</item>
+        <item quantity="other">%1$d స్థానాలు విలీనమయ్యాయి</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d ప్లేలిస్ట్‌లు</item>
+        <item quantity="other">%1$d ప్లేలిస్ట్‌లు</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">మరో %1$d అంశాలు జోడించబడ్డాయి (ఇష్టమైనవి, షోలు, ఛానెల్‌లు, శోధనలు).</item>
+        <item quantity="other">మరో %1$d అంశాలు జోడించబడ్డాయి (ఇష్టమైనవి, షోలు, ఛానెల్‌లు, శోధనలు).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">చదవలేని %1$d ఫైళ్లు వదిలేశాం.</item>
+        <item quantity="other">చదవలేని %1$d ఫైళ్లు వదిలేశాం.</item>
+    </plurals>
+    <string name="sync_removal_note">ఒక పరికరంలో ఏదైనా తొలగిస్తే మిగతా వాటిలో అది తొలగించబడదు.</string>
+    <string name="sync_access_lost">ఫోల్డర్ యాక్సెస్ పోయింది: ఫోల్డర్‌ను మళ్లీ ఎంచుకోండి</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">ఒక ఫోల్డర్‌ను ఎంచుకోండి</string>
     <string name="set_pick_any_folder">ఏదైనా ఫోల్డర్‌ను ఎంచుకోండి…</string>

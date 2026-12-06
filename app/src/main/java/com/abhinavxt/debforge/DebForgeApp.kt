@@ -42,7 +42,7 @@ class DebForgeApp : Application() {
         // store): make sure the episode check is scheduled exactly when needed.
         appScope.launch {
             runCatching {
-                com.abhinavxt.debforge.download.SyncBackupJobService.sync(this@DebForgeApp, syncFolder.folder != null)
+                com.abhinavxt.debforge.download.SyncBackupJobService.sync(this@DebForgeApp, syncFolder.folder != null && !syncFolder.accessLost)
             }
             runCatching {
                 com.abhinavxt.debforge.download.follow.FollowJobService.sync(this@DebForgeApp, followStore.all().isNotEmpty())

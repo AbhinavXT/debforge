@@ -435,11 +435,26 @@
     <string name="sync_stop">Beenden</string>
     <string name="sync_backed_up">Sicherung im Ordner gespeichert.</string>
     <string name="sync_merge_no_files">Noch keine Sicherungen anderer Geräte im Ordner.</string>
-    <string name="sync_merge_all_skipped">Die %1$d Dateien im Ordner konnten nicht gelesen werden. Sie sind beschädigt oder stammen von einer neueren Version.</string>
-    <string name="sync_merge_done">%1$d Positionen, %2$d Playlists zusammengeführt.</string>
-    <string name="sync_merge_other">Außerdem %1$d weitere Einträge hinzugefügt (Favoriten, Serien, Kanäle, Suchen).</string>
-    <string name="sync_merge_skipped">%1$d unlesbare Dateien übersprungen.</string>
+    <string name="sync_merge_all_skipped">Die Dateien im Ordner konnten nicht gelesen werden. Sie sind beschädigt oder stammen von einer neueren Version.</string>
     <string name="sync_merge_failed">Zusammenführen fehlgeschlagen: %1$s</string>
+    <plurals name="sync_merge_positions">
+        <item quantity="one">%1$d Position zusammengeführt</item>
+        <item quantity="other">%1$d Positionen zusammengeführt</item>
+    </plurals>
+    <plurals name="sync_merge_playlists">
+        <item quantity="one">%1$d Playlist</item>
+        <item quantity="other">%1$d Playlists</item>
+    </plurals>
+    <plurals name="sync_merge_other">
+        <item quantity="one">Außerdem %1$d weiterer Eintrag hinzugefügt.</item>
+        <item quantity="other">Außerdem %1$d weitere Einträge hinzugefügt (Favoriten, Serien, Kanäle, Suchen).</item>
+    </plurals>
+    <plurals name="sync_merge_skipped">
+        <item quantity="one">%1$d unlesbare Datei übersprungen.</item>
+        <item quantity="other">%1$d unlesbare Dateien übersprungen.</item>
+    </plurals>
+    <string name="sync_removal_note">Wenn du auf einem Gerät etwas entfernst, bleibt es auf den anderen erhalten.</string>
+    <string name="sync_access_lost">Ordnerzugriff verloren – wähle den Ordner erneut</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Ordner wählen</string>
     <string name="set_pick_any_folder">Beliebigen Ordner wählen…</string>
