@@ -252,3 +252,30 @@ fun parkedPositionAfterVideo(matches: Boolean, positionMs: Long, durationMs: Lon
     durationMs > 0 && positionMs >= durationMs - 1_000 -> null
     else -> positionMs
 }
+
+/** The chapter lists of the last few looked-up YouTube videos, least recently used dropped first. */
+class ChapterCache(private val max: Int = 30) {
+    private val map = object : LinkedHashMap<String, List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>>?) = size > max
+    }
+
+    @Synchronized fun put(videoId: String, chapters: List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>) { map[videoId] = chapters }
+    @Synchronized fun get(videoId: String): List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>? = map[videoId]
+}
+
+/** After failed chapter lookups no new one starts for 1 min, then 2, 4 ... up to 10 min; a success clears it. */
+class ChapterBackoff {
+    private var failures = 0
+    private var until = 0L
+
+    fun allowed(nowMs: Long) = nowMs >= until
+    fun failed(nowMs: Long) { failures++; until = nowMs + backoffMs(failures) }
+    fun succeeded() { failures = 0; until = 0L }
+
+    companion object {
+        fun backoffMs(failures: Int): Long = (60_000L shl (failures - 1).coerceIn(0, 4)).coerceAtMost(600_000L)
+    }
+}
+
+/** [queue] without the one entry at [index]; unchanged when out of range. */
+fun <T> queueWithoutIndex(queue: List<T>, index: Int): List<T> = if (index in queue.indices) queue.filterIndexed { n, _ -> n != index } else queue

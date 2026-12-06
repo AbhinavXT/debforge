@@ -37,3 +37,30 @@ class QueueGestureTest {
         assertEquals("a", keys[0])
     }
 }
+
+class ChapterLookupTest {
+    @Test fun removingOneEntryKeepsItsTwin() {
+        assertEquals(listOf("a", "b", "a"), queueWithoutIndex(listOf("a", "a", "b", "a"), 1))
+        assertEquals(listOf("a"), queueWithoutIndex(listOf("a"), 3))
+    }
+
+    @Test fun undoPutsTheEntryBackAtTheIndexItWasRemovedFrom() {
+        val q = listOf("a", "b", "c", "d")
+        val without = queueWithoutIndex(q, 2)
+        val back = without.toMutableList().also { it.add(restoreIndex(2, without.size), "c") }
+        assertEquals(q, back)
+    }
+
+    @Test fun backoffDoublesUpToTenMinutes() {
+        assertEquals(60_000L, ChapterBackoff.backoffMs(1))
+        assertEquals(120_000L, ChapterBackoff.backoffMs(2))
+        assertEquals(600_000L, ChapterBackoff.backoffMs(9))
+        val b = ChapterBackoff()
+        assertEquals(true, b.allowed(0))
+        b.failed(1_000)
+        assertEquals(false, b.allowed(30_000))
+        assertEquals(true, b.allowed(61_000))
+        b.succeeded()
+        assertEquals(true, b.allowed(0))
+    }
+}

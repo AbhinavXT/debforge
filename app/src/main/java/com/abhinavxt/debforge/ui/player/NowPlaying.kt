@@ -177,7 +177,9 @@ fun NowPlaying(
     modifier: Modifier = Modifier,
     /** Queue row menu: move the entry at (from) to (to), or remove the entry with this id. */
     onMove: (Int, Int) -> Unit = { _, _ -> },
-    onDequeue: (String) -> Unit = {},
+    onDequeue: (Int) -> Unit = {},
+    /** Asks for the current track's chapters while the player is showing (a downloaded YouTube track has none until looked up). */
+    onChapters: () -> Unit = {},
     /** Undo of a removal: puts the track back at its queue index. */
     onRestore: (AudioTrack, Int) -> Unit = { _, _ -> },
     share: ArtworkShare? = null,
@@ -218,6 +220,7 @@ fun NowPlaying(
         )
     }
     val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(track.id, open) { if (open) onChapters() }
     val surface = MaterialTheme.colorScheme.surface
     val art = rememberArtColor(track, artColor)
     val top by animateColorAsState(
@@ -691,10 +694,14 @@ private fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit, 
                     Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(cs.primary))
                     // Chapters: a thin gap in the bar where each one starts.
                     if (chapters.isNotEmpty() && durationMs > 0) Box(Modifier.matchParentSize().drawBehind {
+                        var last = -Float.MAX_VALUE
                         chapters.forEach { c ->
                             if (c.startMs <= 0 || c.startMs >= durationMs) return@forEach
                             val x = size.width * (c.startMs.toFloat() / durationMs)
-                            drawLine(Color(0xCC000000), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx())
+                            if (x - last < 4.dp.toPx()) return@forEach // too close to the last gap to tell apart
+                            last = x
+                            // The screen's own colour as a gap, so it reads on light and dark.
+                            drawLine(cs.surface, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx())
                         }
                     })
                 }
@@ -775,12 +782,13 @@ internal fun dragSwapTarget(from: Int, hit: Int?): Int = when {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Queue(
-    state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boolean) -> Unit, onMove: (Int, Int) -> Unit, onDequeue: (String) -> Unit,
+    state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boolean) -> Unit, onMove: (Int, Int) -> Unit, onDequeue: (Int) -> Unit,
     onRestore: (AudioTrack, Int) -> Unit, snackbar: SnackbarHostState, modifier: Modifier, header: (@Composable () -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val listState = rememberLazyListState()
     val undoLabel = stringResource(R.string.bookmarks_undo)
     val upNext = upNextOrder(state.order, state.index, state.repeat).filter { it in state.queue.indices }
@@ -795,7 +803,7 @@ private fun Queue(
     var swappedAt by remember { mutableStateOf<List<String>?>(null) } // the keys when the last swap was asked for: wait until the queue shows it
 
     fun remove(t: AudioTrack, queueIndex: Int) {
-        onDequeue(t.id)
+        onDequeue(queueIndex)
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val r = snackbar.showSnackbar(context.getString(R.string.queue_removed, t.title), undoLabel, duration = androidx.compose.material3.SnackbarDuration.Short)
@@ -859,13 +867,17 @@ private fun Queue(
             val up = upNext.getOrNull(pos - 1)?.takeIf { !state.shuffle && it == i - 1 }
             val down = upNext.getOrNull(pos + 1)?.takeIf { !state.shuffle && it == i + 1 }
             val dragging = dragKey == key
+            // The state outlives recompositions that renumber the row, so read its queue index when the swipe lands.
+            val iNow by rememberUpdatedState(i)
+            val tNow by rememberUpdatedState(t)
             val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
-                if (target == SwipeToDismissBoxValue.Settled) false else { remove(t, i); true }
+                if (target == SwipeToDismissBoxValue.Settled) false else { remove(tNow, iNow); true }
             })
             SwipeToDismissBox(
                 state = dismiss,
-                enableDismissFromStartToEnd = dragKey == null,
-                enableDismissFromEndToStart = dragKey == null,
+                // Not under shuffle: an undo could not put the row back at its place in the shuffled order (the menu still removes).
+                enableDismissFromStartToEnd = dragKey == null && !state.shuffle,
+                enableDismissFromEndToStart = dragKey == null && !state.shuffle,
                 modifier = Modifier.fillMaxWidth()
                     .then(if (dragging) Modifier.zIndex(1f) else Modifier.animateItem())
                     .graphicsLayer {
@@ -881,10 +893,11 @@ private fun Queue(
                 }
             ) {
             Row(
-                Modifier.fillMaxWidth().background(if (dragging) cs.surfaceContainerHigh else cs.surface)
+                Modifier.fillMaxWidth().background(if (dragging) cs.surfaceContainerHigh else Color.Transparent)
                     .then(if (!state.shuffle) Modifier.pointerInput(key) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                                 dragStartTop = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.offset?.toFloat() ?: 0f
                                 dragTotal = 0f; swappedAt = null; dragKey = key
                             },

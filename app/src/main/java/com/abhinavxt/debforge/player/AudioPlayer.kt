@@ -570,7 +570,11 @@ class AudioPlayer @Inject constructor(
         // Not cached yet: look the item up (a stream through resolve-ahead's shared lookup, a download directly) so its related list lands.
         val related = relatedCache.get(vid) ?: run {
             if (track.youtube != null) refreshed(track)
-            else try { relatedCache.put(vid, youtubeResolver.resolve("https://www.youtube.com/watch?v=$vid").related) } catch (e: CancellationException) { throw e } catch (e: Exception) { }
+            else try {
+                val video = youtubeResolver.resolve("https://www.youtube.com/watch?v=$vid")
+                relatedCache.put(vid, video.related)
+                cacheChapters(vid, video.chapters)
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { }
             relatedCache.get(vid)
         } ?: return
         // The queue may have moved on while looking up.
@@ -654,25 +658,40 @@ class AudioPlayer @Inject constructor(
         return Refresh.Fresh(track.copy(uri = Uri.parse(stream.url), youtube = yt.copy(audioItag = stream.itag)))
     }
 
-    private val chapterCache = java.util.concurrent.ConcurrentHashMap<String, List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>>()
+    private val chapterCache = ChapterCache()
+    private val chapterBackoff = ChapterBackoff()
     private val chapterLookups = HashSet<String>()
 
     private fun cacheChapters(videoId: String, chapters: List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>) {
-        if (chapterCache.size > 50) chapterCache.clear()
-        chapterCache[videoId] = chapters
+        chapterCache.put(videoId, chapters)
     }
 
-    /** Chapters of the current YouTube track: a stream's lookup already brought them; a download looks the video up once. */
-    private fun chaptersOf(track: AudioTrack?): List<com.abhinavxt.debforge.domain.MkvChapters.Chapter> {
-        val vid = track?.videoId ?: return emptyList()
-        chapterCache[vid]?.let { return it }
-        if (chapterLookups.add(vid)) scope.launch {
+    /**
+     * Looks up the chapters of a downloaded YouTube track, asked for by the full player while it is showing it. At most
+     * one lookup per video at a time, none when a resolve (autoplay's, or a stream's) already brought them, and none
+     * while earlier failures are backing off. A stream's chapters only ever come from its own link lookup.
+     */
+    fun requestChapters() {
+        val track = player?.let { tracks.getOrNull(it.currentMediaItemIndex) } ?: return
+        val vid = track.sourceVideoId ?: return
+        if (track.youtube != null || chapterCache.get(vid) != null || !chapterLookups.add(vid)) return
+        if (!chapterBackoff.allowed(SystemClock.elapsedRealtime())) { chapterLookups.remove(vid); return }
+        scope.launch {
             try {
-                cacheChapters(vid, youtubeResolver.resolve("https://www.youtube.com/watch?v=$vid").chapters)
+                val video = youtubeResolver.resolve("https://www.youtube.com/watch?v=$vid")
+                relatedCache.put(vid, video.related)
+                cacheChapters(vid, video.chapters)
+                chapterBackoff.succeeded()
                 publish()
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { } // no chapters; not retried this session
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Offline is not YouTube's doing; anything else counts, so a refusing YouTube is left alone for longer each time.
+                if (linkFailure(e, isOnline()) != LinkFailure.OFFLINE) chapterBackoff.failed(SystemClock.elapsedRealtime())
+            } finally {
+                chapterLookups.remove(vid)
+            }
         }
-        return emptyList()
     }
 
     private fun isOnline(): Boolean {
@@ -1587,10 +1606,13 @@ class AudioPlayer @Inject constructor(
     /** Takes the entry [id] out of the queue without touching its saved resume spot. */
     fun dequeue(id: String) = removeFromQueue(setOf(id))
 
-    /** Puts a [dequeue]d [track] back at queue index [index] (undo); the current item keeps playing. */
+    /** Takes out the one entry at [index] (a track queued twice keeps its other copy). */
+    fun dequeueAt(index: Int) = removeIndices(listOf(index))
+
+    /** Puts a removed [track] back at queue index [index] (undo); the current item keeps playing. */
     fun restoreToQueue(track: AudioTrack, index: Int) {
         val p = player ?: return
-        if (p.mediaItemCount != tracks.size || tracks.any { it.id == track.id }) return
+        if (p.mediaItemCount != tracks.size) return
         insertKeepingShuffle(p, restoreIndex(index, tracks.size), track, next = false, beforeAutoplay = false)
         queueChanged.value++
         publish()
@@ -1602,13 +1624,14 @@ class AudioPlayer @Inject constructor(
         scope.launch { resume.forgetAll(ids) } // after any save the removal itself triggered
     }
 
-    private fun removeFromQueue(ids: Set<String>) {
+    private fun removeFromQueue(ids: Set<String>) = removeIndices(tracks.indices.filter { tracks[it].id in ids })
+
+    private fun removeIndices(gone: List<Int>) {
         val p = player ?: return
-        val gone = tracks.indices.filter { tracks[it].id in ids }
-        if (gone.isEmpty()) return
+        if (gone.isEmpty() || gone.any { it !in tracks.indices } || p.mediaItemCount != tracks.size) return
         if (gone.size == tracks.size) { clear(); return }
         val before = p.currentMediaItem?.mediaId
-        tracks = queueWithout(tracks, ids) { it.id }
+        tracks = tracks.filterIndexed { n, _ -> n !in gone }
         gone.asReversed().forEach { p.removeMediaItem(it) }
         if (p.playbackState == Player.STATE_IDLE && !restoredPending) { p.prepare(); p.play() }
         // The removal's own transition is skipped (it also fires for a new queue), so start the next track where it was left.
@@ -1765,7 +1788,7 @@ class AudioPlayer @Inject constructor(
             sleepAtEnd = sleepAtEnd,
             autoplayIds = autoplayIds.filterTo(HashSet()) { id -> tracks.any { it.id == id } },
             autoplayOn = autoplayEnabled,
-            chapters = chaptersOf(tracks.getOrNull(p.currentMediaItemIndex)),
+            chapters = tracks.getOrNull(p.currentMediaItemIndex)?.videoId?.let { chapterCache.get(it) } ?: emptyList(),
             order = if (p.shuffleModeEnabled && p.mediaItemCount == tracks.size) {
                 val tl = p.currentTimeline
                 playOrder(tracks.size, p.currentMediaItemIndex) { tl.getNextWindowIndex(it, if (p.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF, true) }
