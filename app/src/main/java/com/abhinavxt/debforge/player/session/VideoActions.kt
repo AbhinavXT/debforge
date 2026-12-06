@@ -268,10 +268,6 @@ class VideoActions internal constructor(private val s: VideoSession) : ControlsA
 
     override fun pickOnlineSubtitle(sub: com.abhinavxt.debforge.data.subtitles.OnlineSubtitle) = pickOnline(sub)
 
-    override fun autoSubsAdd() = s.autoSubs.add()
-
-    override fun autoSubsUndo() = s.autoSubs.undo()
-
     override fun refreshOnlineSubs() {
         s.scope.launch { s.refreshOnlineSubs() }
     }

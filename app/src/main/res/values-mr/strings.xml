@@ -1398,11 +1398,6 @@
         <item quantity="other">%1$s व्ह्यूज</item>
     </plurals>
     <string name="yt_description">वर्णन</string>
-    <string name="player_autosubs_offer">%1$s सबटायटल सापडले</string>
-    <string name="player_autosubs_add">जोडा</string>
-    <string name="player_autosubs_adding">%1$s सबटायटल जोडत आहे…</string>
-    <string name="player_autosubs_added">%1$s सबटायटल जोडले</string>
-    <string name="player_autosubs_undo">पूर्ववत करा</string>
     <string name="set_even_out_volume">आवाज समान करा</string>
     <string name="set_even_out_volume_detail">मोठ्या आणि हळू गाण्यांचा आवाज सारखा ठेवतो.</string>
     <string name="eq_title">इक्वलायझर</string>

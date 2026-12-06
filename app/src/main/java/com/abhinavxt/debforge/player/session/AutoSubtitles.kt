@@ -1,19 +1,11 @@
 package com.abhinavxt.debforge.player.session
 
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.annotation.OptIn
 import androidx.media3.common.C
-import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.subtitles.OnlineSubtitle
-import com.abhinavxt.debforge.data.subtitles.OpenSubtitlesRepository
-import com.abhinavxt.debforge.domain.AutoPickResult
-import com.abhinavxt.debforge.domain.AutoSubsChip
-import com.abhinavxt.debforge.domain.AutoSubsEffect
-import com.abhinavxt.debforge.domain.AutoSubsEvent
-import com.abhinavxt.debforge.domain.AutoSubsMachine
 import com.abhinavxt.debforge.domain.AutoSubsRules
 import com.abhinavxt.debforge.domain.ReleaseNameParser
 import com.abhinavxt.debforge.domain.SubtitleAutoPick
@@ -22,7 +14,6 @@ import com.abhinavxt.debforge.domain.TextTrackInfo
 import com.abhinavxt.debforge.download.SubtitleFetchRules
 import com.abhinavxt.debforge.player.OnlineSubtitleLanguages
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -32,9 +23,9 @@ import java.io.File
 import java.util.Locale
 
 /**
- * When a video starts with no subtitles in the user's language, looks on OpenSubtitles (once per video; searching
- * is free) and either adds the exact match or offers one in a small chip. Downloads only when adding or when the
- * user taps. Also the shared "save, attach and select" step of the Subtitles panel's online picks.
+ * When a video starts with no subtitles in the user's language, looks on OpenSubtitles (once per video) and quietly
+ * adds the best match to the video's subtitle list, without turning it on. Also the shared "save, attach and
+ * select" step of the Subtitles panel's online picks.
  */
 @OptIn(UnstableApi::class)
 internal class AutoSubtitles(private val s: VideoSession) {
@@ -45,18 +36,11 @@ internal class AutoSubtitles(private val s: VideoSession) {
     private var started = false
     private var searchJob: Job? = null
     private var downloadJob: Job? = null
-    private var timer: Job? = null
-    private var added: Attached? = null
-    private var paramsBefore: TrackSelectionParameters? = null
 
     fun reset() {
         searchJob?.cancel()
         downloadJob?.cancel()
-        timer?.cancel()
         started = false
-        added = null
-        paramsBefore = null
-        s.controls.autoSubs = AutoSubsChip.Hidden
     }
 
     /** After the track choices were applied to a file that just started. [userTurnedSubtitlesOff]: last time they were switched off. */
@@ -87,18 +71,10 @@ internal class AutoSubtitles(private val s: VideoSession) {
                 return@launch // Quietly: nobody asked.
             }
             val pick = SubtitleAutoPick.pick(results, languages, mode, SubtitleAutoPick.Context.PLAYER_START)
-            val sub = when (pick) {
-                is AutoPickResult.Add -> pick.subtitle
-                is AutoPickResult.Offer -> pick.subtitle
-                AutoPickResult.Nothing -> return@launch
-            }
-            dispatch(AutoSubsEvent.Searched(pick, languageName(sub)))
+            val sub = AutoSubsRules.subtitleToAdd(pick) ?: return@launch
+            download(sub)
         }
     }
-
-    fun add() = dispatch(AutoSubsEvent.Add)
-
-    fun undo() = dispatch(AutoSubsEvent.Undo)
 
     private suspend fun movieHash(): String? {
         // Not a child of this search: the panel's search shares the hash.
@@ -106,81 +82,17 @@ internal class AutoSubtitles(private val s: VideoSession) {
         return (s.movieHash ?: s.scope.async { s.movieHasher.hashOf(source) }.also { s.movieHash = it }).await()
     }
 
-    private fun languageName(sub: OnlineSubtitle): String =
-        sub.language?.let { Locale.forLanguageTag(it).displayName.ifBlank { it } } ?: s.string(R.string.player_subtitles)
-
-    private fun dispatch(event: AutoSubsEvent) {
-        val before = s.controls.autoSubs
-        val step = AutoSubsMachine.reduce(before, event)
-        s.controls.autoSubs = step.chip
-        if (step.chip != before) {
-            timer?.cancel()
-            val ms = when (step.chip) {
-                is AutoSubsChip.Offer -> AutoSubsMachine.OFFER_MS
-                is AutoSubsChip.Added -> AutoSubsMachine.ADDED_MS
-                else -> null
-            }
-            if (ms != null) timer = s.scope.launch {
-                delay(ms)
-                dispatch(AutoSubsEvent.Expired)
-            }
-        }
-        when (val fx = step.effect) {
-            is AutoSubsEffect.Download -> download(fx.sub)
-            is AutoSubsEffect.Tell -> s.showMessage(s.string(if (fx.quota) R.string.player_subs_quota else R.string.player_subs_download_failed))
-            AutoSubsEffect.RemoveAdded -> removeAdded()
-            null -> Unit
-        }
-    }
-
+    /** Downloads [sub] and adds it to the track list. Quietly: nobody asked, so a failure says nothing. */
     private fun download(sub: OnlineSubtitle) {
         downloadJob = s.scope.launch {
             try {
                 val file = s.openSubtitles.download(sub)
-                val p = s.player ?: return@launch
-                paramsBefore = p.trackSelectionParameters
-                added = attach(sub, file, resumePlaying = p.playWhenReady, auto = true)
-                dispatch(AutoSubsEvent.Attached)
+                if (s.player == null) return@launch
+                attach(sub, file, resumePlaying = s.player?.playWhenReady == true, select = false)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: OpenSubtitlesRepository.QuotaException) {
-                dispatch(AutoSubsEvent.Failed(quota = true))
             } catch (e: Exception) {
-                dispatch(AutoSubsEvent.Failed(quota = false))
-            }
-        }
-    }
-
-    /**
-     * Undo: the track goes away and the choices from before come back. The copy this add saved next to the video
-     * is deleted too (a copy that was already there is kept), so Undo leaves nothing behind that would bring the
-     * subtitle back the next time the video plays.
-     */
-    private fun removeAdded() {
-        val a = added ?: return
-        added = null
-        s.subtitles = s.subtitles.filterNot { it.url == a.link.url }
-        s.pendingTextLabel = null
-        s.pendingTextId = null
-        val p = s.player
-        if (p != null) {
-            paramsBefore?.let { p.trackSelectionParameters = it }
-            s.reloadMediaItem(p.currentPosition, play = p.playWhenReady)
-        }
-        paramsBefore = null
-        val uri = a.savedUri
-        if (uri != null && a.createdFile) {
-            s.forgetSubtitleTiming(a.link)
-            s.scope.launch(Dispatchers.IO) { deleteSaved(uri) }
-        }
-    }
-
-    private fun deleteSaved(uri: Uri) {
-        runCatching {
-            when {
-                uri.scheme == "file" -> uri.path?.let { File(it).delete() }
-                DocumentsContract.isDocumentUri(s.context, uri) -> DocumentsContract.deleteDocument(s.context.contentResolver, uri)
-                else -> s.context.contentResolver.delete(uri, null, null)
+                // Quota or network: the Subtitles panel's search is still there.
             }
         }
     }
@@ -188,16 +100,11 @@ internal class AutoSubtitles(private val s: VideoSession) {
     /**
      * Adds the downloaded [file] for [sub] to the video (saved next to it when it is a downloaded one, so it is found
      * again next time), then reloads at the same second and switches to it. [resumePlaying]: keep playing afterwards.
-     * [auto]: this is the automatic add's own call; any other caller (the panel) retires the chip and its Undo.
+     * [select]: switch to it (the panel's pick); false adds it to the list only and keeps the current choice.
      */
-    suspend fun attach(sub: OnlineSubtitle, file: File, resumePlaying: Boolean, auto: Boolean = false): Attached {
-        if (!auto) {
-            // The panel's own pick while the chip is up: the chip's Undo would now undo the wrong thing.
-            downloadJob?.cancel()
-            added = null
-            paramsBefore = null
-            dispatch(AutoSubsEvent.Reset)
-        }
+    suspend fun attach(sub: OnlineSubtitle, file: File, resumePlaying: Boolean, select: Boolean = true): Attached {
+        // The panel's own pick: the quiet add, if still running, would swap the list under it.
+        if (select) downloadJob?.cancel()
         val language = sub.language?.let { Locale.forLanguageTag(it).displayName.ifBlank { it } }
         val label = s.string(R.string.player_subs_online_label, language ?: s.string(R.string.player_subtitles))
         // One online subtitle per label: picking another English one replaces the last.
@@ -230,9 +137,19 @@ internal class AutoSubtitles(private val s: VideoSession) {
             }
         }
         s.subtitles = s.subtitles.filterNot { it.label == label || it.url == link.url } + link
-        s.pendingTextLabel = label
-        s.pendingTextId = null
-        s.controls.panel = null
+        if (select) {
+            s.pendingTextLabel = label
+            s.pendingTextId = null
+            s.controls.panel = null
+        } else {
+            // The reload drops the chosen text track's override: put the same track back (or leave subtitles off).
+            val chosen = s.player?.currentTracks?.groups?.firstNotNullOfOrNull { g ->
+                if (g.type != C.TRACK_TYPE_TEXT) null
+                else (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it) }
+            }
+            s.pendingTextLabel = chosen?.label
+            s.pendingTextId = chosen?.id
+        }
         s.player?.let { p -> s.reloadMediaItem(p.currentPosition, play = resumePlaying) }
         return Attached(link, savedUri, created)
     }

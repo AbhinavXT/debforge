@@ -454,7 +454,6 @@ class VideoSession @Inject constructor(
         stats = VideoStats(this)
         tracks = VideoTracks(this)
         autoSubs = AutoSubtitles(this)
-        controls.autoSubs = com.abhinavxt.debforge.domain.AutoSubsChip.Hidden
     }
 
     private fun newScope() = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
