@@ -36,4 +36,9 @@ class WatchedVideosTest {
     }
 
     @Test fun notLoadedYieldsNothing() = assertEquals(0, watchedVideos(videos, null).size)
+
+    @Test fun videoInUseIsKept() {
+        val map = mapOf("a" to pos("a", 1_150_000, 1_200_000), "b" to pos("b", 1_150_000, 1_200_000))
+        assertEquals(listOf("b"), watchedVideos(videos, map, inUseId = "a").map { it.id })
+    }
 }

@@ -234,6 +234,7 @@ fun MediaScreen(
         onPlayVideoAsAudio = viewModel::playAsAudio,
         onOpenFile = openFile,
         onPlayAudio = onPlayAudio,
+        openVideoId = viewModel::openVideoId,
         onExtract = { e ->
             viewModel.extract(
                 e,
@@ -334,12 +335,13 @@ internal fun MediaContent(
     lists: AudioListActions = AudioListActions(),
     watch: Map<String, com.abhinavxt.debforge.data.playback.PlaybackEntity>? = null,
     internalPlayer: Boolean = true,
-    onExtract: (DownloadEntity) -> Unit = {}
+    onExtract: (DownloadEntity) -> Unit = {},
+    openVideoId: () -> String? = { null }
 ) {
     val cs = MaterialTheme.colorScheme
     val selecting = state.selected.isNotEmpty()
     var confirm by remember { mutableStateOf<List<DownloadEntity>?>(null) }
-    var confirmWatched by remember { mutableStateOf<List<DownloadEntity>?>(null) }
+    var confirmWatched by remember { mutableStateOf<WatchedConfirm?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
     BackHandler(selecting, onClearSelection)
     // Registered after the selection handler, so it only wins when nothing is selected.
@@ -454,8 +456,10 @@ internal fun MediaContent(
                     modifier = Modifier.weight(1f)
                 )
                 SortMenu(state.sort, onSort, onRefresh, onDeleteWatched = if (state.kind == FileKind.Video) ({
-                    val watched = watchedVideos(state.current, watch)
-                    if (watched.isEmpty()) tell(context.getString(R.string.media_no_watched)) else confirmWatched = watched
+                    val inUse = openVideoId()
+                    val watched = watchedVideos(state.current, watch, inUse)
+                    val kept = inUse != null && watchedVideos(state.current, watch).size > watched.size
+                    if (watched.isEmpty()) tell(context.getString(R.string.media_no_watched)) else confirmWatched = WatchedConfirm(watched, kept, state.query.trim())
                 }) else null)
             }
 
@@ -730,12 +734,29 @@ internal fun MediaContent(
         )
     }
 
-    confirmWatched?.let { list ->
+    confirmWatched?.let { cw ->
+        val list = cw.videos
+        val bytes = list.sumOf { it.filesize.coerceAtLeast(0L) }
         AlertDialog(
             onDismissRequest = { confirmWatched = null },
             icon = { Icon(Icons.Rounded.DeleteOutline, null, tint = cs.error) },
-            title = { Text(stringResource(R.string.media_delete_selected_title)) },
-            text = { Text(pluralStringResource(R.plurals.media_delete_watched_body, list.size, list.size, formatSize(list.sumOf { it.filesize }))) },
+            title = { Text(stringResource(R.string.media_delete_watched_title)) },
+            text = {
+                Column {
+                    Text(
+                        if (bytes > 0) pluralStringResource(R.plurals.media_delete_watched_body, list.size, list.size, formatSize(bytes))
+                        else pluralStringResource(R.plurals.media_delete_watched_body_nosize, list.size, list.size)
+                    )
+                    if (cw.query.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.media_delete_watched_filter, cw.query))
+                    }
+                    if (cw.keptInUse) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.media_delete_watched_kept))
+                    }
+                }
+            },
             confirmButton = {
                 TextButton(onClick = { confirmWatched = null; onDelete(list.map { it.id }) }) {
                     Text(stringResource(R.string.media_delete), color = cs.error)
@@ -787,6 +808,8 @@ private fun PullableMessage(refreshing: Boolean, onRefresh: () -> Unit, content:
     }
 }
 
+private data class WatchedConfirm(val videos: List<DownloadEntity>, val keptInUse: Boolean, val query: String)
+
 @Composable
 private fun SortMenu(sort: SortOrder, onSort: (SortOrder) -> Unit, onRefresh: () -> Unit, onDeleteWatched: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
@@ -809,8 +832,10 @@ private fun SortMenu(sort: SortOrder, onSort: (SortOrder) -> Unit, onRefresh: ()
                 onClick = { open = false; onRefresh() }
             )
             if (onDeleteWatched != null) {
+                HorizontalDivider()
                 DropdownMenuItem(
-                    text = { Text(stringResource(R.string.media_delete_watched)) },
+                    text = { Text(stringResource(R.string.media_delete_watched), color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) },
                     onClick = { open = false; onDeleteWatched() }
                 )
             }

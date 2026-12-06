@@ -1401,6 +1401,13 @@
         <item quantity="one">%1$d देखा हुआ वीडियो (%2$s) हटाएँ? इसे वापस नहीं किया जा सकता।</item>
         <item quantity="other">%1$d देखे हुए वीडियो (%2$s) हटाएँ? इसे वापस नहीं किया जा सकता।</item>
     </plurals>
+    <string name="media_delete_watched_title">देखे गए वीडियो हटाएँ?</string>
+    <string name="media_delete_watched_filter">केवल \"%1$s\" से मेल खाने वाले वीडियो शामिल हैं।</string>
+    <string name="media_delete_watched_kept">उपयोग में 1 वीडियो रखा गया।</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">%1$d देखा हुआ वीडियो हटाएँ? इसे वापस नहीं किया जा सकता।</item>
+        <item quantity="other">%1$d देखे हुए वीडियो हटाएँ? इसे वापस नहीं किया जा सकता।</item>
+    </plurals>
     <string name="media_refresh">रीफ़्रेश करें</string>
     <string name="media_play_all">सभी चलाएं</string>
     <string name="media_play_all_hint">वीडियो ऑडियो के रूप में चलते हैं</string>

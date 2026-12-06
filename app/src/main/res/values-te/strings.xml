@@ -1401,6 +1401,13 @@
         <item quantity="one">చూసిన %1$d వీడియోను (%2$s) తొలగించాలా? దీన్ని రద్దు చేయలేరు.</item>
         <item quantity="other">చూసిన %1$d వీడియోలను (%2$s) తొలగించాలా? దీన్ని రద్దు చేయలేరు.</item>
     </plurals>
+    <string name="media_delete_watched_title">చూసిన వీడియోలను తొలగించాలా?</string>
+    <string name="media_delete_watched_filter">\"%1$s\" కు సరిపోలే వీడియోలు మాత్రమే చేర్చబడ్డాయి.</string>
+    <string name="media_delete_watched_kept">వాడుకలో ఉన్న 1 వీడియో ఉంచబడింది.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">చూసిన %1$d వీడియోను తొలగించాలా? దీన్ని రద్దు చేయలేరు.</item>
+        <item quantity="other">చూసిన %1$d వీడియోలను తొలగించాలా? దీన్ని రద్దు చేయలేరు.</item>
+    </plurals>
     <string name="media_refresh">రిఫ్రెష్ చేయి</string>
     <string name="media_play_all">అన్నీ ప్లే చేయి</string>
     <string name="media_play_all_hint">వీడియోలు ఆడియోగా ప్లే అవుతాయి</string>

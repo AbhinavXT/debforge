@@ -1521,6 +1521,15 @@
         <item quantity="many">Удалить %1$d просмотренных видео (%2$s)? Это нельзя отменить.</item>
         <item quantity="other">Удалить %1$d просмотренного видео (%2$s)? Это нельзя отменить.</item>
     </plurals>
+    <string name="media_delete_watched_title">Удалить просмотренные видео?</string>
+    <string name="media_delete_watched_filter">Включены только видео, подходящие под \"%1$s\".</string>
+    <string name="media_delete_watched_kept">1 используемое видео сохранено.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">Удалить %1$d просмотренное видео? Это нельзя отменить.</item>
+        <item quantity="few">Удалить %1$d просмотренных видео? Это нельзя отменить.</item>
+        <item quantity="many">Удалить %1$d просмотренных видео? Это нельзя отменить.</item>
+        <item quantity="other">Удалить %1$d просмотренного видео? Это нельзя отменить.</item>
+    </plurals>
     <string name="media_refresh">Обновить</string>
     <string name="media_play_all">Воспроизвести все</string>
     <string name="media_play_all_hint">Видео воспроизводятся как аудио</string>

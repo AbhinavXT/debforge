@@ -1461,6 +1461,14 @@
         <item quantity="many">¿Eliminar %1$d de vídeos vistos (%2$s)? No se puede deshacer.</item>
         <item quantity="other">¿Eliminar %1$d vídeos vistos (%2$s)? No se puede deshacer.</item>
     </plurals>
+    <string name="media_delete_watched_title">¿Eliminar vídeos vistos?</string>
+    <string name="media_delete_watched_filter">Solo se incluyen los vídeos que coinciden con \"%1$s\".</string>
+    <string name="media_delete_watched_kept">Se conservó 1 vídeo en uso.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">¿Eliminar %1$d vídeo visto? No se puede deshacer.</item>
+        <item quantity="many">¿Eliminar %1$d de vídeos vistos? No se puede deshacer.</item>
+        <item quantity="other">¿Eliminar %1$d vídeos vistos? No se puede deshacer.</item>
+    </plurals>
     <string name="media_refresh">Actualizar</string>
     <string name="media_play_all">Reproducir todo</string>
     <string name="media_play_all_hint">Los vídeos se reproducen como audio</string>

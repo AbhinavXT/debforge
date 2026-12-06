@@ -1401,6 +1401,13 @@
         <item quantity="one">%1$d izlenmiş video (%2$s) silinsin mi? Bu geri alınamaz.</item>
         <item quantity="other">%1$d izlenmiş video (%2$s) silinsin mi? Bu geri alınamaz.</item>
     </plurals>
+    <string name="media_delete_watched_title">İzlenen videolar silinsin mi?</string>
+    <string name="media_delete_watched_filter">Yalnızca \"%1$s\" ile eşleşen videolar dahildir.</string>
+    <string name="media_delete_watched_kept">Kullanımda olan 1 video korundu.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">%1$d izlenmiş video silinsin mi? Bu geri alınamaz.</item>
+        <item quantity="other">%1$d izlenmiş video silinsin mi? Bu geri alınamaz.</item>
+    </plurals>
     <string name="media_refresh">Yenile</string>
     <string name="media_play_all">Tümünü oynat</string>
     <string name="media_play_all_hint">Videolar ses olarak oynatılır</string>

@@ -170,8 +170,13 @@ class MediaViewModel @Inject constructor(
     private val tagEditor: com.abhinavxt.debforge.download.TagEditor,
     private val localImporter: com.abhinavxt.debforge.download.LocalImporter,
     private val playbackPositions: com.abhinavxt.debforge.data.playback.PlaybackPositions,
-    history: com.abhinavxt.debforge.data.history.PlayHistory
+    history: com.abhinavxt.debforge.data.history.PlayHistory,
+    private val videoSession: com.abhinavxt.debforge.player.session.VideoSession
 ) : ViewModel() {
+
+    /** The video currently open in the player, if any (never deleted from under it). */
+    fun openVideoId(): String? = videoSession.identity?.itemId?.takeIf { it.isNotBlank() }
+
 
     private data class Ui(val queries: Map<FileKind, String>, val sort: SortOrder, val kind: FileKind, val selected: Set<String>, val audioList: String? = null, val openGroup: String? = null) {
         val query get() = queries[kind].orEmpty()

@@ -1403,6 +1403,13 @@
         <item quantity="one">Delete %1$d watched video (%2$s)? This can\'t be undone.</item>
         <item quantity="other">Delete %1$d watched videos (%2$s)? This can\'t be undone.</item>
     </plurals>
+    <string name="media_delete_watched_title">Delete watched videos?</string>
+    <string name="media_delete_watched_filter">Only videos matching \"%1$s\" are included.</string>
+    <string name="media_delete_watched_kept">1 video in use was kept.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">Delete %1$d watched video? This can\'t be undone.</item>
+        <item quantity="other">Delete %1$d watched videos? This can\'t be undone.</item>
+    </plurals>
     <string name="media_refresh">Refresh</string>
     <string name="media_play_all">Play all</string>
     <string name="media_play_all_hint">Videos play as audio</string>

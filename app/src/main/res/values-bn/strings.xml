@@ -1401,6 +1401,13 @@
         <item quantity="one">%1$dটি দেখা ভিডিও (%2$s) মুছবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।</item>
         <item quantity="other">%1$dটি দেখা ভিডিও (%2$s) মুছবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।</item>
     </plurals>
+    <string name="media_delete_watched_title">দেখা ভিডিও মুছবেন?</string>
+    <string name="media_delete_watched_filter">শুধু \"%1$s\" এর সাথে মিলে যাওয়া ভিডিও অন্তর্ভুক্ত।</string>
+    <string name="media_delete_watched_kept">ব্যবহারে থাকা ১টি ভিডিও রাখা হয়েছে।</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">%1$dটি দেখা ভিডিও মুছবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।</item>
+        <item quantity="other">%1$dটি দেখা ভিডিও মুছবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।</item>
+    </plurals>
     <string name="media_refresh">রিফ্রেশ</string>
     <string name="media_play_all">সব চালান</string>
     <string name="media_play_all_hint">ভিডিও অডিও হিসেবে চলে</string>

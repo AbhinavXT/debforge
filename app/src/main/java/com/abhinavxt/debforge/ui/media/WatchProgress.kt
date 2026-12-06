@@ -53,10 +53,12 @@ internal fun tileProgress(loaded: Boolean, internalPlayer: Boolean, saved: Playb
  */
 internal fun watchedVideos(
     videos: List<com.abhinavxt.debforge.data.local.DownloadEntity>,
-    positions: Map<String, PlaybackEntity>?
+    positions: Map<String, PlaybackEntity>?,
+    inUseId: String? = null
 ): List<com.abhinavxt.debforge.data.local.DownloadEntity> {
     if (positions == null) return emptyList()
     return videos.filter { v ->
+        if (v.id == inUseId) return@filter false
         val s = positions[v.id] ?: return@filter false
         s.finished || Resume.isFinished(s.positionMs, s.durationMs)
     }

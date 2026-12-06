@@ -1341,6 +1341,12 @@
     <plurals name="media_delete_watched_body">
         <item quantity="other">Hapus %1$d video yang sudah ditonton (%2$s)? Tindakan ini tidak dapat dibatalkan.</item>
     </plurals>
+    <string name="media_delete_watched_title">Hapus video yang sudah ditonton?</string>
+    <string name="media_delete_watched_filter">Hanya video yang cocok dengan \"%1$s\" yang disertakan.</string>
+    <string name="media_delete_watched_kept">1 video yang sedang digunakan dipertahankan.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="other">Hapus %1$d video yang sudah ditonton? Tindakan ini tidak dapat dibatalkan.</item>
+    </plurals>
     <string name="media_refresh">Segarkan</string>
     <string name="media_play_all">Putar semua</string>
     <string name="media_play_all_hint">Video diputar sebagai audio</string>

@@ -1401,6 +1401,13 @@
         <item quantity="one">%1$d पाहिलेला व्हिडिओ (%2$s) हटवायचा? हे पूर्ववत करता येणार नाही.</item>
         <item quantity="other">%1$d पाहिलेले व्हिडिओ (%2$s) हटवायचे? हे पूर्ववत करता येणार नाही.</item>
     </plurals>
+    <string name="media_delete_watched_title">पाहिलेले व्हिडिओ हटवायचे?</string>
+    <string name="media_delete_watched_filter">फक्त \"%1$s\" शी जुळणारे व्हिडिओ समाविष्ट आहेत.</string>
+    <string name="media_delete_watched_kept">वापरात असलेला 1 व्हिडिओ ठेवला.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">%1$d पाहिलेला व्हिडिओ हटवायचा? हे पूर्ववत करता येणार नाही.</item>
+        <item quantity="other">%1$d पाहिलेले व्हिडिओ हटवायचे? हे पूर्ववत करता येणार नाही.</item>
+    </plurals>
     <string name="media_refresh">रिफ्रेश करा</string>
     <string name="media_play_all">सर्व प्ले करा</string>
     <string name="media_play_all_hint">व्हिडिओ ऑडिओ म्हणून प्ले होतात</string>

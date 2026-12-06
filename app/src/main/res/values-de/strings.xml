@@ -1401,6 +1401,13 @@
         <item quantity="one">%1$d gesehenes Video (%2$s) löschen? Das lässt sich nicht rückgängig machen.</item>
         <item quantity="other">%1$d gesehene Videos (%2$s) löschen? Das lässt sich nicht rückgängig machen.</item>
     </plurals>
+    <string name="media_delete_watched_title">Gesehene Videos löschen?</string>
+    <string name="media_delete_watched_filter">Nur Videos, die zu \"%1$s\" passen, sind enthalten.</string>
+    <string name="media_delete_watched_kept">1 Video in Benutzung wurde behalten.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">%1$d gesehenes Video löschen? Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">%1$d gesehene Videos löschen? Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
     <string name="media_refresh">Aktualisieren</string>
     <string name="media_play_all">Alle abspielen</string>
     <string name="media_play_all_hint">Videos werden als Audio abgespielt</string>

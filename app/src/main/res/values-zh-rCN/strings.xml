@@ -1341,6 +1341,12 @@
     <plurals name="media_delete_watched_body">
         <item quantity="other">删除 %1$d 个已观看的视频（%2$s）？此操作无法撤销。</item>
     </plurals>
+    <string name="media_delete_watched_title">删除已观看的视频？</string>
+    <string name="media_delete_watched_filter">仅包含与“%1$s”匹配的视频。</string>
+    <string name="media_delete_watched_kept">已保留 1 个正在使用的视频。</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="other">删除 %1$d 个已观看的视频？此操作无法撤销。</item>
+    </plurals>
     <string name="media_refresh">刷新</string>
     <string name="media_play_all">全部播放</string>
     <string name="media_play_all_hint">视频将以音频播放</string>

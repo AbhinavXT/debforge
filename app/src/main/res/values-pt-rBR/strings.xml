@@ -1461,6 +1461,14 @@
         <item quantity="many">Excluir %1$d de vídeos assistidos (%2$s)? Isso não pode ser desfeito.</item>
         <item quantity="other">Excluir %1$d vídeos assistidos (%2$s)? Isso não pode ser desfeito.</item>
     </plurals>
+    <string name="media_delete_watched_title">Excluir vídeos assistidos?</string>
+    <string name="media_delete_watched_filter">Apenas vídeos que correspondem a \"%1$s\" estão incluídos.</string>
+    <string name="media_delete_watched_kept">1 vídeo em uso foi mantido.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">Excluir %1$d vídeo assistido? Isso não pode ser desfeito.</item>
+        <item quantity="many">Excluir %1$d de vídeos assistidos? Isso não pode ser desfeito.</item>
+        <item quantity="other">Excluir %1$d vídeos assistidos? Isso não pode ser desfeito.</item>
+    </plurals>
     <string name="media_refresh">Atualizar</string>
     <string name="media_play_all">Reproduzir tudo</string>
     <string name="media_play_all_hint">Vídeos são reproduzidos como áudio</string>

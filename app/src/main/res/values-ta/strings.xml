@@ -1401,6 +1401,13 @@
         <item quantity="one">பார்த்த %1$d வீடியோவை (%2$s) நீக்கவா? இதை மீட்க முடியாது.</item>
         <item quantity="other">பார்த்த %1$d வீடியோக்களை (%2$s) நீக்கவா? இதை மீட்க முடியாது.</item>
     </plurals>
+    <string name="media_delete_watched_title">பார்த்த வீடியோக்களை நீக்கவா?</string>
+    <string name="media_delete_watched_filter">\"%1$s\" உடன் பொருந்தும் வீடியோக்கள் மட்டுமே சேர்க்கப்பட்டுள்ளன.</string>
+    <string name="media_delete_watched_kept">பயன்பாட்டில் உள்ள 1 வீடியோ வைக்கப்பட்டது.</string>
+    <plurals name="media_delete_watched_body_nosize">
+        <item quantity="one">பார்த்த %1$d வீடியோவை நீக்கவா? இதை மீட்க முடியாது.</item>
+        <item quantity="other">பார்த்த %1$d வீடியோக்களை நீக்கவா? இதை மீட்க முடியாது.</item>
+    </plurals>
     <string name="media_refresh">புதுப்பி</string>
     <string name="media_play_all">அனைத்தையும் இயக்கு</string>
     <string name="media_play_all_hint">வீடியோக்கள் ஆடியோவாக இயங்கும்</string>
