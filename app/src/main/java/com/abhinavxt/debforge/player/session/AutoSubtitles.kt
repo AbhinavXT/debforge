@@ -40,11 +40,16 @@ internal class AutoSubtitles(private val s: VideoSession) {
     private var started = false
     private var searchJob: Job? = null
     private var downloadJob: Job? = null
+    /** The found-subtitles row was tapped and is downloading: further taps do nothing. */
+    private var pickingFound = false
 
     fun reset() {
         searchJob?.cancel()
         downloadJob?.cancel()
+        pickingFound = false
         started = false
+        // The last video's found subtitles must not be offered for the next one.
+        s.controls.foundSub = null
     }
 
     /** After the track choices were applied to a file that just started. [userTurnedSubtitlesOff]: last time they were switched off. */
@@ -92,11 +97,12 @@ internal class AutoSubtitles(private val s: VideoSession) {
     /** The user tapped the found subtitles in the Subtitles panel: download, add and switch to them. */
     fun pickFound() {
         val found = s.controls.foundSub ?: return
-        downloadJob?.cancel()
+        if (pickingFound) return
+        pickingFound = true
         downloadJob = s.scope.launch {
             try {
                 val file = s.openSubtitles.download(found.sub)
-                s.controls.foundSub = null
+                // attach() drops the row once the track is in; on a failure it stays for another try.
                 attach(found.sub, file, resumePlaying = s.player?.playWhenReady == true)
             } catch (e: CancellationException) {
                 throw e
@@ -104,6 +110,8 @@ internal class AutoSubtitles(private val s: VideoSession) {
                 s.showMessage(s.string(R.string.player_subs_quota))
             } catch (e: Exception) {
                 s.showMessage(s.string(R.string.player_subs_download_failed))
+            } finally {
+                pickingFound = false
             }
         }
     }
@@ -172,6 +180,7 @@ internal class AutoSubtitles(private val s: VideoSession) {
             }
         }
         s.subtitles = s.subtitles.filterNot { it.label == label || it.url == link.url } + link
+        if (s.controls.foundSub?.sub?.fileId == sub.fileId) s.controls.foundSub = null
         if (select) {
             s.pendingTextLabel = label
             s.pendingTextId = null
@@ -184,6 +193,12 @@ internal class AutoSubtitles(private val s: VideoSession) {
             }
             s.pendingTextLabel = chosen?.label
             s.pendingTextId = chosen?.id
+            if (chosen == null) {
+                // Nothing was on: keep it that way (the reload must not let the new track be picked by language or flag).
+                s.player?.let { p ->
+                    p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                }
+            }
         }
         s.player?.let { p -> s.reloadMediaItem(p.currentPosition, play = resumePlaying) }
         return Attached(link, savedUri, created)
