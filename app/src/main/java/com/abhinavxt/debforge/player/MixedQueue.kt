@@ -161,6 +161,10 @@ fun orderWithInsertAt(order: List<Int>, at: Int, pos: Int): List<Int> =
 fun youTubeAlreadyQueued(queueIds: Collection<String>, videoId: String, builtId: String): Boolean =
     builtId in queueIds || YouTubeStreaming.streamPositionKey(videoId, audioOnly = true) in queueIds
 
+/** True when [trackId] is queued, or its YouTube video ([sourceVideoId], if it is a download of one) is queued as a stream. */
+fun trackAlreadyQueued(queueIds: Collection<String>, trackId: String, sourceVideoId: String?): Boolean =
+    if (sourceVideoId == null) trackId in queueIds else youTubeAlreadyQueued(queueIds, sourceVideoId, trackId)
+
 /** Runs one computation per key at a time: a second caller for a key already running awaits the same result. */
 class InFlight<K : Any, V> {
     private val map = java.util.concurrent.ConcurrentHashMap<K, kotlinx.coroutines.Deferred<V>>()

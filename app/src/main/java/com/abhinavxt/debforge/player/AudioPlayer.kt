@@ -1525,7 +1525,7 @@ class AudioPlayer @Inject constructor(
     fun enqueue(track: AudioTrack): EnqueueOutcome {
         val p = player
         if (p == null || tracks.isEmpty()) { play(listOf(track), 0); return EnqueueOutcome.STARTED }
-        if (tracks.any { it.id == track.id }) return EnqueueOutcome.ALREADY_QUEUED
+        if (trackAlreadyQueued(tracks.map { it.id }, track.id, track.sourceVideoId)) return EnqueueOutcome.ALREADY_QUEUED
         insertKeepingShuffle(p, tracks.size, track, next = false)
         queueChanged.value++
         publish()

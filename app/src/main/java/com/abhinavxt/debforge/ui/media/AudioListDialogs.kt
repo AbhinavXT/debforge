@@ -28,13 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.abhinavxt.debforge.R
+import com.abhinavxt.debforge.data.local.DownloadEntity
 import com.abhinavxt.debforge.data.playback.Playlist
 
 /** Everything the Audio list UI can ask the ViewModel to do. Defaults are no-ops (previews). */
 class AudioListActions(
     val onPick: (String?) -> Unit = {},
     val onToggleFavourite: (String) -> Unit = {},
-    val onAddToQueue: (com.abhinavxt.debforge.data.local.DownloadEntity) -> Unit = {},
+    val onAddToQueue: (DownloadEntity) -> Unit = {},
     val onCreate: (String, List<String>) -> Unit = { _, _ -> },
     val onRename: (String, String) -> Unit = { _, _ -> },
     val onDelete: (String) -> Unit = {},

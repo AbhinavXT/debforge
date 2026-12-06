@@ -56,6 +56,15 @@ class YouTubeQueueGuardsTest {
         assertFalse(youTubeAlreadyQueued(queue, "xyz", "ytaudio:xyz"))
     }
 
+    @Test fun downloadedTrackIsDuplicateOfQueuedStream() {
+        val queue = listOf("ytaudio:abc", "dl-7")
+        assertTrue(trackAlreadyQueued(queue, "dl-1", "abc")) // download of a video queued as a stream
+        assertTrue(trackAlreadyQueued(queue, "dl-7", "other")) // same file queued
+        assertTrue(trackAlreadyQueued(queue, "dl-7", null))
+        assertFalse(trackAlreadyQueued(queue, "dl-2", "xyz"))
+        assertFalse(trackAlreadyQueued(queue, "dl-2", null))
+    }
+
     @Test fun inFlightSharesOneRunPerKey() = runBlocking {
         val inFlight = InFlight<String, Int>()
         val runs = AtomicInteger()
