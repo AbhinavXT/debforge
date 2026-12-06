@@ -782,9 +782,9 @@
     <string name="os_on_key">চালু, আপনার API কী দিয়ে (দিনে কয়েকটি ডাউনলোড)</string>
     <string name="os_when_none">সাবটাইটেল না থাকলে অনলাইন সাবটাইটেল</string>
     <string name="os_when_none_off">বন্ধ</string>
-    <string name="os_when_none_ask">জিজ্ঞাসা করুন</string>
+    <string name="os_when_none_ask">সাবটাইটেল মেনুতে দেখান</string>
     <string name="os_when_none_exact">সঠিক মিল যোগ করুন</string>
-    <string name="os_when_none_detail">সঠিক মানে ঠিক এই ফাইলের সঙ্গে মেলানো, তাই সিঙ্কে থাকে।</string>
+    <string name="os_when_none_detail">পাওয়া সাবটাইটেল সাবটাইটেল মেনুতে দেখানো হয়। সঠিক মানে ঠিক এই ফাইলের সঙ্গে মেলানো, তাই সিঙ্কে থাকে; এগুলো যোগ হয় কিন্তু চালু হয় না।</string>
     <string name="os_fetch_on_download">ডাউনলোড শেষ হলে সাবটাইটেল আনুন</string>
     <string name="os_fetch_on_download_detail">আপনার দৈনিক OpenSubtitles ডাউনলোড কোটা ব্যবহার করে।</string>
     <string name="os_set_up">সেট আপ করুন</string>

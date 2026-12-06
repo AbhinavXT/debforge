@@ -746,9 +746,9 @@
     <string name="os_on_key">已开启，使用你的 API 密钥（每天少量下载）</string>
     <string name="os_when_none">无字幕时的在线字幕</string>
     <string name="os_when_none_off">关闭</string>
-    <string name="os_when_none_ask">询问</string>
+    <string name="os_when_none_ask">在字幕菜单中显示</string>
     <string name="os_when_none_exact">添加精确匹配</string>
-    <string name="os_when_none_detail">精确指与此文件完全匹配，因此时间轴同步。</string>
+    <string name="os_when_none_detail">找到的字幕会列在字幕菜单中。精确指与此文件完全匹配，因此时间轴同步；这类字幕会被添加但不会自动开启。</string>
     <string name="os_fetch_on_download">下载完成时获取字幕</string>
     <string name="os_fetch_on_download_detail">会占用你每日的 OpenSubtitles 下载额度。</string>
     <string name="os_set_up">设置</string>

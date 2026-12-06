@@ -97,6 +97,8 @@ class ControlsState {
     /** A downloaded video on a phone or tablet: the Subtitles panel offers "Add subtitle file…". */
     var subtitleFileAvailable by mutableStateOf(false)
     var onlineSubs by mutableStateOf<OnlineSubs>(OnlineSubs.Idle)
+    /** Subtitles the automatic search found (Settings: "Show in subtitle menu"): a row in the Subtitles panel, downloaded only when tapped. */
+    var foundSub by mutableStateOf<FoundSubtitle?>(null)
     /** Sync tools panel: where the user is, and the first matched line of "Two lines" while they find the second. */
     var syncStep by mutableStateOf(SyncStep.MENU)
     var twoLinesFirst by mutableStateOf<TwoLinePoint?>(null)
@@ -146,3 +148,6 @@ class ControlsState {
         return controlBounds.values.any { it.contains(androidx.compose.ui.geometry.Offset(x, y)) }
     }
 }
+
+/** [label] is the row's text, e.g. "English (OpenSubtitles)". */
+data class FoundSubtitle(val sub: com.abhinavxt.debforge.data.subtitles.OnlineSubtitle, val label: String)

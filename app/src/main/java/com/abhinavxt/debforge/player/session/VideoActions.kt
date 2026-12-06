@@ -268,6 +268,8 @@ class VideoActions internal constructor(private val s: VideoSession) : ControlsA
 
     override fun pickOnlineSubtitle(sub: com.abhinavxt.debforge.data.subtitles.OnlineSubtitle) = pickOnline(sub)
 
+    override fun pickFoundSubtitle() = s.autoSubs.pickFound()
+
     override fun refreshOnlineSubs() {
         s.scope.launch { s.refreshOnlineSubs() }
     }
@@ -491,6 +493,7 @@ class VideoActions internal constructor(private val s: VideoSession) : ControlsA
     /** Downloads [sub], adds it to the file (reloaded at the same second) and switches to it. */
     private fun pickOnline(sub: com.abhinavxt.debforge.data.subtitles.OnlineSubtitle) {
         val results = controls.onlineSubs as? com.abhinavxt.debforge.player.controls.OnlineSubs.Results ?: return
+        s.autoSubs.cancelQuietAdd()
         controls.onlineSubs = com.abhinavxt.debforge.player.controls.OnlineSubs.Downloading(results.subs, results.anyLanguage, sub.fileId)
         s.onlineSubsJob = s.scope.launch {
             val file = try {

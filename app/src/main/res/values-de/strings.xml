@@ -782,9 +782,9 @@
     <string name="os_on_key">An, mit deinem API-Schlüssel (wenige Downloads pro Tag)</string>
     <string name="os_when_none">Online-Untertitel, wenn keine vorhanden</string>
     <string name="os_when_none_off">Aus</string>
-    <string name="os_when_none_ask">Fragen</string>
+    <string name="os_when_none_ask">Im Untertitelmenü anzeigen</string>
     <string name="os_when_none_exact">Exakte Treffer hinzufügen</string>
-    <string name="os_when_none_detail">Exakt heißt: passend zu genau dieser Datei, also synchron.</string>
+    <string name="os_when_none_detail">Gefundene Untertitel erscheinen im Untertitelmenü. Exakt heißt: passend zu genau dieser Datei, also synchron; diese werden hinzugefügt, ohne eingeschaltet zu werden.</string>
     <string name="os_fetch_on_download">Untertitel nach Abschluss eines Downloads laden</string>
     <string name="os_fetch_on_download_detail">Verbraucht dein tägliches OpenSubtitles-Downloadkontingent.</string>
     <string name="os_set_up">Einrichten</string>

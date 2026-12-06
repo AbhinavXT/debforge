@@ -201,6 +201,8 @@ interface ControlsActions {
     fun searchOnlineSubtitles(anyLanguage: Boolean)
     /** Download [sub], add it to the file and switch to it. */
     fun pickOnlineSubtitle(sub: com.abhinavxt.debforge.data.subtitles.OnlineSubtitle)
+    /** Download the subtitles the automatic search found, add them and switch to them. */
+    fun pickFoundSubtitle() {}
     /** Copy the subtitle file the user picked next to this video, then load and select it. */
     fun addSubtitleFile(uri: android.net.Uri) {}
     /** OpenSubtitles may have just been set up: re-read it (the panel shows the search instead of the setup row). */
@@ -858,6 +860,9 @@ private fun SidePanel(panel: Panel, state: ControlsState, actions: ControlsActio
                         }
                     }
                     items(choices) { c -> ChoiceRow(c.label, c.selected) { actions.selectTrack(type, c) } }
+                    if (panel == Panel.SUBTITLES) {
+                        state.foundSub?.let { found -> item { ChoiceRow(found.label, false) { actions.pickFoundSubtitle() } } }
+                    }
                     // Sync, once there's something to sync.
                     if (panel == Panel.AUDIO && choices.isNotEmpty()) {
                         item {

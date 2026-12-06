@@ -782,9 +782,9 @@
     <string name="os_on_key">Açık, API anahtarınla (günde birkaç indirme)</string>
     <string name="os_when_none">Altyazı yoksa çevrimiçi altyazı</string>
     <string name="os_when_none_off">Kapalı</string>
-    <string name="os_when_none_ask">Sor</string>
+    <string name="os_when_none_ask">Altyazı menüsünde göster</string>
     <string name="os_when_none_exact">Tam eşleşmeleri ekle</string>
-    <string name="os_when_none_detail">Tam eşleşme, altyazının tam olarak bu dosyaya uyduğu, yani senkronize olduğu anlamına gelir.</string>
+    <string name="os_when_none_detail">Bulunan altyazılar altyazı menüsünde listelenir. Tam eşleşme, altyazının tam olarak bu dosyaya uyduğu, yani senkronize olduğu anlamına gelir; bunlar açılmadan eklenir.</string>
     <string name="os_fetch_on_download">İndirme bitince altyazı getir</string>
     <string name="os_fetch_on_download_detail">Günlük OpenSubtitles indirme hakkını kullanır.</string>
     <string name="os_set_up">Kur</string>

@@ -784,9 +784,9 @@
     <string name="os_on_key">On, with your API key (a few downloads a day)</string>
     <string name="os_when_none">Online subtitles when none</string>
     <string name="os_when_none_off">Off</string>
-    <string name="os_when_none_ask">Ask</string>
+    <string name="os_when_none_ask">Show in subtitle menu</string>
     <string name="os_when_none_exact">Add exact matches</string>
-    <string name="os_when_none_detail">Exact means matched to this very file, so it is in sync.</string>
+    <string name="os_when_none_detail">Found subtitles are listed in the subtitle menu. Exact means matched to this very file, so it is in sync; those are added without being switched on.</string>
     <string name="os_fetch_on_download">Fetch subtitles when a download finishes</string>
     <string name="os_fetch_on_download_detail">Uses your daily OpenSubtitles download allowance.</string>
     <string name="os_set_up">Set up</string>

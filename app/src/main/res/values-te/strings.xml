@@ -782,9 +782,9 @@
     <string name="os_on_key">ఆన్, మీ API కీతో (రోజుకు కొన్ని డౌన్‌లోడ్‌లు)</string>
     <string name="os_when_none">ఉపశీర్షికలు లేనప్పుడు ఆన్‌లైన్ ఉపశీర్షికలు</string>
     <string name="os_when_none_off">ఆఫ్</string>
-    <string name="os_when_none_ask">అడుగు</string>
+    <string name="os_when_none_ask">సబ్‌టైటిల్ మెనూలో చూపు</string>
     <string name="os_when_none_exact">ఖచ్చితమైన సరిపోలికలను జోడించు</string>
-    <string name="os_when_none_detail">ఖచ్చితమైనది అంటే ఈ ఫైల్‌కే సరిపోలేది, కాబట్టి సింక్‌లో ఉంటుంది.</string>
+    <string name="os_when_none_detail">దొరికిన సబ్‌టైటిల్స్ సబ్‌టైటిల్ మెనూలో చూపబడతాయి. ఖచ్చితమైనది అంటే ఈ ఫైల్‌కే సరిపోలేది, కాబట్టి సింక్‌లో ఉంటుంది; అవి జోడించబడతాయి కానీ ఆన్ చేయబడవు.</string>
     <string name="os_fetch_on_download">డౌన్‌లోడ్ పూర్తయ్యాక ఉపశీర్షికలు తెచ్చుకో</string>
     <string name="os_fetch_on_download_detail">మీ రోజువారీ OpenSubtitles డౌన్‌లోడ్ పరిమితిని వినియోగిస్తుంది.</string>
     <string name="os_set_up">సెటప్ చేయండి</string>

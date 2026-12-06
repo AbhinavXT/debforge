@@ -454,6 +454,7 @@ class VideoSession @Inject constructor(
         stats = VideoStats(this)
         tracks = VideoTracks(this)
         autoSubs = AutoSubtitles(this)
+        controls.foundSub = null
     }
 
     private fun newScope() = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

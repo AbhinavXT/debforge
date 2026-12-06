@@ -782,9 +782,9 @@
     <string name="os_on_key">चालू, तुमच्या API कीने (दिवसाला काही डाउनलोड)</string>
     <string name="os_when_none">सबटायटल नसल्यास ऑनलाइन सबटायटल</string>
     <string name="os_when_none_off">बंद</string>
-    <string name="os_when_none_ask">विचारा</string>
+    <string name="os_when_none_ask">सबटायटल मेनूमध्ये दाखवा</string>
     <string name="os_when_none_exact">अचूक जुळणारे जोडा</string>
-    <string name="os_when_none_detail">अचूक म्हणजे नेमक्या या फाइलशी जुळणारे, म्हणजे सिंकमध्ये.</string>
+    <string name="os_when_none_detail">सापडलेले सबटायटल सबटायटल मेनूमध्ये दिसतात. अचूक म्हणजे नेमक्या या फाइलशी जुळणारे, म्हणजे सिंकमध्ये; ते जोडले जातात पण चालू केले जात नाहीत.</string>
     <string name="os_fetch_on_download">डाउनलोड संपल्यावर सबटायटल आणा</string>
     <string name="os_fetch_on_download_detail">हे तुमचा दैनंदिन OpenSubtitles डाउनलोड कोटा वापरते.</string>
     <string name="os_set_up">सेट अप करा</string>

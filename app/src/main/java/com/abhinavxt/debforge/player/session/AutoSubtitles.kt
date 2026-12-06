@@ -6,7 +6,10 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.subtitles.OnlineSubtitle
+import com.abhinavxt.debforge.data.subtitles.OpenSubtitlesRepository
+import com.abhinavxt.debforge.domain.AutoSubsAction
 import com.abhinavxt.debforge.domain.AutoSubsRules
+import com.abhinavxt.debforge.player.controls.FoundSubtitle
 import com.abhinavxt.debforge.domain.ReleaseNameParser
 import com.abhinavxt.debforge.domain.SubtitleAutoPick
 import com.abhinavxt.debforge.domain.SubtitleLink
@@ -23,8 +26,9 @@ import java.io.File
 import java.util.Locale
 
 /**
- * When a video starts with no subtitles in the user's language, looks on OpenSubtitles (once per video) and quietly
- * adds the best match to the video's subtitle list, without turning it on. Also the shared "save, attach and
+ * When a video starts with no subtitles in the user's language, looks on OpenSubtitles (once per video). An exact
+ * match (when the user chose that) is added quietly without being turned on; any other result becomes a row in the
+ * Subtitles panel that downloads on tap. Also the shared "save, attach and
  * select" step of the Subtitles panel's online picks.
  */
 @OptIn(UnstableApi::class)
@@ -71,9 +75,42 @@ internal class AutoSubtitles(private val s: VideoSession) {
                 return@launch // Quietly: nobody asked.
             }
             val pick = SubtitleAutoPick.pick(results, languages, mode, SubtitleAutoPick.Context.PLAYER_START)
-            val sub = AutoSubsRules.subtitleToAdd(pick) ?: return@launch
-            download(sub)
+            when (val action = AutoSubsRules.decide(pick, isYoutube = s.youtube != null)) {
+                // Nothing is downloaded or reloaded: the Subtitles panel lists it, and a tap fetches it.
+                is AutoSubsAction.ListEntry -> s.controls.foundSub = FoundSubtitle(action.sub, foundLabel(action.sub))
+                is AutoSubsAction.AddQuietly -> download(action.sub)
+                AutoSubsAction.None -> Unit
+            }
         }
+    }
+
+    /** Stops a quiet add still running (the user picked something themselves). */
+    fun cancelQuietAdd() {
+        downloadJob?.cancel()
+    }
+
+    /** The user tapped the found subtitles in the Subtitles panel: download, add and switch to them. */
+    fun pickFound() {
+        val found = s.controls.foundSub ?: return
+        downloadJob?.cancel()
+        downloadJob = s.scope.launch {
+            try {
+                val file = s.openSubtitles.download(found.sub)
+                s.controls.foundSub = null
+                attach(found.sub, file, resumePlaying = s.player?.playWhenReady == true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: OpenSubtitlesRepository.QuotaException) {
+                s.showMessage(s.string(R.string.player_subs_quota))
+            } catch (e: Exception) {
+                s.showMessage(s.string(R.string.player_subs_download_failed))
+            }
+        }
+    }
+
+    private fun foundLabel(sub: OnlineSubtitle): String {
+        val language = sub.language?.let { Locale.forLanguageTag(it).displayName.ifBlank { it } }
+        return s.string(R.string.player_subs_online_label, language ?: s.string(R.string.player_subtitles))
     }
 
     private suspend fun movieHash(): String? {
@@ -103,8 +140,6 @@ internal class AutoSubtitles(private val s: VideoSession) {
      * [select]: switch to it (the panel's pick); false adds it to the list only and keeps the current choice.
      */
     suspend fun attach(sub: OnlineSubtitle, file: File, resumePlaying: Boolean, select: Boolean = true): Attached {
-        // The panel's own pick: the quiet add, if still running, would swap the list under it.
-        if (select) downloadJob?.cancel()
         val language = sub.language?.let { Locale.forLanguageTag(it).displayName.ifBlank { it } }
         val label = s.string(R.string.player_subs_online_label, language ?: s.string(R.string.player_subtitles))
         // One online subtitle per label: picking another English one replaces the last.

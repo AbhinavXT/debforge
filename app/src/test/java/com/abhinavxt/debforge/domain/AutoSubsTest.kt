@@ -41,10 +41,30 @@ class AutoSubsTest {
         assertTrue(search(tracks = listOf(TextTrackInfo(null, forced = true))))
     }
 
-    @Test fun foundSubtitleIsAddedWhetherExactOrOffered() {
-        assertEquals(sub, AutoSubsRules.subtitleToAdd(AutoPickResult.Add(sub)))
-        assertEquals(sub, AutoSubsRules.subtitleToAdd(AutoPickResult.Offer(sub)))
+    @Test fun askResultIsListedWithoutDownloading() =
+        assertEquals(AutoSubsAction.ListEntry(sub), AutoSubsRules.decide(AutoPickResult.Offer(sub), isYoutube = false))
+
+    @Test fun exactMatchIsAddedQuietly() =
+        assertEquals(AutoSubsAction.AddQuietly(sub), AutoSubsRules.decide(AutoPickResult.Add(sub), isYoutube = false))
+
+    @Test fun youtubeNeverAddsQuietlyBecauseSideLoadsWouldSwitchOn() {
+        assertEquals(AutoSubsAction.ListEntry(sub), AutoSubsRules.decide(AutoPickResult.Add(sub), isYoutube = true))
+        assertEquals(AutoSubsAction.ListEntry(sub), AutoSubsRules.decide(AutoPickResult.Offer(sub), isYoutube = true))
     }
 
-    @Test fun nothingFoundAddsNothing() = assertNull(AutoSubsRules.subtitleToAdd(AutoPickResult.Nothing))
+    @Test fun nothingFoundDoesNothing() =
+        assertEquals(AutoSubsAction.None, AutoSubsRules.decide(AutoPickResult.Nothing, isYoutube = false))
+
+    @Test fun askModeNeverAddsQuietlyEvenForAnExactMatch() {
+        val pick = SubtitleAutoPick.pick(listOf(sub), en, OnlineSubsWhenNone.ASK, SubtitleAutoPick.Context.PLAYER_START)
+        assertEquals(AutoSubsAction.ListEntry(sub), AutoSubsRules.decide(pick, isYoutube = false))
+    }
+
+    @Test fun exactModeAddsOnlyHashMatchesAndListsTheRest() {
+        val other = sub.copy(hashMatch = false)
+        val exact = SubtitleAutoPick.pick(listOf(sub), en, OnlineSubsWhenNone.EXACT, SubtitleAutoPick.Context.PLAYER_START)
+        assertEquals(AutoSubsAction.AddQuietly(sub), AutoSubsRules.decide(exact, isYoutube = false))
+        val loose = SubtitleAutoPick.pick(listOf(other), en, OnlineSubsWhenNone.EXACT, SubtitleAutoPick.Context.PLAYER_START)
+        assertEquals(AutoSubsAction.ListEntry(other), AutoSubsRules.decide(loose, isYoutube = false))
+    }
 }

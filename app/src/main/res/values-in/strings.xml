@@ -746,9 +746,9 @@
     <string name="os_on_key">Aktif, dengan kunci API-mu (beberapa unduhan per hari)</string>
     <string name="os_when_none">Subtitel online jika tidak ada</string>
     <string name="os_when_none_off">Mati</string>
-    <string name="os_when_none_ask">Tanya</string>
+    <string name="os_when_none_ask">Tampilkan di menu subtitle</string>
     <string name="os_when_none_exact">Tambahkan yang cocok persis</string>
-    <string name="os_when_none_detail">Persis berarti cocok dengan file ini, jadi sudah sinkron.</string>
+    <string name="os_when_none_detail">Subtitle yang ditemukan muncul di menu subtitle. Persis berarti cocok dengan file ini, jadi sudah sinkron; subtitle itu ditambahkan tanpa diaktifkan.</string>
     <string name="os_fetch_on_download">Ambil subtitel saat unduhan selesai</string>
     <string name="os_fetch_on_download_detail">Memakai jatah unduhan harian OpenSubtitles.</string>
     <string name="os_set_up">Siapkan</string>

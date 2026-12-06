@@ -2,7 +2,7 @@ package com.abhinavxt.debforge.domain
 
 import com.abhinavxt.debforge.data.subtitles.OnlineSubtitle
 
-/** When a starting video should look for online subtitles, and which found subtitle to add. Pure; unit-tested in AutoSubsTest. */
+/** When a starting video should look for online subtitles, and what to do with a found subtitle. Pure; unit-tested in AutoSubsTest. */
 object AutoSubsRules {
 
     /**
@@ -27,10 +27,23 @@ object AutoSubsRules {
     fun hasUntaggedFullTrack(textTracks: List<TextTrackInfo>): Boolean =
         textTracks.any { !it.forced && it.language.isNullOrBlank() }
 
-    /** The subtitle to add silently to the track list after a search (never switched on), or null when nothing was found. */
-    fun subtitleToAdd(pick: AutoPickResult): OnlineSubtitle? = when (pick) {
-        is AutoPickResult.Add -> pick.subtitle
-        is AutoPickResult.Offer -> pick.subtitle
-        AutoPickResult.Nothing -> null
+    /**
+     * What to do with a search result: list it in the subtitle menu without downloading ([AutoSubsAction.ListEntry],
+     * the "show in subtitle menu" results), or fetch it into the track list without switching it on
+     * ([AutoSubsAction.AddQuietly], only an exact match the user opted into; never for a YouTube stream, whose
+     * side-loaded subtitles are flagged default and would switch on).
+     */
+    fun decide(pick: AutoPickResult, isYoutube: Boolean): AutoSubsAction = when (pick) {
+        is AutoPickResult.Add -> if (isYoutube) AutoSubsAction.ListEntry(pick.subtitle) else AutoSubsAction.AddQuietly(pick.subtitle)
+        is AutoPickResult.Offer -> AutoSubsAction.ListEntry(pick.subtitle)
+        AutoPickResult.Nothing -> AutoSubsAction.None
     }
+}
+
+sealed interface AutoSubsAction {
+    data object None : AutoSubsAction
+    /** Shown as a row in the Subtitles panel; nothing is downloaded until the user taps it. */
+    data class ListEntry(val sub: OnlineSubtitle) : AutoSubsAction
+    /** Downloaded and added to the track list now, not switched on. */
+    data class AddQuietly(val sub: OnlineSubtitle) : AutoSubsAction
 }
