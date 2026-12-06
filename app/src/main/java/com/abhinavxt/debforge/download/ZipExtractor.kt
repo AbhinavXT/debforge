@@ -11,10 +11,10 @@ import java.io.OutputStream
 import java.util.zip.ZipInputStream
 
 /**
- * Unpacks a .zip, .rar or .7z download into a new folder beside it. Zip is streamed; rar and 7z need random access, which a
- * FileChannel over the file (or the folder-picker file descriptor) gives without loading the archive into memory. Works
- * for plain paths and folder-picker ("saf:") paths alike (see [ArchiveReaders] for rar and 7z). Entries that would land outside the target folder
- * are skipped, never written. Anything that goes wrong or is cancelled removes what was written.
+ * Unpacks a .zip, .rar or .7z download into a new folder beside it. Zip is streamed; rar and 7z need random access,
+ * which a FileChannel over the file (or the folder-picker file descriptor) gives without loading the archive into
+ * memory. Works for plain paths and folder-picker ("saf:") paths alike (see [ArchiveReaders] for rar and 7z).
+ * Entries that would land outside the target folder are skipped, never written. Anything that goes wrong or is cancelled removes what was written.
  *
  * Stops with [NoSpaceException] once what was written would eat into free space less [SAFETY_MARGIN] (a zip bomb).
  * shortcut: empty folders in the archive are not recreated.
@@ -43,7 +43,7 @@ object ZipExtractor {
     }
 
     /** Why an extraction failed, for the message shown. */
-    enum class Failure { NO_SPACE, ENCRYPTED, UNSUPPORTED, FAILED }
+    enum class Failure { NO_SPACE, ENCRYPTED, UNSUPPORTED, MULTIPART, FAILED }
 
     /** The archive needs a password (or is otherwise encrypted); DebForge does not ask for one. */
     class EncryptedArchiveException(cause: Throwable? = null) : IOException("Archive is password protected", cause)
@@ -51,10 +51,19 @@ object ZipExtractor {
     /** A format variant the libraries cannot read (for example a RAR with a feature newer than the library). */
     class UnsupportedArchiveException(cause: Throwable? = null) : IOException("Unsupported archive", cause)
 
+    /** The archive is one part of a multi-part set and another part is missing (or not followed). */
+    class MultiPartArchiveException(cause: Throwable? = null) : IOException("Multi-part archive", cause)
+
+    /** A [Writer.file] callback throws this to skip the entry it was about to write (counted as skipped). */
+    object SkipEntry : RuntimeException("skip entry", null, false, false) {
+        private fun readResolve(): Any = SkipEntry
+    }
+
     fun failureOf(t: Throwable): Failure = when {
         t is NoSpaceException -> Failure.NO_SPACE
         t is EncryptedArchiveException -> Failure.ENCRYPTED
         t is UnsupportedArchiveException -> Failure.UNSUPPORTED
+        t is MultiPartArchiveException -> Failure.MULTIPART
         else -> Failure.FAILED
     }
 
@@ -141,7 +150,7 @@ object ZipExtractor {
                         out.write(b, off, len)
                     }
                 }
-                guarded.use { write(it) }
+                try { guarded.use { write(it) } } catch (e: SkipEntry) { skipped++; return@walk }
                 names.add(rel)
                 onProgress(names.size)
             }

@@ -1405,6 +1405,7 @@
     <string name="extract_failed">Tidak dapat mengekstrak file ini. Mungkin rusak. Tidak ada yang disimpan.</string>
     <string name="extract_encrypted">Arsip ini dilindungi kata sandi. DebForge tidak dapat membuka arsip yang dilindungi.</string>
     <string name="extract_unsupported">Arsip ini memakai format atau pengaturan yang tidak dapat dibuka DebForge. Tidak ada yang disimpan.</string>
+    <string name="extract_multipart">Sebagian arsip multi-bagian hilang. DebForge hanya dapat membuka arsip satu file.</string>
     <string name="set_expiry_reminder">Pengingat kedaluwarsa</string>
     <string name="set_expiry_off">Mati</string>
     <string name="notif_channel_account">Akun</string>

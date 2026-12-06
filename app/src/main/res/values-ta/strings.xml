@@ -1470,6 +1470,7 @@
     <string name="extract_failed">இந்தக் கோப்பைப் பிரித்தெடுக்க முடியவில்லை. அது சேதமடைந்திருக்கலாம். எதுவும் வைத்திருக்கப்படவில்லை.</string>
     <string name="extract_encrypted">இந்த காப்பகம் கடவுச்சொல்லால் பாதுகாக்கப்பட்டுள்ளது. பாதுகாக்கப்பட்ட காப்பகங்களை DebForge திறக்க முடியாது.</string>
     <string name="extract_unsupported">இந்த காப்பகம் DebForge திறக்க முடியாத வடிவம் அல்லது அமைப்பைப் பயன்படுத்துகிறது. எதுவும் வைக்கப்படவில்லை.</string>
+    <string name="extract_multipart">பல-பாக காப்பகத்தின் ஒரு பகுதி இல்லை. ஒரே கோப்பு காப்பகங்களை மட்டுமே DebForge திறக்கும்.</string>
     <string name="set_expiry_reminder">காலாவதி நினைவூட்டல்</string>
     <string name="set_expiry_off">முடக்கம்</string>
     <string name="notif_channel_account">கணக்கு</string>

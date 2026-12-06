@@ -1600,6 +1600,7 @@
     <string name="extract_failed">Не удалось извлечь файлы. Архив может быть повреждён. Ничего не сохранено.</string>
     <string name="extract_encrypted">Этот архив защищён паролем. DebForge не может открывать защищённые архивы.</string>
     <string name="extract_unsupported">Этот архив использует формат или параметр, который DebForge не может открыть. Ничего не сохранено.</string>
+    <string name="extract_multipart">Отсутствует часть многотомного архива. DebForge открывает только архивы из одного файла.</string>
     <string name="set_expiry_reminder">Напоминание об окончании</string>
     <string name="set_expiry_off">Выкл.</string>
     <string name="notif_channel_account">Аккаунт</string>

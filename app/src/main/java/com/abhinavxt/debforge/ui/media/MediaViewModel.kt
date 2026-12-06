@@ -27,6 +27,7 @@ import com.abhinavxt.debforge.domain.kindOf
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.download.DownloadController
 import com.abhinavxt.debforge.download.DownloadProgressTracker
+import com.abhinavxt.debforge.download.ZipExtractor
 import com.abhinavxt.debforge.player.AudioPlayer
 import com.abhinavxt.debforge.player.LocalPlayback
 import com.abhinavxt.debforge.ui.browse.PlayRequest
@@ -460,7 +461,7 @@ class MediaViewModel @Inject constructor(
     fun cancelExtract() { extractJob?.cancel() }
 
     /** Extracts [e] beside itself. Exactly one of [onDone] / [onFailed](reason) is called, unless cancelled. */
-    fun extract(e: DownloadEntity, onDone: (com.abhinavxt.debforge.download.ZipExtractor.Result) -> Unit, onFailed: (com.abhinavxt.debforge.download.ZipExtractor.Failure) -> Unit) {
+    fun extract(e: DownloadEntity, onDone: (ZipExtractor.Result) -> Unit, onFailed: (ZipExtractor.Failure) -> Unit) {
         val path = e.finalFilePath ?: return
         if (extractJob?.isActive == true) return
         _extracting.value = e.filename to 0
@@ -468,7 +469,7 @@ class MediaViewModel @Inject constructor(
             try {
                 val result = withContext(Dispatchers.IO) {
                     val job = coroutineContext[Job]!!
-                    com.abhinavxt.debforge.download.ZipExtractor.extractArchive(path, { job.ensureActive() }) { n ->
+                    ZipExtractor.extractArchive(path, { job.ensureActive() }) { n ->
                         _extracting.value = e.filename to n
                     }
                 }
@@ -476,7 +477,7 @@ class MediaViewModel @Inject constructor(
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
-                onFailed(com.abhinavxt.debforge.download.ZipExtractor.failureOf(t))
+                onFailed(ZipExtractor.failureOf(t))
             } finally {
                 _extracting.value = null
             }

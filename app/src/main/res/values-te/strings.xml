@@ -1470,6 +1470,7 @@
     <string name="extract_failed">ఈ ఫైల్‌ను ఎక్స్‌ట్రాక్ట్ చేయలేకపోయాం. ఇది పాడై ఉండవచ్చు. ఏదీ ఉంచబడలేదు.</string>
     <string name="extract_encrypted">ఈ ఆర్కైవ్ పాస్‌వర్డ్‌తో రక్షించబడింది. రక్షిత ఆర్కైవ్‌లను DebForge తెరవలేదు.</string>
     <string name="extract_unsupported">ఈ ఆర్కైవ్ DebForge తెరవలేని ఫార్మాట్ లేదా సెట్టింగ్‌ను ఉపయోగిస్తోంది. ఏదీ ఉంచబడలేదు.</string>
+    <string name="extract_multipart">బహుళ-భాగాల ఆర్కైవ్‌లో ఒక భాగం లేదు. DebForge ఒకే ఫైల్ ఆర్కైవ్‌లను మాత్రమే తెరవగలదు.</string>
     <string name="set_expiry_reminder">గడువు రిమైండర్</string>
     <string name="set_expiry_off">ఆఫ్</string>
     <string name="notif_channel_account">ఖాతా</string>

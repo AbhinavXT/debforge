@@ -134,6 +134,7 @@ import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.SortOrder
 import com.abhinavxt.debforge.download.LocalFiles
 import com.abhinavxt.debforge.download.ArtworkProbe
+import com.abhinavxt.debforge.download.ZipExtractor
 import com.abhinavxt.debforge.ui.browse.formatSize
 import com.abhinavxt.debforge.ui.components.BannerCard
 import com.abhinavxt.debforge.ui.components.GeneratedArt
@@ -242,10 +243,11 @@ fun MediaScreen(
                 },
                 onFailed = { why ->
                     tell(context.getString(when (why) {
-                        com.abhinavxt.debforge.download.ZipExtractor.Failure.NO_SPACE -> R.string.extract_no_space
-                        com.abhinavxt.debforge.download.ZipExtractor.Failure.ENCRYPTED -> R.string.extract_encrypted
-                        com.abhinavxt.debforge.download.ZipExtractor.Failure.UNSUPPORTED -> R.string.extract_unsupported
-                        com.abhinavxt.debforge.download.ZipExtractor.Failure.FAILED -> R.string.extract_failed
+                        ZipExtractor.Failure.NO_SPACE -> R.string.extract_no_space
+                        ZipExtractor.Failure.ENCRYPTED -> R.string.extract_encrypted
+                        ZipExtractor.Failure.UNSUPPORTED -> R.string.extract_unsupported
+                        ZipExtractor.Failure.MULTIPART -> R.string.extract_multipart
+                        ZipExtractor.Failure.FAILED -> R.string.extract_failed
                     }))
                 }
             )
@@ -664,7 +666,7 @@ internal fun MediaContent(
                                 onLong = { onToggle(e.id) },
                                 onPlay = null,
                                 onDelete = { confirm = listOf(e) },
-                                onExtract = if (com.abhinavxt.debforge.download.ZipExtractor.isSupported(e.filename) && e.finalFilePath != null) ({ onExtract(e) }) else null
+                                onExtract = if (ZipExtractor.isSupported(e.filename) && e.finalFilePath != null) ({ onExtract(e) }) else null
                             )
                         }
                     }

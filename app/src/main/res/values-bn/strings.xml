@@ -1470,6 +1470,7 @@
     <string name="extract_failed">এই ফাইল এক্সট্র্যাক্ট করা যায়নি। এটি নষ্ট হতে পারে। কিছুই রাখা হয়নি।</string>
     <string name="extract_encrypted">এই আর্কাইভটি পাসওয়ার্ড দিয়ে সুরক্ষিত। DebForge সুরক্ষিত আর্কাইভ খুলতে পারে না।</string>
     <string name="extract_unsupported">এই আর্কাইভে এমন ফরম্যাট বা সেটিং আছে যা DebForge খুলতে পারে না। কিছুই রাখা হয়নি।</string>
+    <string name="extract_multipart">একটি বহু-অংশের আর্কাইভের কিছু অংশ নেই। DebForge শুধু একক-ফাইলের আর্কাইভ খুলতে পারে।</string>
     <string name="set_expiry_reminder">মেয়াদ শেষের রিমাইন্ডার</string>
     <string name="set_expiry_off">বন্ধ</string>
     <string name="notif_channel_account">অ্যাকাউন্ট</string>

@@ -3,7 +3,11 @@ package com.abhinavxt.debforge.download
 import com.github.junrar.Archive
 import com.github.junrar.ArchiveOptions
 import com.github.junrar.exception.InitDeciphererFailedException
+import com.github.junrar.exception.MissingNextVolumeException
+import com.github.junrar.exception.MissingPreviousVolumeException
 import com.github.junrar.exception.RarException
+import com.github.junrar.exception.UnsafeLinkException
+import com.github.junrar.exception.UnsupportedDictionarySizeException
 import com.github.junrar.exception.UnsupportedRarEncryptedException
 import com.github.junrar.exception.UnsupportedRarMethodException
 import com.github.junrar.exception.UnsupportedRarVersionException
@@ -14,23 +18,25 @@ import com.github.junrar.volume.VolumeManager
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.SeekableByteChannel
-import org.apache.commons.compress.archivers.sevenz.SevenZFile
+import org.apache.commons.compress.MemoryLimitException
 import org.apache.commons.compress.PasswordRequiredException
+import org.apache.commons.compress.archivers.sevenz.SevenZFile
 
 /**
  * The .rar (junrar, RAR4 and RAR5) and .7z (commons-compress + xz) readers behind [ZipExtractor]. Both read through a
  * seekable channel over the archive file, so nothing is loaded whole. Password-protected archives end in
- * [ZipExtractor.EncryptedArchiveException]; multi-volume RARs are not followed (a missing volume is a plain failure).
+ * [ZipExtractor.EncryptedArchiveException]; multi-volume RARs are not followed ([ZipExtractor.MultiPartArchiveException]).
+ * Archives needing more memory than is safe to give them end in [ZipExtractor.UnsupportedArchiveException].
  */
 internal object ArchiveReaders {
-    /** Largest LZMA/PPMd memory a 7z may ask for; beyond this the archive is refused rather than risk an out-of-memory crash. */
-    private const val SEVEN_Z_MEMORY_KB = 256 * 1024
+    /** Most memory a 7z may ask for (decoder dictionaries): 128 MiB, and at most a third of the heap; beyond that the archive is refused. */
+    private fun sevenZMemoryKiB(): Int = minOf(128L * 1024, Runtime.getRuntime().maxMemory() / 3 / 1024).toInt()
 
     fun extract7z(
         channel: SeekableByteChannel, sink: ZipExtractor.Sink, check: () -> Unit, onProgress: (Int) -> Unit, freeBytes: () -> Long?,
     ): ZipExtractor.Result = guard {
         ZipExtractor.extractWith(sink, check, onProgress, freeBytes) { w ->
-            SevenZFile.builder().setSeekableByteChannel(channel).setMaxMemoryLimitKiB(SEVEN_Z_MEMORY_KB).get().use { sz ->
+            SevenZFile.builder().setSeekableByteChannel(channel).setMaxMemoryLimitKiB(sevenZMemoryKiB()).get().use { sz ->
                 val buf = ByteArray(64 * 1024)
                 while (true) {
                     check()
@@ -63,29 +69,33 @@ internal object ArchiveReaders {
                     val header = rar.nextFileHeader() ?: break
                     if (header.isDirectory) continue
                     if (header.isEncrypted) throw ZipExtractor.EncryptedArchiveException()
-                    w.file(header.fileName ?: "") { out -> rar.extractFile(header, out) }
+                    if (header.isSplitAfter || header.isSplitBefore) throw ZipExtractor.MultiPartArchiveException()
+                    w.file(header.fileName ?: "") { out ->
+                        try { rar.extractFile(header, out) } catch (e: UnsafeLinkException) { throw ZipExtractor.SkipEntry }
+                    }
                 }
             }
         }
     }
 
-    /** Maps the libraries' own exceptions to the extractor's. */
+    /** Maps the libraries' own exceptions (also when wrapped by them) to the extractor's; anything else passes through. */
     private fun <T> guard(block: () -> T): T = try {
         block()
-    } catch (e: PasswordRequiredException) {
-        throw ZipExtractor.EncryptedArchiveException(e)
-    } catch (e: UnsupportedRarEncryptedException) {
-        throw ZipExtractor.EncryptedArchiveException(e)
-    } catch (e: WrongPasswordException) {
-        throw ZipExtractor.EncryptedArchiveException(e)
-    } catch (e: InitDeciphererFailedException) {
-        throw ZipExtractor.EncryptedArchiveException(e)
-    } catch (e: UnsupportedRarVersionException) {
-        throw ZipExtractor.UnsupportedArchiveException(e)
-    } catch (e: UnsupportedRarMethodException) {
-        throw ZipExtractor.UnsupportedArchiveException(e)
-    } catch (e: RarException) {
-        throw IOException("Could not read the rar archive", e)
+    } catch (t: OutOfMemoryError) {
+        throw ZipExtractor.UnsupportedArchiveException(t)
+    } catch (t: Exception) {
+        throw mapped(t) ?: if (t is RarException) IOException("Could not read the rar archive", t) else t
+    }
+
+    private fun mapped(t: Throwable): IOException? {
+        for (c in generateSequence(t) { it.cause }.take(6)) when (c) {
+            is PasswordRequiredException, is UnsupportedRarEncryptedException, is WrongPasswordException,
+            is InitDeciphererFailedException -> return ZipExtractor.EncryptedArchiveException(c)
+            is MissingNextVolumeException, is MissingPreviousVolumeException -> return ZipExtractor.MultiPartArchiveException(c)
+            is MemoryLimitException, is OutOfMemoryError, is UnsupportedRarVersionException, is UnsupportedRarMethodException,
+            is UnsupportedDictionarySizeException -> return ZipExtractor.UnsupportedArchiveException(c)
+        }
+        return null
     }
 
     /** One RAR volume over a file channel, with a read-ahead buffer (junrar reads headers a few bytes at a time). */

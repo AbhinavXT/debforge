@@ -1405,6 +1405,7 @@
     <string name="extract_failed">无法解压此文件，它可能已损坏。未保留任何内容。</string>
     <string name="extract_encrypted">此压缩包受密码保护，DebForge 无法打开受保护的压缩包。</string>
     <string name="extract_unsupported">此压缩包使用了 DebForge 无法打开的格式或设置。未保留任何内容。</string>
+    <string name="extract_multipart">分卷压缩包缺少某一部分。DebForge 只能打开单文件压缩包。</string>
     <string name="set_expiry_reminder">到期提醒</string>
     <string name="set_expiry_off">关闭</string>
     <string name="notif_channel_account">账户</string>

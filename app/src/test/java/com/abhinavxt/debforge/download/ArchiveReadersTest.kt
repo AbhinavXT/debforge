@@ -122,4 +122,14 @@ class ArchiveReadersTest {
         assertEquals(File(tmp.root, "Show").path, ZipExtractor.targetFolder(File(tmp.root, "Show.7z").path) { false })
         assertEquals(File(tmp.root, "Show").path, ZipExtractor.targetFolder(File(tmp.root, "Show.rar").path) { false })
     }
+
+    @Test fun skippedEntryIsCountedAndNotKept() {
+        val root = File(tmp.root, "osk")
+        val r = ZipExtractor.extractWith(ZipExtractor.FileSink(root), {}, {}, { null }) { w ->
+            w.file("a.txt") { it.write(1) }
+            w.file("link") { throw ZipExtractor.SkipEntry }
+        }
+        assertEquals(ZipExtractor.Result(1, 1), r)
+        assertEquals(ZipExtractor.Failure.MULTIPART, ZipExtractor.failureOf(ZipExtractor.MultiPartArchiveException()))
+    }
 }

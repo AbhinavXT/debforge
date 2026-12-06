@@ -1535,6 +1535,7 @@
     <string name="extract_failed">Não foi possível extrair este arquivo. Ele pode estar danificado. Nada foi mantido.</string>
     <string name="extract_encrypted">Este arquivo está protegido por senha. O DebForge não consegue abrir arquivos protegidos.</string>
     <string name="extract_unsupported">Este arquivo usa um formato ou configuração que o DebForge não consegue abrir. Nada foi mantido.</string>
+    <string name="extract_multipart">Falta uma parte de um arquivo de várias partes. O DebForge só abre arquivos de uma única parte.</string>
     <string name="set_expiry_reminder">Lembrete de expiração</string>
     <string name="set_expiry_off">Desligado</string>
     <string name="notif_channel_account">Conta</string>
