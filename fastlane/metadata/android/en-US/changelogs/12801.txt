@@ -1,0 +1,4 @@
+- When YouTube limits requests from your connection, the app now says so instead of "Something went wrong". Try again later, or switch between Wi-Fi and mobile data
+- Play as audio on a YouTube video now opens the full audio player
+- Back from a channel returns to the Podcasts or YouTube section you came from
+- Track titles that mix languages, numbers or emoji read in the right order
