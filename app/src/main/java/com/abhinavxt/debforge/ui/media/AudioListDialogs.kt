@@ -34,6 +34,7 @@ import com.abhinavxt.debforge.data.playback.Playlist
 class AudioListActions(
     val onPick: (String?) -> Unit = {},
     val onToggleFavourite: (String) -> Unit = {},
+    val onAddToQueue: (com.abhinavxt.debforge.data.local.DownloadEntity) -> Unit = {},
     val onCreate: (String, List<String>) -> Unit = { _, _ -> },
     val onRename: (String, String) -> Unit = { _, _ -> },
     val onDelete: (String) -> Unit = {},

@@ -56,6 +56,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
@@ -471,9 +472,9 @@ internal fun YouTubeContent(
         }),
     ) { state ->
         when (state) {
-            YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew, hasChannels, onOpenChannels)
+            YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, onAddToQueue, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew, hasChannels, onOpenChannels)
             YouTubeUi.Resolving -> Skeleton()
-            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, recent, onRemoveRecent, onClearRecent, resultsList, onDownloadResult, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
+            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, recent, onRemoveRecent, onClearRecent, resultsList, onDownloadResult, onAddToQueue, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
             is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview)
             is YouTubeUi.Playlist -> PlaylistState(state, onReset, onToggle, onSelectAll, onQuality, onDownloadPlaylist, onCancelBatch, onChannel)
             is YouTubeUi.Error -> MessageState(
@@ -597,6 +598,7 @@ private fun ResultsState(
     onClearRecent: () -> Unit,
     listState: LazyListState,
     onDownload: (YouTubeSearchResult) -> Unit,
+    onAddToQueue: (YouTubeSearchResult) -> Unit,
     streamingUrl: String?,
     followedUrls: Set<String>,
     followBusy: String?,
@@ -683,7 +685,7 @@ private fun ResultsState(
         }
         // Rows of `cols` results: one column on a phone, more on a tablet. Plain rows keep the list state, paging and focus order as they were.
         items(r.items.chunked(cols), key = { it.first().url }) { chunk ->
-            ResultCells(chunk, cols) { it, last -> ResultRow(it, onClick = { onPick(it) }, onChannel = if (r.channelUrl == null) onChannel else null, onDownload = onDownload, streaming = streamingUrl == it.url, lastColumn = last, rowFocus = firstRow.takeIf { _ -> it === r.items.first() }) }
+            ResultCells(chunk, cols) { it, last -> ResultRow(it, onClick = { onPick(it) }, onChannel = if (r.channelUrl == null) onChannel else null, onDownload = onDownload, onAddToQueue = onAddToQueue, streaming = streamingUrl == it.url, lastColumn = last, rowFocus = firstRow.takeIf { _ -> it === r.items.first() }) }
         }
         if (r.loadingMore) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
     }
@@ -709,6 +711,7 @@ private fun ResultRow(
     onClick: () -> Unit,
     onChannel: ((String, String) -> Unit)? = null,
     onDownload: (YouTubeSearchResult) -> Unit,
+    onAddToQueue: (YouTubeSearchResult) -> Unit,
     streaming: Boolean = false,
     lastColumn: Boolean = false,
     rowFocus: FocusRequester? = null,
@@ -723,6 +726,8 @@ private fun ResultRow(
     val channelFocus = remember { FocusRequester() }
     val downloadFocus = remember { FocusRequester() }
     val addFocus = remember { FocusRequester() }
+    val queueFocus = remember { FocusRequester() }
+    val queueSource = remember { MutableInteractionSource() }
     val addToPlaylist = LocalAddToPlaylist.current
     val addRequest = remember(r) { r.toAddRequest() }
     val canAdd = video && addToPlaylist != null && addRequest != null
@@ -769,15 +774,22 @@ private fun ResultRow(
             }
             if (video) IconButton(
                 onClick = { onDownload(r) },
-                modifier = Modifier.focusRequester(downloadFocus).focusProperties { left = if (channelUrl != null) channelFocus else rowFocus; right = if (canAdd) addFocus else edge }
+                modifier = Modifier.focusRequester(downloadFocus).focusProperties { left = if (channelUrl != null) channelFocus else rowFocus; right = if (video) queueFocus else edge }
                     .focusRing(downloadSource, CircleShape),
                 interactionSource = downloadSource
             ) {
                 Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.sheet_download_cd, r.title))
             }
+            if (video) IconButton(
+                onClick = { onAddToQueue(r) },
+                modifier = Modifier.focusRequester(queueFocus).focusProperties { left = downloadFocus; right = if (canAdd) addFocus else edge }.focusRing(queueSource, CircleShape),
+                interactionSource = queueSource
+            ) {
+                Icon(Icons.Rounded.QueueMusic, contentDescription = stringResource(R.string.yt_add_to_queue_cd))
+            }
             if (canAdd) IconButton(
                 onClick = { addToPlaylist?.invoke(addRequest!!) },
-                modifier = Modifier.focusRequester(addFocus).focusProperties { left = downloadFocus; right = edge }.focusRing(addSource, CircleShape),
+                modifier = Modifier.focusRequester(addFocus).focusProperties { left = queueFocus; right = edge }.focusRing(addSource, CircleShape),
                 interactionSource = addSource
             ) {
                 Icon(Icons.Rounded.PlaylistAdd, contentDescription = stringResource(R.string.media_add_to_playlist))
@@ -934,6 +946,7 @@ private fun EmptyState(
     onChannel: (String, String) -> Unit,
     onLoadTrending: () -> Unit,
     onDownloadResult: (YouTubeSearchResult) -> Unit,
+    onAddToQueue: (YouTubeSearchResult) -> Unit,
     streamingUrl: String?,
     newItems: List<NewFeedItem>,
     onNew: (NewFeedItem) -> Unit,
@@ -984,7 +997,7 @@ private fun EmptyState(
                 val cols = resultColumns(maxWidth)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     trending.chunked(cols).forEach { chunk ->
-                        ResultCells(chunk, cols) { it, last -> ResultRow(it, onClick = { onPick(it) }, onChannel = onChannel, onDownload = onDownloadResult, streaming = streamingUrl == it.url, lastColumn = last) }
+                        ResultCells(chunk, cols) { it, last -> ResultRow(it, onClick = { onPick(it) }, onChannel = onChannel, onDownload = onDownloadResult, onAddToQueue = onAddToQueue, streaming = streamingUrl == it.url, lastColumn = last) }
                     }
                 }
             }

@@ -12,6 +12,8 @@ import com.abhinavxt.debforge.download.youtube.YouTubeEnqueuer
 import com.abhinavxt.debforge.player.audioTracksFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.abhinavxt.debforge.player.audioTrackFor
+import com.abhinavxt.debforge.player.EnqueueOutcome
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -80,7 +82,7 @@ data class MediaUiState(
 }
 
 /** Why a tap on a file did nothing. */
-enum class MediaMessage { FILE_MISSING, STREAM_FAILED, DOWNLOAD_ALL_FAILED, DOWNLOAD_ALL_ALREADY }
+enum class MediaMessage { FILE_MISSING, STREAM_FAILED, DOWNLOAD_ALL_FAILED, DOWNLOAD_ALL_ALREADY, QUEUE_ADDED, QUEUE_ALREADY }
 
 /** Where "Play as audio" starts for a downloaded video: its saved watch position, or the beginning when unwatched or finished. */
 internal fun playAsAudioStartMs(saved: com.abhinavxt.debforge.data.playback.PlaybackEntity?): Long =
@@ -339,6 +341,15 @@ class MediaViewModel @Inject constructor(
             out.write(buf, 0, n)
         }
     }
+    /** Appends a downloaded audio file to the end of the play queue (before any autoplay tracks); starts it when nothing is queued. */
+    fun addToQueue(e: DownloadEntity) {
+        viewModelScope.launch {
+            val track = withContext(Dispatchers.IO) { audioTrackFor(context, e) }
+            if (track == null) { _messages.send(MediaMessage.FILE_MISSING); return@launch }
+            _messages.send(if (audioPlayer.enqueue(track) == EnqueueOutcome.ALREADY_QUEUED) MediaMessage.QUEUE_ALREADY else MediaMessage.QUEUE_ADDED)
+        }
+    }
+
     fun renamePlaylist(listId: String, name: String) { viewModelScope.launch { audioLists.rename(listId, name) } }
     fun deletePlaylist(listId: String) {
         viewModelScope.launch { audioLists.delete(listId) }

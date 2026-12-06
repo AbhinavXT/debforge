@@ -69,6 +69,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -187,6 +188,8 @@ fun MediaScreen(
     val msgStream = stringResource(R.string.media_stream_failed)
     val msgBulkFailed = stringResource(R.string.media_download_all_failed)
     val msgBulkAlready = stringResource(R.string.media_download_all_already)
+    val msgQueueAdded = stringResource(R.string.yt_queue_added)
+    val msgQueueAlready = stringResource(R.string.yt_queue_already)
     LaunchedEffect(Unit) {
         viewModel.messages.collect {
             tell(when (it) {
@@ -194,6 +197,8 @@ fun MediaScreen(
                 MediaMessage.STREAM_FAILED -> msgStream
                 MediaMessage.DOWNLOAD_ALL_FAILED -> msgBulkFailed
                 MediaMessage.DOWNLOAD_ALL_ALREADY -> msgBulkAlready
+                MediaMessage.QUEUE_ADDED -> msgQueueAdded
+                MediaMessage.QUEUE_ALREADY -> msgQueueAlready
             })
         }
     }
@@ -255,6 +260,7 @@ fun MediaScreen(
         lists = AudioListActions(
             onPick = viewModel::selectAudioList,
             onToggleFavourite = viewModel::toggleFavourite,
+            onAddToQueue = viewModel::addToQueue,
             onCreate = { n, ids -> viewModel.createPlaylist(n, ids) },
             onRename = viewModel::renamePlaylist,
             onDelete = viewModel::deletePlaylist,
@@ -603,6 +609,7 @@ internal fun MediaContent(
                                     onLong = { onToggle(e.id) },
                                     onPlay = { if (hasStreams) lists.onPlayRows(listRows, listRows.indexOf(row)) else onPlayAudio(items, items.indexOf(e)) },
                                     onDelete = { confirm = listOf(e) },
+                                    onAddToQueue = { lists.onAddToQueue(e) },
                                     favourite = e.id in state.lists.favourites,
                                     onFavourite = { lists.onToggleFavourite(e.id) },
                                     onAddToPlaylist = { addTo = listOf(e.id) },
@@ -637,6 +644,7 @@ internal fun MediaContent(
                                 onLong = { onToggle(e.id) },
                                 onPlay = { onPlayAudio(items, items.indexOf(e)) },
                                 onDelete = { confirm = listOf(e) },
+                                onAddToQueue = { lists.onAddToQueue(e) },
                                 favourite = e.id in state.lists.favourites,
                                 onFavourite = { lists.onToggleFavourite(e.id) },
                                 onAddToPlaylist = { addTo = listOf(e.id) },
@@ -878,6 +886,7 @@ private fun MediaRow(
     onLong: () -> Unit,
     onPlay: (() -> Unit)?,
     onDelete: () -> Unit,
+    onAddToQueue: (() -> Unit)? = null,
     favourite: Boolean = false,
     onFavourite: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
@@ -945,6 +954,11 @@ private fun MediaRow(
                     text = { Text(stringResource(R.string.action_play)) },
                     leadingIcon = { Icon(Icons.Rounded.MusicNote, null) },
                     onClick = { menu = false; onPlay() }
+                )
+                if (onAddToQueue != null) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.yt_add_to_queue_cd)) },
+                    leadingIcon = { Icon(Icons.Rounded.QueueMusic, null) },
+                    onClick = { menu = false; onAddToQueue() }
                 )
                 if (onFavourite != null) DropdownMenuItem(
                     text = { Text(stringResource(if (favourite) R.string.media_fav_remove else R.string.media_fav_add)) },
