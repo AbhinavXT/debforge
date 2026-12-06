@@ -405,8 +405,8 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
     // The segment showing when a channel page opened (-1: none), restored when Back closes it.
     var channelFromSegment by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(Unit) {
-        youtubeViewModel.channelClosed.collect {
-            if (channelFromSegment >= 0) discoverSegment = segmentAfterChannel(channelFromSegment, discoverSegment)
+        youtubeViewModel.channelClosed.collect { byBack ->
+            if (byBack && channelFromSegment >= 0) discoverSegment = segmentAfterChannel(channelFromSegment, discoverSegment)
             channelFromSegment = -1
         }
     }

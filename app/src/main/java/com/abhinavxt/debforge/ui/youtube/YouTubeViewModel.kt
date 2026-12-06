@@ -328,8 +328,11 @@ class YouTubeViewModel @Inject constructor(
     /** Emits the tab a channel page was opened from (another tab) once Back leaves that page: the shell returns there. */
     val returnTo = _returnTo.receiveAsFlow()
 
-    private val _channelClosed = Channel<Unit>(Channel.BUFFERED)
-    /** Emits when Back leaves the last open channel page, so the shell can restore the Discover segment it was opened from. */
+    private val _channelClosed = Channel<Boolean>(Channel.BUFFERED)
+    /**
+     * Emits when the last open channel page closes: true when Back left it (the shell restores the Discover segment it was
+     * opened from), false when a new search or link dropped it (the shell only forgets that segment).
+     */
     val channelClosed = _channelClosed.receiveAsFlow()
 
     fun submit(text: String) = run(text, record = true)
@@ -338,6 +341,7 @@ class YouTubeViewModel @Inject constructor(
     private fun run(text: String, record: Boolean) {
         fromResults = null
         previewBack.clear()
+        if (channel != null) _channelClosed.trySend(false)
         channel = null
         _input.value = text
         saved[LINK_KEY] = text
@@ -689,7 +693,7 @@ class YouTubeViewModel @Inject constructor(
             channel = back?.channel
             nextPage = back?.next
             nav.origin?.let { _returnTo.trySend(it) }
-            if (channel == null) _channelClosed.trySend(Unit)
+            if (channel == null) _channelClosed.trySend(true)
             if (back != null) {
                 resultsList = back.list
                 fromResults = back.fromResults
