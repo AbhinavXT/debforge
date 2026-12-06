@@ -422,6 +422,24 @@
     <string name="restore_newer">Bu yedek, DebForge\'un daha yeni bir sürümüyle oluşturulmuş. Önce uygulamayı güncelleyin.</string>
     <string name="restore_not_backup">Bu dosya bir DebForge yedeği değil.</string>
     <string name="restore_failed">Geri yüklenemedi: %1$s</string>
+    <string name="sync_title">Cihazlar arasında eşitle</string>
+    <string name="sync_detail">Cihazlarınızın paylaştığı bir klasör seçin (örneğin Syncthing veya bulut sürücü ile). DebForge günde bir kez oraya yedek kaydeder ve diğer cihazların yedeklerini birleştirebilir.</string>
+    <string name="sync_note">Bu klasördeki yedek hiçbir zaman oturum bilgisi içermez. Birleştirme konumları, çalma listelerini, favorileri, takip edilen dizileri ve kanalları ekler; ayarlar değişmez.</string>
+    <string name="sync_folder_is">Klasör: %1$s</string>
+    <string name="sync_last_backup">Son yedek: %1$s</string>
+    <string name="sync_last_failed">Son yedekleme başarısız: %1$s</string>
+    <string name="sync_choose_folder">Klasör seç</string>
+    <string name="sync_change_folder">Klasörü değiştir</string>
+    <string name="sync_back_up_now">Şimdi yedekle</string>
+    <string name="sync_merge">Klasörden birleştir</string>
+    <string name="sync_stop">Durdur</string>
+    <string name="sync_backed_up">Yedek klasöre kaydedildi.</string>
+    <string name="sync_merge_no_files">Klasörde henüz başka cihazlardan yedek yok.</string>
+    <string name="sync_merge_all_skipped">Klasördeki %1$d dosya okunamadı. Bozuk olabilir veya daha yeni bir sürümden olabilir.</string>
+    <string name="sync_merge_done">%1$d konum, %2$d çalma listesi birleştirildi.</string>
+    <string name="sync_merge_other">Ayrıca %1$d öğe daha eklendi (favoriler, diziler, kanallar, aramalar).</string>
+    <string name="sync_merge_skipped">%1$d okunamayan dosya atlandı.</string>
+    <string name="sync_merge_failed">Birleştirilemedi: %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Bir klasör seçin</string>
     <string name="set_pick_any_folder">Herhangi bir klasör seçin…</string>

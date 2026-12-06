@@ -437,6 +437,24 @@
     <string name="restore_newer">Este backup foi feito por uma versão mais nova do DebForge. Atualize o app primeiro.</string>
     <string name="restore_not_backup">Esse arquivo não é um backup do DebForge.</string>
     <string name="restore_failed">Não foi possível restaurar: %1$s</string>
+    <string name="sync_title">Sincronizar entre dispositivos</string>
+    <string name="sync_detail">Escolha uma pasta compartilhada pelos seus dispositivos (por exemplo com Syncthing ou nuvem). O DebForge salva um backup lá uma vez por dia e pode mesclar os backups dos outros dispositivos.</string>
+    <string name="sync_note">O backup desta pasta nunca contém logins. A mesclagem adiciona posições, playlists, favoritos, séries seguidas e canais; as configurações não mudam.</string>
+    <string name="sync_folder_is">Pasta: %1$s</string>
+    <string name="sync_last_backup">Último backup: %1$s</string>
+    <string name="sync_last_failed">O último backup falhou: %1$s</string>
+    <string name="sync_choose_folder">Escolher pasta</string>
+    <string name="sync_change_folder">Trocar pasta</string>
+    <string name="sync_back_up_now">Fazer backup agora</string>
+    <string name="sync_merge">Mesclar da pasta</string>
+    <string name="sync_stop">Parar</string>
+    <string name="sync_backed_up">Backup salvo na pasta.</string>
+    <string name="sync_merge_no_files">Ainda não há backups de outros dispositivos na pasta.</string>
+    <string name="sync_merge_all_skipped">Não foi possível ler os %1$d arquivos da pasta. Podem estar danificados ou ser de uma versão mais nova.</string>
+    <string name="sync_merge_done">%1$d posições e %2$d playlists mescladas.</string>
+    <string name="sync_merge_other">Também foram adicionados %1$d outros itens (favoritos, séries, canais, buscas).</string>
+    <string name="sync_merge_skipped">%1$d arquivos ilegíveis ignorados.</string>
+    <string name="sync_merge_failed">Não foi possível mesclar: %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Escolha uma pasta</string>
     <string name="set_pick_any_folder">Escolher qualquer pasta…</string>

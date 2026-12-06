@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material3.FilledTonalButton
@@ -78,7 +79,8 @@ class BackupViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val backup: BackupManager,
     private val auth: AuthRepository,
-    private val scheduler: DownloadScheduler
+    private val scheduler: DownloadScheduler,
+    private val sync: com.abhinavxt.debforge.data.backup.SyncFolder
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow<BackupUi>(BackupUi.Idle)
@@ -108,6 +110,66 @@ class BackupViewModel @Inject constructor(
     }
 
     fun dismiss() { _ui.value = BackupUi.Idle }
+
+    data class FolderState(val name: String?, val lastBackupAt: Long, val error: String?)
+
+    private val _folder = MutableStateFlow(readFolder())
+    val folder: StateFlow<FolderState> = _folder.asStateFlow()
+
+    private fun readFolder() = FolderState(
+        sync.folder?.let { u -> Uri.decode(u.lastPathSegment.orEmpty()).substringAfterLast(':').substringAfterLast('/').ifEmpty { u.toString() } },
+        sync.lastBackupAt, sync.lastError
+    )
+
+    /** The user picked the sync folder: remember it, schedule the daily backup and write one now. */
+    fun onSyncFolder(uri: Uri?) {
+        if (uri == null) return
+        sync.setFolder(uri)
+        com.abhinavxt.debforge.download.SyncBackupJobService.sync(context, true)
+        _folder.value = readFolder()
+        backUpToFolder()
+    }
+
+    fun stopSync() {
+        sync.clear()
+        com.abhinavxt.debforge.download.SyncBackupJobService.sync(context, false)
+        _folder.value = readFolder()
+    }
+
+    fun backUpToFolder() {
+        _ui.value = BackupUi.Working
+        viewModelScope.launch {
+            _ui.value = try {
+                sync.backUp()
+                BackupUi.Done(context.getString(R.string.sync_backed_up))
+            } catch (e: Exception) {
+                BackupUi.Failed(context.getString(R.string.backup_failed, e.message.orEmpty()))
+            }
+            _folder.value = readFolder()
+        }
+    }
+
+    fun mergeFromFolder() {
+        _ui.value = BackupUi.Working
+        viewModelScope.launch {
+            _ui.value = try {
+                val r = sync.mergeOthers()
+                com.abhinavxt.debforge.download.follow.FollowJobService.sync(context, r.anyFollows)
+                val text = when {
+                    r.files == 0 -> context.getString(R.string.sync_merge_no_files)
+                    r.files == r.skipped -> context.getString(R.string.sync_merge_all_skipped, r.skipped)
+                    else -> buildString {
+                        append(context.getString(R.string.sync_merge_done, r.positions, r.playlists))
+                        if (r.other > 0) append("\n").append(context.getString(R.string.sync_merge_other, r.other))
+                        if (r.skipped > 0) append("\n").append(context.getString(R.string.sync_merge_skipped, r.skipped))
+                    }
+                }
+                BackupUi.Done(text)
+            } catch (e: Exception) {
+                BackupUi.Failed(context.getString(R.string.sync_merge_failed, e.message.orEmpty()))
+            }
+        }
+    }
 
     fun export(uri: Uri, password: CharArray?) {
         _ui.value = BackupUi.Working
@@ -211,6 +273,11 @@ fun BackupSection(viewModel: BackupViewModel = hiltViewModel()) {
         if (uri != null) viewModel.startRestore(uri)
     }
 
+    val folder by viewModel.folder.collectAsStateWithLifecycle()
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        viewModel.onSyncFolder(uri)
+    }
+
     SectionCard(modifier = Modifier.padding(top = 20.dp)) {
         SettingRow(
             icon = Icons.Rounded.SettingsBackupRestore,
@@ -233,6 +300,48 @@ fun BackupSection(viewModel: BackupViewModel = hiltViewModel()) {
                 Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.backup_restore))
+            }
+        }
+    }
+
+    SectionCard(modifier = Modifier.padding(top = 12.dp)) {
+        SettingRow(
+            icon = Icons.Rounded.Sync,
+            title = stringResource(R.string.sync_title),
+            subtitle = if (folder.name == null) stringResource(R.string.sync_detail)
+            else stringResource(R.string.sync_folder_is, folder.name.orEmpty())
+        )
+        Text(
+            stringResource(R.string.sync_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 68.dp, end = 16.dp, bottom = 8.dp)
+        )
+        if (folder.name != null) {
+            val status = folder.error?.let { stringResource(R.string.sync_last_failed, it) }
+                ?: if (folder.lastBackupAt > 0) stringResource(
+                    R.string.sync_last_backup,
+                    android.text.format.DateUtils.getRelativeTimeSpanString(folder.lastBackupAt).toString()
+                ) else null
+            if (status != null) Text(
+                status,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (folder.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 68.dp, end = 16.dp, bottom = 8.dp)
+            )
+        }
+        FlowRow(
+            Modifier.padding(start = 68.dp, end = 16.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val idle = ui !is BackupUi.Working
+            FilledTonalButton(onClick = { pickFolder.launch(null) }, enabled = idle) {
+                Text(stringResource(if (folder.name == null) R.string.sync_choose_folder else R.string.sync_change_folder))
+            }
+            if (folder.name != null) {
+                OutlinedButton(onClick = viewModel::backUpToFolder, enabled = idle) { Text(stringResource(R.string.sync_back_up_now)) }
+                OutlinedButton(onClick = viewModel::mergeFromFolder, enabled = idle) { Text(stringResource(R.string.sync_merge)) }
+                TextButton(onClick = viewModel::stopSync, enabled = idle) { Text(stringResource(R.string.sync_stop)) }
             }
         }
     }

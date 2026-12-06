@@ -452,6 +452,24 @@
     <string name="restore_newer">Эта копия создана более новой версией DebForge. Сначала обновите приложение.</string>
     <string name="restore_not_backup">Этот файл не является резервной копией DebForge.</string>
     <string name="restore_failed">Не удалось восстановить: %1$s</string>
+    <string name="sync_title">Синхронизация между устройствами</string>
+    <string name="sync_detail">Выберите папку, общую для ваших устройств (например, через Syncthing или облако). DebForge раз в день сохраняет туда резервную копию и может объединять копии других устройств.</string>
+    <string name="sync_note">Копия в этой папке никогда не содержит данных для входа. При объединении добавляются позиции, плейлисты, избранное, отслеживаемые сериалы и каналы; настройки не меняются.</string>
+    <string name="sync_folder_is">Папка: %1$s</string>
+    <string name="sync_last_backup">Последняя копия: %1$s</string>
+    <string name="sync_last_failed">Последняя копия не удалась: %1$s</string>
+    <string name="sync_choose_folder">Выбрать папку</string>
+    <string name="sync_change_folder">Сменить папку</string>
+    <string name="sync_back_up_now">Сохранить сейчас</string>
+    <string name="sync_merge">Объединить из папки</string>
+    <string name="sync_stop">Остановить</string>
+    <string name="sync_backed_up">Копия сохранена в папку.</string>
+    <string name="sync_merge_no_files">В папке пока нет копий других устройств.</string>
+    <string name="sync_merge_all_skipped">Не удалось прочитать файлы в папке (%1$d). Возможно, они повреждены или созданы более новой версией.</string>
+    <string name="sync_merge_done">Объединено позиций: %1$d, плейлистов: %2$d.</string>
+    <string name="sync_merge_other">Также добавлено других элементов: %1$d (избранное, сериалы, каналы, поиски).</string>
+    <string name="sync_merge_skipped">Пропущено нечитаемых файлов: %1$d.</string>
+    <string name="sync_merge_failed">Не удалось объединить: %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Выберите папку</string>
     <string name="set_pick_any_folder">Выбрать любую папку…</string>

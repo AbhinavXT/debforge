@@ -188,10 +188,10 @@ class AudioLists @Inject constructor(@ApplicationContext private val context: Co
     }
 
     /** Backup restore: union with [incoming], nothing removed. Returns what was added. */
-    suspend fun mergeFromBackup(incoming: AudioListsState): AudioListsBackup.Merged {
+    suspend fun mergeFromBackup(incoming: AudioListsState, byName: Boolean = false): AudioListsBackup.Merged {
         var result = AudioListsBackup.Merged(AudioListsState(), 0, 0)
         context.audioListsStore.edit { prefs ->
-            result = AudioListsBackup.merge(prefs.decode(), incoming)
+            result = AudioListsBackup.merge(prefs.decode(), incoming, byName)
             prefs.write(result.state)
         }
         return result

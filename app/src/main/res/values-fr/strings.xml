@@ -437,6 +437,24 @@
     <string name="restore_newer">Cette sauvegarde a été créée par une version plus récente de DebForge. Mettez d\'abord l\'application à jour.</string>
     <string name="restore_not_backup">Ce fichier n\'est pas une sauvegarde DebForge.</string>
     <string name="restore_failed">Impossible de restaurer : %1$s</string>
+    <string name="sync_title">Synchroniser entre appareils</string>
+    <string name="sync_detail">Choisissez un dossier partagé par vos appareils (par exemple via Syncthing ou un cloud). DebForge y enregistre une sauvegarde une fois par jour et peut fusionner celles des autres appareils.</string>
+    <string name="sync_note">La sauvegarde de ce dossier ne contient jamais d\'identifiants de connexion. La fusion ajoute positions, playlists, favoris, séries suivies et chaînes ; les réglages ne changent pas.</string>
+    <string name="sync_folder_is">Dossier : %1$s</string>
+    <string name="sync_last_backup">Dernière sauvegarde : %1$s</string>
+    <string name="sync_last_failed">Échec de la dernière sauvegarde : %1$s</string>
+    <string name="sync_choose_folder">Choisir un dossier</string>
+    <string name="sync_change_folder">Changer de dossier</string>
+    <string name="sync_back_up_now">Sauvegarder maintenant</string>
+    <string name="sync_merge">Fusionner depuis le dossier</string>
+    <string name="sync_stop">Arrêter</string>
+    <string name="sync_backed_up">Sauvegarde enregistrée dans le dossier.</string>
+    <string name="sync_merge_no_files">Aucune sauvegarde d\'un autre appareil dans le dossier pour l\'instant.</string>
+    <string name="sync_merge_all_skipped">Impossible de lire les %1$d fichiers du dossier. Ils sont peut-être endommagés ou issus d\'une version plus récente.</string>
+    <string name="sync_merge_done">%1$d positions et %2$d playlists fusionnées.</string>
+    <string name="sync_merge_other">%1$d autres éléments ajoutés (favoris, séries, chaînes, recherches).</string>
+    <string name="sync_merge_skipped">%1$d fichiers illisibles ignorés.</string>
+    <string name="sync_merge_failed">Fusion impossible : %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Choisir un dossier</string>
     <string name="set_pick_any_folder">Choisir n\'importe quel dossier…</string>

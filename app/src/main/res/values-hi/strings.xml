@@ -422,6 +422,24 @@
     <string name="restore_newer">यह बैकअप DebForge के नए संस्करण से बना है। पहले ऐप अपडेट करें।</string>
     <string name="restore_not_backup">यह फ़ाइल DebForge बैकअप नहीं है।</string>
     <string name="restore_failed">वापस नहीं ला सके: %1$s</string>
+    <string name="sync_title">डिवाइसों के बीच सिंक करें</string>
+    <string name="sync_detail">एक ऐसा फ़ोल्डर चुनें जिसे आपके डिवाइस साझा करते हैं (जैसे Syncthing या क्लाउड ड्राइव से)। DebForge दिन में एक बार वहाँ बैकअप सहेजता है और दूसरे डिवाइसों के बैकअप मर्ज कर सकता है।</string>
+    <string name="sync_note">इस फ़ोल्डर के बैकअप में साइन-इन कभी शामिल नहीं होते। मर्ज करने पर पोज़िशन, प्लेलिस्ट, पसंदीदा, फ़ॉलो किए शो और चैनल जुड़ते हैं; सेटिंग नहीं बदलतीं।</string>
+    <string name="sync_folder_is">फ़ोल्डर: %1$s</string>
+    <string name="sync_last_backup">पिछला बैकअप: %1$s</string>
+    <string name="sync_last_failed">पिछला बैकअप विफल: %1$s</string>
+    <string name="sync_choose_folder">फ़ोल्डर चुनें</string>
+    <string name="sync_change_folder">फ़ोल्डर बदलें</string>
+    <string name="sync_back_up_now">अभी बैकअप लें</string>
+    <string name="sync_merge">फ़ोल्डर से मर्ज करें</string>
+    <string name="sync_stop">बंद करें</string>
+    <string name="sync_backed_up">बैकअप फ़ोल्डर में सहेजा गया।</string>
+    <string name="sync_merge_no_files">फ़ोल्डर में अभी दूसरे डिवाइसों के बैकअप नहीं हैं।</string>
+    <string name="sync_merge_all_skipped">फ़ोल्डर की %1$d फ़ाइलें पढ़ी नहीं जा सकीं। वे खराब हो सकती हैं या नए संस्करण की हो सकती हैं।</string>
+    <string name="sync_merge_done">%1$d पोज़िशन, %2$d प्लेलिस्ट मर्ज हुईं।</string>
+    <string name="sync_merge_other">%1$d अन्य आइटम भी जोड़े गए (पसंदीदा, शो, चैनल, खोजें)।</string>
+    <string name="sync_merge_skipped">%1$d न पढ़ी जा सकने वाली फ़ाइलें छोड़ दी गईं।</string>
+    <string name="sync_merge_failed">मर्ज नहीं हो सका: %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">फ़ोल्डर चुनें</string>
     <string name="set_pick_any_folder">कोई भी फ़ोल्डर चुनें…</string>

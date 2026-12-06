@@ -422,6 +422,24 @@
     <string name="restore_newer">Diese Sicherung wurde mit einer neueren Version von DebForge erstellt. Aktualisiere zuerst die App.</string>
     <string name="restore_not_backup">Diese Datei ist keine DebForge-Sicherung.</string>
     <string name="restore_failed">Wiederherstellung fehlgeschlagen: %1$s</string>
+    <string name="sync_title">Zwischen Geräten synchronisieren</string>
+    <string name="sync_detail">Wähle einen Ordner, den deine Geräte teilen (z. B. über Syncthing oder einen Cloud-Speicher). DebForge speichert dort einmal täglich eine Sicherung und kann die Sicherungen der anderen Geräte zusammenführen.</string>
+    <string name="sync_note">Die Sicherung in diesem Ordner enthält nie Anmeldedaten. Beim Zusammenführen kommen Positionen, Playlists, Favoriten, gefolgte Serien und Kanäle hinzu; Einstellungen bleiben unverändert.</string>
+    <string name="sync_folder_is">Ordner: %1$s</string>
+    <string name="sync_last_backup">Letzte Sicherung: %1$s</string>
+    <string name="sync_last_failed">Letzte Sicherung fehlgeschlagen: %1$s</string>
+    <string name="sync_choose_folder">Ordner wählen</string>
+    <string name="sync_change_folder">Ordner ändern</string>
+    <string name="sync_back_up_now">Jetzt sichern</string>
+    <string name="sync_merge">Aus Ordner zusammenführen</string>
+    <string name="sync_stop">Beenden</string>
+    <string name="sync_backed_up">Sicherung im Ordner gespeichert.</string>
+    <string name="sync_merge_no_files">Noch keine Sicherungen anderer Geräte im Ordner.</string>
+    <string name="sync_merge_all_skipped">Die %1$d Dateien im Ordner konnten nicht gelesen werden. Sie sind beschädigt oder stammen von einer neueren Version.</string>
+    <string name="sync_merge_done">%1$d Positionen, %2$d Playlists zusammengeführt.</string>
+    <string name="sync_merge_other">Außerdem %1$d weitere Einträge hinzugefügt (Favoriten, Serien, Kanäle, Suchen).</string>
+    <string name="sync_merge_skipped">%1$d unlesbare Dateien übersprungen.</string>
+    <string name="sync_merge_failed">Zusammenführen fehlgeschlagen: %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Ordner wählen</string>
     <string name="set_pick_any_folder">Beliebigen Ordner wählen…</string>

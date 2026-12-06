@@ -160,20 +160,7 @@ class BackupManager @Inject constructor(
 
         @Suppress("UNCHECKED_CAST")
         val outcome = settings.restoreValues((root["settings"] as? Map<String, Any?>).orEmpty())
-        val followsAdded = follows.mergeFromBackup(com.abhinavxt.debforge.data.follow.FollowBackup.fromJson(root["follows"]))
-
-        // Each section on its own, so a broken one cannot stop the others. Merge only, never delete.
-        val lists = runCatching { audioLists.mergeFromBackup(AudioListsBackup.fromJson(root["audioLists"])) }.getOrNull()
-        val historyAdded = runCatching { history.mergeFromBackup(HistoryBackup.fromJson(root["history"])) }.getOrDefault(0)
-        runCatching { bookmarks.mergeFromBackup(BookmarksBackup.fromJson(root["bookmarks"])) }
-        val searches = SearchesBackup.fromJson(root["searches"])
-        val searchesAdded = runCatching { searchStore.mergeFromBackup(searches.search) }.getOrDefault(0) +
-            runCatching { youtubeSearchStore.mergeFromBackup(searches.youtube) }.getOrDefault(0)
-        val subscriptionsAdded = runCatching {
-            val existing = subscriptions.all().mapTo(HashSet()) { it.url }
-            val fresh = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(root["subscriptions"]), existing, System.currentTimeMillis())
-            fresh.count { subscriptions.insert(it) > 0 }
-        }.getOrDefault(0)
+        val m = mergeSections(root, byName = false)
 
         var services = emptyList<ProviderId>()
         if (opened != null) {
@@ -204,9 +191,67 @@ class BackupManager @Inject constructor(
             extra.trakt?.let { runCatching { trakt.restoreFromBackup(it) } }
         }
         return Result(
-            outcome.applied, services, outcome.skippedFolder, followsAdded, follows.all().isNotEmpty(),
-            lists?.favouritesAdded ?: 0, lists?.playlistsAdded ?: 0, historyAdded, searchesAdded, subscriptionsAdded
+            outcome.applied, services, outcome.skippedFolder, m.followsAdded, follows.all().isNotEmpty(),
+            m.lists?.favouritesAdded ?: 0, m.lists?.playlistsAdded ?: 0, m.historyAdded, m.searchesAdded, m.subscriptionsAdded
         )
+    }
+
+    private class Sections(
+        val followsAdded: Int,
+        val lists: AudioListsBackup.Merged?,
+        val historyAdded: Int,
+        val searchesAdded: Int,
+        val subscriptionsAdded: Int
+    )
+
+    /** Merges everything except settings and sign-ins. Each section on its own; merge only, never delete. */
+    private suspend fun mergeSections(root: Map<String, Any?>, byName: Boolean): Sections {
+        val followsAdded = runCatching {
+            follows.mergeFromBackup(com.abhinavxt.debforge.data.follow.FollowBackup.fromJson(root["follows"]))
+        }.getOrDefault(0)
+        val lists = runCatching { audioLists.mergeFromBackup(AudioListsBackup.fromJson(root["audioLists"]), byName) }.getOrNull()
+        val historyAdded = runCatching { history.mergeFromBackup(HistoryBackup.fromJson(root["history"])) }.getOrDefault(0)
+        runCatching { bookmarks.mergeFromBackup(BookmarksBackup.fromJson(root["bookmarks"])) }
+        val searches = SearchesBackup.fromJson(root["searches"])
+        val searchesAdded = runCatching { searchStore.mergeFromBackup(searches.search) }.getOrDefault(0) +
+            runCatching { youtubeSearchStore.mergeFromBackup(searches.youtube) }.getOrDefault(0)
+        val subscriptionsAdded = runCatching {
+            val existing = subscriptions.all().mapTo(HashSet()) { it.url }
+            val fresh = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(root["subscriptions"]), existing, System.currentTimeMillis())
+            fresh.count { subscriptions.insert(it) > 0 }
+        }.getOrDefault(0)
+        return Sections(followsAdded, lists, historyAdded, searchesAdded, subscriptionsAdded)
+    }
+
+    data class FolderMerge(
+        val files: Int,
+        val skipped: Int,
+        /** Watch/listen positions taken from a newer play on another device. */
+        val positions: Int,
+        /** Playlists that were new or gained tracks. */
+        val playlists: Int,
+        /** Favourites, followed shows, channels and searches that were new. */
+        val other: Int,
+        val anyFollows: Boolean
+    )
+
+    /**
+     * Merges other devices' backup files (their JSON texts; null = unreadable).
+     * Settings and sign-ins are never touched. A file that isn't a DebForge backup,
+     * is damaged, or comes from a newer format is skipped.
+     */
+    suspend fun mergeFromFolder(files: List<String?>): FolderMerge {
+        var skipped = 0; var positions = 0; var playlists = 0; var other = 0
+        for (text in files) {
+            val root = text?.let { runCatching { mapAdapter.fromJson(it) }.getOrNull() }
+                ?.let { FolderSync.usableRoot(it) }
+            if (root == null) { skipped++; continue }
+            val m = mergeSections(root, byName = true)
+            positions += m.historyAdded
+            playlists += m.lists?.playlistsChanged ?: 0
+            other += (m.lists?.favouritesAdded ?: 0) + m.followsAdded + m.searchesAdded + m.subscriptionsAdded
+        }
+        return FolderMerge(files.size, skipped, positions, playlists, other, follows.all().isNotEmpty())
     }
 
     private fun parse(json: String): Map<String, Any?> {

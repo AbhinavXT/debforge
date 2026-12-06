@@ -407,6 +407,24 @@
     <string name="restore_newer">此备份由更新版本的 DebForge 创建。请先更新应用。</string>
     <string name="restore_not_backup">该文件不是 DebForge 备份。</string>
     <string name="restore_failed">无法恢复：%1$s</string>
+    <string name="sync_title">在设备之间同步</string>
+    <string name="sync_detail">选择一个你的设备共用的文件夹（例如通过 Syncthing 或网盘）。DebForge 每天在其中保存一份备份，并可合并其他设备的备份。</string>
+    <string name="sync_note">此文件夹中的备份从不包含登录信息。合并会添加播放位置、播放列表、收藏、关注的剧集和频道；设置不会改变。</string>
+    <string name="sync_folder_is">文件夹：%1$s</string>
+    <string name="sync_last_backup">上次备份：%1$s</string>
+    <string name="sync_last_failed">上次备份失败：%1$s</string>
+    <string name="sync_choose_folder">选择文件夹</string>
+    <string name="sync_change_folder">更改文件夹</string>
+    <string name="sync_back_up_now">立即备份</string>
+    <string name="sync_merge">从文件夹合并</string>
+    <string name="sync_stop">停止</string>
+    <string name="sync_backed_up">备份已保存到文件夹。</string>
+    <string name="sync_merge_no_files">文件夹中还没有其他设备的备份。</string>
+    <string name="sync_merge_all_skipped">无法读取文件夹中的 %1$d 个文件。它们可能已损坏，或由较新版本创建。</string>
+    <string name="sync_merge_done">已合并 %1$d 个播放位置、%2$d 个播放列表。</string>
+    <string name="sync_merge_other">另外添加了 %1$d 个其他项目（收藏、剧集、频道、搜索）。</string>
+    <string name="sync_merge_skipped">已跳过 %1$d 个无法读取的文件。</string>
+    <string name="sync_merge_failed">无法合并：%1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">选择文件夹</string>
     <string name="set_pick_any_folder">选择任意文件夹…</string>

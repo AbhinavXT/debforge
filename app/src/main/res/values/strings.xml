@@ -423,6 +423,24 @@
     <string name="restore_newer">This backup was made by a newer version of DebForge. Update the app first.</string>
     <string name="restore_not_backup">That file isn\'t a DebForge backup.</string>
     <string name="restore_failed">Couldn\'t restore: %1$s</string>
+    <string name="sync_title">Sync between devices</string>
+    <string name="sync_detail">Choose a folder your devices share (for example through Syncthing or a cloud drive). DebForge saves a backup there once a day and can merge the other devices\' backups.</string>
+    <string name="sync_note">The backup in this folder never contains sign-ins. Merging adds positions, playlists, favourites, followed shows and channels; settings are not changed.</string>
+    <string name="sync_folder_is">Folder: %1$s</string>
+    <string name="sync_last_backup">Last backup: %1$s</string>
+    <string name="sync_last_failed">Last backup failed: %1$s</string>
+    <string name="sync_choose_folder">Choose folder</string>
+    <string name="sync_change_folder">Change folder</string>
+    <string name="sync_back_up_now">Back up now</string>
+    <string name="sync_merge">Merge from folder</string>
+    <string name="sync_stop">Stop</string>
+    <string name="sync_backed_up">Backup saved to the folder.</string>
+    <string name="sync_merge_no_files">No backups from other devices in the folder yet.</string>
+    <string name="sync_merge_all_skipped">Couldn\'t read the %1$d files in the folder. They may be damaged or made by a newer version.</string>
+    <string name="sync_merge_done">Merged %1$d positions, %2$d playlists.</string>
+    <string name="sync_merge_other">Also added %1$d other items (favourites, shows, channels, searches).</string>
+    <string name="sync_merge_skipped">%1$d unreadable files skipped.</string>
+    <string name="sync_merge_failed">Couldn\'t merge: %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Choose a folder</string>
     <string name="set_pick_any_folder">Choose any folder…</string>

@@ -422,6 +422,24 @@
     <string name="restore_newer">हा बॅकअप DebForge च्या नवीन व्हर्जनने बनवला आहे. आधी ॲप अपडेट करा.</string>
     <string name="restore_not_backup">ती फाइल DebForge बॅकअप नाही.</string>
     <string name="restore_failed">रिस्टोअर करता आले नाही: %1$s</string>
+    <string name="sync_title">डिव्हाइसमध्ये सिंक करा</string>
+    <string name="sync_detail">तुमची डिव्हाइसेस शेअर करतात असा फोल्डर निवडा (उदा. Syncthing किंवा क्लाउड ड्राइव्हद्वारे). DebForge दिवसातून एकदा तिथे बॅकअप जतन करते आणि इतर डिव्हाइसचे बॅकअप मर्ज करू शकते.</string>
+    <string name="sync_note">या फोल्डरमधील बॅकअपमध्ये साइन-इन कधीही नसतात. मर्ज केल्यावर पोझिशन, प्लेलिस्ट, आवडते, फॉलो केलेले शो आणि चॅनेल जोडले जातात; सेटिंग्ज बदलत नाहीत.</string>
+    <string name="sync_folder_is">फोल्डर: %1$s</string>
+    <string name="sync_last_backup">शेवटचा बॅकअप: %1$s</string>
+    <string name="sync_last_failed">शेवटचा बॅकअप अयशस्वी: %1$s</string>
+    <string name="sync_choose_folder">फोल्डर निवडा</string>
+    <string name="sync_change_folder">फोल्डर बदला</string>
+    <string name="sync_back_up_now">आता बॅकअप घ्या</string>
+    <string name="sync_merge">फोल्डरमधून मर्ज करा</string>
+    <string name="sync_stop">थांबवा</string>
+    <string name="sync_backed_up">बॅकअप फोल्डरमध्ये जतन केला.</string>
+    <string name="sync_merge_no_files">फोल्डरमध्ये अजून इतर डिव्हाइसचे बॅकअप नाहीत.</string>
+    <string name="sync_merge_all_skipped">फोल्डरमधील %1$d फाइल वाचता आल्या नाहीत. त्या खराब असू शकतात किंवा नवीन आवृत्तीच्या असू शकतात.</string>
+    <string name="sync_merge_done">%1$d पोझिशन, %2$d प्लेलिस्ट मर्ज केल्या.</string>
+    <string name="sync_merge_other">आणखी %1$d आयटम जोडले (आवडते, शो, चॅनेल, शोध).</string>
+    <string name="sync_merge_skipped">%1$d न वाचता येणाऱ्या फाइल वगळल्या.</string>
+    <string name="sync_merge_failed">मर्ज करता आले नाही: %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">फोल्डर निवडा</string>
     <string name="set_pick_any_folder">कोणताही फोल्डर निवडा…</string>

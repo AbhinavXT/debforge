@@ -437,6 +437,24 @@
     <string name="restore_newer">Esta copia se creó con una versión más reciente de DebForge. Actualiza la app primero.</string>
     <string name="restore_not_backup">Ese archivo no es una copia de seguridad de DebForge.</string>
     <string name="restore_failed">No se pudo restaurar: %1$s</string>
+    <string name="sync_title">Sincronizar entre dispositivos</string>
+    <string name="sync_detail">Elige una carpeta que compartan tus dispositivos (por ejemplo con Syncthing o una nube). DebForge guarda allí una copia una vez al día y puede combinar las copias de los otros dispositivos.</string>
+    <string name="sync_note">La copia de esta carpeta nunca incluye inicios de sesión. Al combinar se añaden posiciones, listas, favoritos, series seguidas y canales; los ajustes no cambian.</string>
+    <string name="sync_folder_is">Carpeta: %1$s</string>
+    <string name="sync_last_backup">Última copia: %1$s</string>
+    <string name="sync_last_failed">Falló la última copia: %1$s</string>
+    <string name="sync_choose_folder">Elegir carpeta</string>
+    <string name="sync_change_folder">Cambiar carpeta</string>
+    <string name="sync_back_up_now">Copiar ahora</string>
+    <string name="sync_merge">Combinar desde la carpeta</string>
+    <string name="sync_stop">Detener</string>
+    <string name="sync_backed_up">Copia guardada en la carpeta.</string>
+    <string name="sync_merge_no_files">Aún no hay copias de otros dispositivos en la carpeta.</string>
+    <string name="sync_merge_all_skipped">No se pudieron leer los %1$d archivos de la carpeta. Pueden estar dañados o ser de una versión más nueva.</string>
+    <string name="sync_merge_done">Se combinaron %1$d posiciones y %2$d listas.</string>
+    <string name="sync_merge_other">También se añadieron %1$d elementos más (favoritos, series, canales, búsquedas).</string>
+    <string name="sync_merge_skipped">Se omitieron %1$d archivos ilegibles.</string>
+    <string name="sync_merge_failed">No se pudo combinar: %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Elige una carpeta</string>
     <string name="set_pick_any_folder">Elegir cualquier carpeta…</string>

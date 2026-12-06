@@ -407,6 +407,24 @@
     <string name="restore_newer">Cadangan ini dibuat oleh versi DebForge yang lebih baru. Perbarui aplikasi terlebih dahulu.</string>
     <string name="restore_not_backup">File tersebut bukan cadangan DebForge.</string>
     <string name="restore_failed">Tidak dapat memulihkan: %1$s</string>
+    <string name="sync_title">Sinkronkan antar perangkat</string>
+    <string name="sync_detail">Pilih folder yang dibagikan perangkat Anda (misalnya lewat Syncthing atau penyimpanan cloud). DebForge menyimpan cadangan di sana sehari sekali dan dapat menggabungkan cadangan dari perangkat lain.</string>
+    <string name="sync_note">Cadangan di folder ini tidak pernah berisi data masuk akun. Penggabungan menambahkan posisi, playlist, favorit, serial yang diikuti, dan kanal; pengaturan tidak berubah.</string>
+    <string name="sync_folder_is">Folder: %1$s</string>
+    <string name="sync_last_backup">Cadangan terakhir: %1$s</string>
+    <string name="sync_last_failed">Cadangan terakhir gagal: %1$s</string>
+    <string name="sync_choose_folder">Pilih folder</string>
+    <string name="sync_change_folder">Ganti folder</string>
+    <string name="sync_back_up_now">Cadangkan sekarang</string>
+    <string name="sync_merge">Gabungkan dari folder</string>
+    <string name="sync_stop">Berhenti</string>
+    <string name="sync_backed_up">Cadangan disimpan ke folder.</string>
+    <string name="sync_merge_no_files">Belum ada cadangan dari perangkat lain di folder.</string>
+    <string name="sync_merge_all_skipped">%1$d file di folder tidak bisa dibaca. Mungkin rusak atau dibuat oleh versi yang lebih baru.</string>
+    <string name="sync_merge_done">%1$d posisi, %2$d playlist digabungkan.</string>
+    <string name="sync_merge_other">Juga menambahkan %1$d item lain (favorit, serial, kanal, pencarian).</string>
+    <string name="sync_merge_skipped">%1$d file tidak terbaca dilewati.</string>
+    <string name="sync_merge_failed">Tidak bisa menggabungkan: %1$s</string>
     <!-- Folder picker (SAF) -->
     <string name="storage_pick_folder">Pilih folder</string>
     <string name="set_pick_any_folder">Pilih folder apa pun…</string>

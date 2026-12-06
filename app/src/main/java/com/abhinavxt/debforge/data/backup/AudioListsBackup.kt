@@ -14,7 +14,13 @@ import com.abhinavxt.debforge.data.playback.YouTubeMeta
 object AudioListsBackup {
     private const val MAX_ITEMS = 20_000
 
-    data class Merged(val state: AudioListsState, val favouritesAdded: Int, val playlistsAdded: Int)
+    data class Merged(
+        val state: AudioListsState,
+        val favouritesAdded: Int,
+        val playlistsAdded: Int,
+        /** Playlists that were new or gained tracks. */
+        val playlistsChanged: Int = playlistsAdded
+    )
 
     fun toJson(s: AudioListsState): Map<String, Any?> = linkedMapOf(
         "v" to 1,
@@ -49,20 +55,26 @@ object AudioListsBackup {
      * Union, never a deletion. Favourites: existing order, then new ids.
      * Playlists by id: an unknown id is added (its name made unique if another
      * list already has it); a known id keeps the local name and gains the track
-     * ids it lacks.
+     * ids it lacks. With [byName] (syncing between devices, where each made its own
+     * "Workout"), a list with the same name (case-insensitive) is the same list.
      */
-    fun merge(current: AudioListsState, incoming: AudioListsState): Merged {
+    fun merge(current: AudioListsState, incoming: AudioListsState, byName: Boolean = false): Merged {
         val fav = LinkedHashSet(current.favourites)
         val favAdded = incoming.favourites.count { fav.add(it) }
 
         val lists = current.playlists.toMutableList()
         var added = 0
+        var changed = 0
         incoming.playlists.forEach { p ->
-            val at = lists.indexOfFirst { it.id == p.id }
+            var at = lists.indexOfFirst { it.id == p.id }
+            if (at < 0 && byName) at = lists.indexOfFirst { it.name.trim().equals(p.name.trim(), ignoreCase = true) }
             if (at >= 0) {
                 val have = lists[at]
-                lists[at] = have.copy(trackIds = (have.trackIds + p.trackIds).distinct())
+                val tracks = (have.trackIds + p.trackIds).distinct()
+                if (tracks.size != have.trackIds.size) changed++
+                lists[at] = have.copy(trackIds = tracks)
             } else {
+                changed++
                 val taken = lists.map { it.name.trim().lowercase() }.toSet()
                 var name = p.name.trim()
                 var k = 2
@@ -73,6 +85,6 @@ object AudioListsBackup {
         }
         // Union; the local entry wins, incoming fills only missing ids.
         val ym = incoming.ytMeta + current.ytMeta
-        return Merged(AudioListsState(fav, lists, ym).pruneMeta(), favAdded, added)
+        return Merged(AudioListsState(fav, lists, ym).pruneMeta(), favAdded, added, changed)
     }
 }

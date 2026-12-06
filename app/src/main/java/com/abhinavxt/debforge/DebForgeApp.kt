@@ -17,6 +17,7 @@ class DebForgeApp : Application() {
     @Inject lateinit var widgetSync: com.abhinavxt.debforge.widget.WidgetSync
     @Inject lateinit var playerWidgetSync: com.abhinavxt.debforge.widget.PlayerWidgetSync
     @Inject lateinit var followStore: com.abhinavxt.debforge.data.follow.FollowStore
+    @Inject lateinit var syncFolder: com.abhinavxt.debforge.data.backup.SyncFolder
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -40,6 +41,9 @@ class DebForgeApp : Application() {
         // Follows restored from a backup (or after "clear data" of the job
         // store): make sure the episode check is scheduled exactly when needed.
         appScope.launch {
+            runCatching {
+                com.abhinavxt.debforge.download.SyncBackupJobService.sync(this@DebForgeApp, syncFolder.folder != null)
+            }
             runCatching {
                 com.abhinavxt.debforge.download.follow.FollowJobService.sync(this@DebForgeApp, followStore.all().isNotEmpty())
             }
