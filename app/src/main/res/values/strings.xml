@@ -1098,6 +1098,7 @@
     <string name="yt_err_sign_in">This video is age restricted or needs a sign-in, so it can\'t be downloaded.</string>
     <string name="yt_err_unavailable">This video is unavailable or private.</string>
     <string name="yt_err_network">Check your connection and try again.</string>
+    <string name="yt_err_blocked">YouTube is limiting requests from your connection. Try again later, or switch between Wi-Fi and mobile data.</string>
     <string name="yt_skipped_unavailable">Skipped unavailable video</string>
     <string name="yt_not_responding">YouTube isn\'t responding, playback paused</string>
     <string name="yt_err_generic">Something went wrong reading this video. Try again in a moment.</string>

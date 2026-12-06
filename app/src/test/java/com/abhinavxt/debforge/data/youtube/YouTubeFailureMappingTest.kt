@@ -15,4 +15,10 @@ class YouTubeFailureMappingTest {
 
     @Test fun captchaIsNotAboutTheVideo() =
         assertTrue(mapYouTubeFailure(ReCaptchaException("429", "https://www.youtube.com")) is YouTubeException.Blocked)
+
+    @Test fun logLineHasClassesAndNoUrls() {
+        val line = describeYouTubeFailure(RuntimeException("GET https://x.test/a?sig=SECRET failed", java.io.IOException("boom")))
+        assertTrue(line, line.startsWith("java.lang.RuntimeException: GET <url> failed"))
+        assertTrue(line, "SECRET" !in line && "java.io.IOException" in line)
+    }
 }

@@ -161,8 +161,11 @@ class ShellViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (com.abhinavxt.debforge.ui.youtube.errorKind(e) == com.abhinavxt.debforge.ui.youtube.YouTubeErrorKind.NETWORK) R.string.yt_err_network
-                else R.string.yt_err_generic
+                when (com.abhinavxt.debforge.ui.youtube.errorKind(e)) {
+                    com.abhinavxt.debforge.ui.youtube.YouTubeErrorKind.NETWORK -> R.string.yt_err_network
+                    com.abhinavxt.debforge.ui.youtube.YouTubeErrorKind.BLOCKED -> R.string.yt_err_blocked
+                    else -> R.string.yt_err_generic
+                }
             }
             _downloadMessages.send(msg)
         }

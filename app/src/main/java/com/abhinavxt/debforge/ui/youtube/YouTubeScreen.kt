@@ -511,6 +511,7 @@ private fun errorText(k: YouTubeErrorKind) = when (k) {
     YouTubeErrorKind.SIGN_IN -> R.string.yt_err_sign_in
     YouTubeErrorKind.UNAVAILABLE -> R.string.yt_err_unavailable
     YouTubeErrorKind.NETWORK -> R.string.yt_err_network
+    YouTubeErrorKind.BLOCKED -> R.string.yt_err_blocked
     YouTubeErrorKind.GENERIC -> R.string.yt_err_generic
 }
 

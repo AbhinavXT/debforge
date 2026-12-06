@@ -1141,6 +1141,7 @@
     <string name="yt_err_sign_in">Este vídeo tem restrição de idade ou exige login, então não pode ser baixado.</string>
     <string name="yt_err_unavailable">Este vídeo está indisponível ou é privado.</string>
     <string name="yt_err_network">Verifique sua conexão e tente de novo.</string>
+    <string name="yt_err_blocked">O YouTube está limitando as solicitações da sua conexão. Tente de novo mais tarde ou alterne entre Wi-Fi e dados móveis.</string>
     <string name="yt_skipped_unavailable">Vídeo indisponível ignorado</string>
     <string name="yt_not_responding">O YouTube não está respondendo, reprodução pausada</string>
     <string name="yt_err_generic">Algo deu errado ao ler este vídeo. Tente de novo em instantes.</string>

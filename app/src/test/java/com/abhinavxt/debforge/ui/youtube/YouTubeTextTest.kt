@@ -45,6 +45,7 @@ class YouTubeTextTest {
         assertEquals(YouTubeErrorKind.SIGN_IN, errorKind(YouTubeException.SignInRequired()))
         assertEquals(YouTubeErrorKind.UNAVAILABLE, errorKind(YouTubeException.Unavailable()))
         assertEquals(YouTubeErrorKind.NETWORK, errorKind(YouTubeException.Network(null)))
+        assertEquals(YouTubeErrorKind.BLOCKED, errorKind(YouTubeException.Blocked(null)))
         assertEquals(YouTubeErrorKind.GENERIC, errorKind(YouTubeException.Failed(null)))
         assertEquals(YouTubeErrorKind.GENERIC, errorKind(IllegalStateException()))
     }

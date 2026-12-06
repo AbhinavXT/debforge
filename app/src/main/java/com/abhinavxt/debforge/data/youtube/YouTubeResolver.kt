@@ -1,5 +1,6 @@
 package com.abhinavxt.debforge.data.youtube
 
+import android.util.Log
 import com.abhinavxt.debforge.data.net.BlockingCalls
 import com.abhinavxt.debforge.di.ApiHttpClient
 import com.abhinavxt.debforge.domain.Container
@@ -341,7 +342,11 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
         }
     }
 
-    private fun map(e: Exception): YouTubeException = mapYouTubeFailure(e)
+    private fun map(e: Exception): YouTubeException {
+        val mapped = mapYouTubeFailure(e)
+        if (e !is YouTubeException) Log.w("DebForgeYT", describeYouTubeFailure(e) + " -> " + mapped.javaClass.simpleName)
+        return mapped
+    }
 
     private fun container(suffix: String?) = when (suffix) {
         "mp4" -> Container.MP4
@@ -382,4 +387,11 @@ internal fun mapYouTubeFailure(e: Exception): YouTubeException = when {
     e is ContentNotAvailableException -> YouTubeException.Unavailable(cause = e)
     generateSequence<Throwable>(e) { it.cause }.any { it is IOException } -> YouTubeException.Network(e)
     else -> YouTubeException.Failed(e)
+}
+
+/** One log line for a failed resolve: class names and a short message with URLs removed, never tokens. */
+internal fun describeYouTubeFailure(e: Throwable): String {
+    val msg = e.message.orEmpty().replace(Regex("https?://\\S+"), "<url>").replace(Regex("\\s+"), " ").take(200)
+    val chain = generateSequence(e.cause) { it.cause }.take(5).joinToString(" <- ") { it.javaClass.name }
+    return "${e.javaClass.name}: $msg" + if (chain.isEmpty()) "" else " [cause: $chain]"
 }

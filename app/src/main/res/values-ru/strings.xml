@@ -1186,6 +1186,7 @@
     <string name="yt_err_sign_in">У этого видео возрастное ограничение или нужен вход в аккаунт, поэтому его нельзя скачать.</string>
     <string name="yt_err_unavailable">Это видео недоступно или закрыто.</string>
     <string name="yt_err_network">Проверьте подключение и повторите попытку.</string>
+    <string name="yt_err_blocked">YouTube ограничивает запросы с вашего подключения. Повторите попытку позже или переключитесь между Wi-Fi и мобильным интернетом.</string>
     <string name="yt_skipped_unavailable">Недоступное видео пропущено</string>
     <string name="yt_not_responding">YouTube не отвечает, воспроизведение приостановлено</string>
     <string name="yt_err_generic">Не удалось прочитать это видео. Повторите попытку чуть позже.</string>

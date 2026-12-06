@@ -1096,6 +1096,7 @@
     <string name="yt_err_sign_in">इस वीडियो पर आयु सीमा है या साइन-इन ज़रूरी है, इसलिए इसे डाउनलोड नहीं किया जा सकता।</string>
     <string name="yt_err_unavailable">यह वीडियो उपलब्ध नहीं है या निजी है।</string>
     <string name="yt_err_network">अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
+    <string name="yt_err_blocked">YouTube आपके कनेक्शन से आने वाले अनुरोधों को सीमित कर रहा है। बाद में फिर कोशिश करें, या Wi-Fi और मोबाइल डेटा के बीच बदलें।</string>
     <string name="yt_skipped_unavailable">अनुपलब्ध वीडियो छोड़ दिया गया</string>
     <string name="yt_not_responding">YouTube जवाब नहीं दे रहा, प्लेबैक रोका गया</string>
     <string name="yt_err_generic">यह वीडियो पढ़ते समय कुछ गड़बड़ हो गई। थोड़ी देर बाद फिर कोशिश करें।</string>

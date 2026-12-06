@@ -8,7 +8,7 @@ import com.abhinavxt.debforge.ui.browse.formatSize
 import java.util.Locale
 
 /** Why the screen shows an error; each kind has its own friendly string. */
-enum class YouTubeErrorKind { NOT_LINK, PLAYLIST, SIGN_IN, UNAVAILABLE, NETWORK, GENERIC }
+enum class YouTubeErrorKind { NOT_LINK, PLAYLIST, SIGN_IN, UNAVAILABLE, NETWORK, BLOCKED, GENERIC }
 
 fun errorKind(e: Throwable): YouTubeErrorKind = when (e) {
     is YouTubeException.PlaylistOnly -> YouTubeErrorKind.PLAYLIST
@@ -16,6 +16,7 @@ fun errorKind(e: Throwable): YouTubeErrorKind = when (e) {
     is YouTubeException.Unavailable -> YouTubeErrorKind.UNAVAILABLE
     is YouTubeException.NotAVideoLink -> YouTubeErrorKind.NOT_LINK
     is YouTubeException.Network -> YouTubeErrorKind.NETWORK
+    is YouTubeException.Blocked -> YouTubeErrorKind.BLOCKED
     else -> YouTubeErrorKind.GENERIC
 }
 

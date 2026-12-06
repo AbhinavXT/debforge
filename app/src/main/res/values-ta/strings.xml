@@ -1096,6 +1096,7 @@
     <string name="yt_err_sign_in">இந்த வீடியோவுக்கு வயது வரம்பு உள்ளது அல்லது உள்நுழைவு தேவை, எனவே இதைப் பதிவிறக்க முடியாது.</string>
     <string name="yt_err_unavailable">இந்த வீடியோ கிடைக்கவில்லை அல்லது தனிப்பட்டது.</string>
     <string name="yt_err_network">இணைப்பைச் சரிபார்த்து மீண்டும் முயலவும்.</string>
+    <string name="yt_err_blocked">YouTube உங்கள் இணைப்பிலிருந்து வரும் கோரிக்கைகளைக் கட்டுப்படுத்துகிறது. பின்னர் மீண்டும் முயலவும், அல்லது Wi-Fi மற்றும் மொபைல் டேட்டாவுக்கு இடையே மாறவும்.</string>
     <string name="yt_skipped_unavailable">கிடைக்காத வீடியோ தவிர்க்கப்பட்டது</string>
     <string name="yt_not_responding">YouTube பதிலளிக்கவில்லை, இயக்கம் இடைநிறுத்தப்பட்டது</string>
     <string name="yt_err_generic">இந்த வீடியோவைப் படிப்பதில் ஏதோ தவறு நேர்ந்தது. சிறிது நேரம் கழித்து மீண்டும் முயலவும்.</string>
