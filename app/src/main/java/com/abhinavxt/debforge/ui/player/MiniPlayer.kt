@@ -377,7 +377,7 @@ fun MiniPlayer(
                 )
                 Crossfade(track, Modifier.weight(1f), label = "track") { t ->
                     Column {
-                        Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(t.title, style = MaterialTheme.typography.titleSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             t.artist ?: stringResource(R.string.audio_unknown_artist),
                             style = MaterialTheme.typography.bodySmall,

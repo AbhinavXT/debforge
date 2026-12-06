@@ -516,7 +516,7 @@ private fun Controls(
                 val scroll = remember(t) { titleMarqueeEnabled(animatorDurationScale(context)) }
                 Text(
                     t.title,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content),
                     maxLines = 1,
                     overflow = if (scroll) TextOverflow.Clip else TextOverflow.Ellipsis,
                     modifier = if (scroll) Modifier.basicMarquee(
@@ -916,7 +916,7 @@ private fun Queue(
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(t.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.title, style = MaterialTheme.typography.bodyLarge.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val artist = t.artist ?: stringResource(R.string.audio_unknown_artist)
                 Text(
                     if (t.id in state.autoplayIds) stringResource(R.string.audio_autoplay_item, artist) else artist,
