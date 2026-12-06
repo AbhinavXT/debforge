@@ -335,15 +335,6 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
 
     BackHandler(enabled = isPushedRoute(current?.route)) { backFromPushed() }
 
-    // A channel name tapped outside the YouTube tab (the audio player): minimise the full player and show the channel page there.
-    // Ignored while a playlist download runs on the YouTube tab. Back from the page returns to the tab it was opened from.
-    val openChannel: (String, String) -> Unit = { name, url ->
-        val origin = navController.currentDestination?.route?.takeIf { it != HomeTab.YouTube.route }
-        if (youtubeViewModel.openChannel(name, url, origin)) {
-            nowPlaying = false
-            go(HomeTab.YouTube)
-        }
-    }
     LaunchedEffect(Unit) {
         youtubeViewModel.returnTo.collect { route -> HomeTab.entries.firstOrNull { it.route == route }?.let { go(it) } }
     }
@@ -408,6 +399,16 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
     }
     var discoverSegment by rememberSaveable {
         mutableIntStateOf(if (TabConfig.opensWeb(TabConfig.startTab(prefs.storedStart, signedIn), prefs.bar)) SEG_WEB else SEG_YOUTUBE)
+    }
+    // A channel name tapped outside the YouTube tab (the audio player): minimise the full player and show the channel page there.
+    // Ignored while a playlist download runs on the YouTube tab. Back from the page returns to the tab it was opened from.
+    val openChannel: (String, String) -> Unit = { name, url ->
+        val origin = navController.currentDestination?.route?.takeIf { it != HomeTab.YouTube.route }
+        if (youtubeViewModel.openChannel(name, url, origin)) {
+            nowPlaying = false
+            discoverSegment = SEG_YOUTUBE // the channel page is on the YouTube segment, not Podcasts or Web
+            go(HomeTab.YouTube)
+        }
     }
     val startTab = HomeTab.of(startRoute) ?: HomeTab.Browse
     // Read inside the movable content below, which is built once.

@@ -465,7 +465,10 @@ class YouTubeViewModel @Inject constructor(
     fun openChannel(name: String, url: String, origin: String? = null): Boolean {
         val cur = _ui.value
         if (cur is YouTubeUi.Playlist && cur.progress != null) return false
-        if (cur is YouTubeUi.Results && cur.channelUrl == url) return true // already there
+        if (cur is YouTubeUi.Results && cur.channelUrl == url) { // already there: Back should still return to the tab it was opened from
+            if (origin != null) channel = channel?.let { ChannelNav(it.name, it.url, it.back, origin) }
+            return true
+        }
         job?.cancel()
         moreJob?.cancel()
         pending = null // a download waiting on the folder prompt belongs to the screen being left
