@@ -1468,6 +1468,8 @@
     <string name="extract_skipped">%1$d छोड़ी गईं</string>
     <string name="extract_no_space">इस फ़ाइल को एक्सट्रैक्ट करने के लिए पर्याप्त खाली जगह नहीं है। कुछ भी नहीं रखा गया।</string>
     <string name="extract_failed">यह फ़ाइल एक्सट्रैक्ट नहीं हो सकी। यह खराब हो सकती है। कुछ भी नहीं रखा गया।</string>
+    <string name="extract_encrypted">यह आर्काइव पासवर्ड से सुरक्षित है। DebForge सुरक्षित आर्काइव नहीं खोल सकता।</string>
+    <string name="extract_unsupported">इस आर्काइव में ऐसा फ़ॉर्मैट या सेटिंग है जिसे DebForge नहीं खोल सकता। कुछ भी नहीं रखा गया।</string>
     <string name="set_expiry_reminder">समाप्ति रिमाइंडर</string>
     <string name="set_expiry_off">बंद</string>
     <string name="notif_channel_account">खाता</string>

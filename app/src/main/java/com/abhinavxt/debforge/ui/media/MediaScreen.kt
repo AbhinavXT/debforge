@@ -240,7 +240,14 @@ fun MediaScreen(
                     val done = context.resources.getQuantityString(R.plurals.extract_done, r.files, r.files)
                     tell(if (r.skipped > 0) done + " · " + context.getString(R.string.extract_skipped, r.skipped) else done)
                 },
-                onFailed = { noSpace -> tell(context.getString(if (noSpace) R.string.extract_no_space else R.string.extract_failed)) }
+                onFailed = { why ->
+                    tell(context.getString(when (why) {
+                        com.abhinavxt.debforge.download.ZipExtractor.Failure.NO_SPACE -> R.string.extract_no_space
+                        com.abhinavxt.debforge.download.ZipExtractor.Failure.ENCRYPTED -> R.string.extract_encrypted
+                        com.abhinavxt.debforge.download.ZipExtractor.Failure.UNSUPPORTED -> R.string.extract_unsupported
+                        com.abhinavxt.debforge.download.ZipExtractor.Failure.FAILED -> R.string.extract_failed
+                    }))
+                }
             )
         },
         onDelete = { ids ->
@@ -657,7 +664,7 @@ internal fun MediaContent(
                                 onLong = { onToggle(e.id) },
                                 onPlay = null,
                                 onDelete = { confirm = listOf(e) },
-                                onExtract = if (e.filename.endsWith(".zip", ignoreCase = true) && e.finalFilePath != null) ({ onExtract(e) }) else null
+                                onExtract = if (com.abhinavxt.debforge.download.ZipExtractor.isSupported(e.filename) && e.finalFilePath != null) ({ onExtract(e) }) else null
                             )
                         }
                     }

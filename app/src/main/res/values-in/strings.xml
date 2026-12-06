@@ -1403,6 +1403,8 @@
     <string name="extract_skipped">%1$d dilewati</string>
     <string name="extract_no_space">Ruang kosong tidak cukup untuk mengekstrak file ini. Tidak ada yang disimpan.</string>
     <string name="extract_failed">Tidak dapat mengekstrak file ini. Mungkin rusak. Tidak ada yang disimpan.</string>
+    <string name="extract_encrypted">Arsip ini dilindungi kata sandi. DebForge tidak dapat membuka arsip yang dilindungi.</string>
+    <string name="extract_unsupported">Arsip ini memakai format atau pengaturan yang tidak dapat dibuka DebForge. Tidak ada yang disimpan.</string>
     <string name="set_expiry_reminder">Pengingat kedaluwarsa</string>
     <string name="set_expiry_off">Mati</string>
     <string name="notif_channel_account">Akun</string>

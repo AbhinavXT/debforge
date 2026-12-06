@@ -11,8 +11,9 @@ import java.io.OutputStream
 import java.util.zip.ZipInputStream
 
 /**
- * Unpacks a .zip download into a new folder beside it. Streams the archive (no random access), so it works
- * for plain paths and folder-picker ("saf:") paths alike. Entries that would land outside the target folder
+ * Unpacks a .zip, .rar or .7z download into a new folder beside it. Zip is streamed; rar and 7z need random access, which a
+ * FileChannel over the file (or the folder-picker file descriptor) gives without loading the archive into memory. Works
+ * for plain paths and folder-picker ("saf:") paths alike (see [ArchiveReaders] for rar and 7z). Entries that would land outside the target folder
  * are skipped, never written. Anything that goes wrong or is cancelled removes what was written.
  *
  * Stops with [NoSpaceException] once what was written would eat into free space less [SAFETY_MARGIN] (a zip bomb).
@@ -41,10 +42,32 @@ object ZipExtractor {
         return parts.joinToString("/")
     }
 
-    /** The folder to extract [archivePath] into: its name without ".zip", then "name (2)", "name (3)"... until [exists] says free. */
+    /** Why an extraction failed, for the message shown. */
+    enum class Failure { NO_SPACE, ENCRYPTED, UNSUPPORTED, FAILED }
+
+    /** The archive needs a password (or is otherwise encrypted); DebForge does not ask for one. */
+    class EncryptedArchiveException(cause: Throwable? = null) : IOException("Archive is password protected", cause)
+
+    /** A format variant the libraries cannot read (for example a RAR with a feature newer than the library). */
+    class UnsupportedArchiveException(cause: Throwable? = null) : IOException("Unsupported archive", cause)
+
+    fun failureOf(t: Throwable): Failure = when {
+        t is NoSpaceException -> Failure.NO_SPACE
+        t is EncryptedArchiveException -> Failure.ENCRYPTED
+        t is UnsupportedArchiveException -> Failure.UNSUPPORTED
+        else -> Failure.FAILED
+    }
+
+    private val EXTENSIONS = listOf(".zip", ".rar", ".7z")
+
+    /** True for the archive types this can unpack (by file name). */
+    fun isSupported(fileName: String): Boolean = EXTENSIONS.any { fileName.endsWith(it, ignoreCase = true) }
+
+    /** The folder to extract [archivePath] into: its name without ".zip"/".rar"/".7z", then "name (2)", "name (3)"... until [exists] says free. */
     fun targetFolder(archivePath: String, exists: (String) -> Boolean): String {
         val file = archivePath.substringAfterLast('/')
-        val base = (if (file.endsWith(".zip", ignoreCase = true)) file.dropLast(4) else file).ifEmpty { "extracted" }
+        val ext = EXTENSIONS.firstOrNull { file.endsWith(it, ignoreCase = true) }
+        val base = (if (ext != null) file.dropLast(ext.length) else file).ifEmpty { "extracted" }
         var i = 1
         while (true) {
             val name = if (i == 1) base else "$base ($i)"
@@ -55,43 +78,77 @@ object ZipExtractor {
         }
     }
 
+    /** What a format reader calls for each file it finds; [write] must fill the stream it is given. */
+    fun interface Writer {
+        fun file(rawName: String, write: (OutputStream) -> Unit)
+    }
+
     /**
-     * Streams [input] into [sink]. [check] runs per buffer and may throw to cancel; [onProgress] gets the files written
+     * Streams a .zip from [input] into [sink]. [check] runs per buffer and may throw to cancel; [onProgress] gets the files written
      * so far. [freeBytes] is the free space at the target (null = unknown, no limit). A repeated name counts once (the later entry wins).
      */
     fun extract(
         input: InputStream, sink: Sink, check: () -> Unit = {}, onProgress: (Int) -> Unit = {}, freeBytes: () -> Long? = { null },
-    ): Result {
-        val names = HashSet<String>()
-        var skipped = 0
+    ): Result = extractWith(sink, check, onProgress, freeBytes) { w ->
+        val zip = ZipInputStream(input)
+        val buf = ByteArray(64 * 1024)
         try {
-            val budget = freeBytes()?.minus(SAFETY_MARGIN)
-            if (budget != null && budget <= 0) throw NoSpaceException(IOException("less than the safety margin free"))
-            var written = 0L
-            val zip = ZipInputStream(input)
-            val buf = ByteArray(64 * 1024)
             while (true) {
                 check()
                 val entry = zip.nextEntry ?: break
                 if (entry.isDirectory) continue
-                val rel = safeName(entry.name)
-                if (rel == null) { skipped++; continue }
-                BufferedOutputStream(sink.open(rel), buf.size).use { out ->
+                w.file(entry.name) { out ->
                     while (true) {
-                        check()
                         val n = zip.read(buf)
                         if (n < 0) break
-                        written += n
-                        if (budget != null && written > budget) throw NoSpaceException(IOException("out of free space"))
                         out.write(buf, 0, n)
                     }
                 }
+            }
+        } catch (e: java.util.zip.ZipException) {
+            if (e.message?.contains("encrypted", ignoreCase = true) == true) throw EncryptedArchiveException(e)
+            throw e
+        }
+    }
+
+    /**
+     * Shared engine of every format: [walk] reports each file through the [Writer]; this makes names safe (unsafe ones are
+     * skipped and counted), enforces the free-space budget, checks for cancellation per write, and removes everything on failure.
+     */
+    fun extractWith(
+        sink: Sink, check: () -> Unit, onProgress: (Int) -> Unit, freeBytes: () -> Long?, walk: (Writer) -> Unit,
+    ): Result {
+        val names = HashSet<String>()
+        var skipped = 0
+        // A library may wrap what our stream threw (cancel, no space); the original is what callers must see.
+        var raised: Throwable? = null
+        try {
+            val budget = freeBytes()?.minus(SAFETY_MARGIN)
+            if (budget != null && budget <= 0) throw NoSpaceException(IOException("less than the safety margin free"))
+            var written = 0L
+            walk { raw, write ->
+                val rel = safeName(raw)
+                if (rel == null) { skipped++; return@walk }
+                val target = sink.open(rel)
+                val guarded = object : FilterOutputStream(BufferedOutputStream(target, 64 * 1024)) {
+                    override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+                    override fun write(b: ByteArray, off: Int, len: Int) {
+                        try {
+                            check()
+                            written += len
+                            if (budget != null && written > budget) throw NoSpaceException(IOException("out of free space"))
+                        } catch (t: Throwable) { raised = t; throw t }
+                        out.write(b, off, len)
+                    }
+                }
+                guarded.use { write(it) }
                 names.add(rel)
                 onProgress(names.size)
             }
         } catch (t: Throwable) {
             runCatching { sink.discard() }
-            throw if (t is IOException && t !is NoSpaceException && t.isNoSpace()) NoSpaceException(t) else t
+            val cause = raised ?: t
+            throw if (cause is IOException && cause !is NoSpaceException && cause.isNoSpace()) NoSpaceException(cause) else cause
         }
         return Result(names.size, skipped)
     }
@@ -125,12 +182,25 @@ object ZipExtractor {
         override fun discard() = DownloadFiles.deleteTree(rootPath)
     }
 
-    /** Extracts the archive at [archivePath] (plain or "saf:") into a fresh sibling folder. */
+    /** Extracts the .zip, .rar or .7z at [archivePath] (plain or "saf:") into a fresh sibling folder. */
     @Throws(IOException::class)
     fun extractArchive(archivePath: String, check: () -> Unit = {}, onProgress: (Int) -> Unit = {}): Result {
         val target = targetFolder(archivePath, DownloadFiles::exists)
-        val input = if (SafPaths.isSaf(archivePath)) android.os.ParcelFileDescriptor.AutoCloseInputStream(DownloadFiles.openFd(archivePath))
-        else FileInputStream(archivePath)
-        return input.use { extract(it, DownloadSink(target), check, onProgress) { DownloadFiles.availableBytes(target) } }
+        val sink = DownloadSink(target)
+        val free = { DownloadFiles.availableBytes(target) }
+        val pfd = if (SafPaths.isSaf(archivePath)) DownloadFiles.openFd(archivePath) else null
+        try {
+            val input = if (pfd != null) FileInputStream(pfd.fileDescriptor) else FileInputStream(archivePath)
+            input.use {
+                val name = archivePath.substringAfterLast('/')
+                return when {
+                    name.endsWith(".rar", ignoreCase = true) -> ArchiveReaders.extractRar(it.channel, sink, check, onProgress, free)
+                    name.endsWith(".7z", ignoreCase = true) -> ArchiveReaders.extract7z(it.channel, sink, check, onProgress, free)
+                    else -> extract(it, sink, check, onProgress, free)
+                }
+            }
+        } finally {
+            pfd?.close()
+        }
     }
 }

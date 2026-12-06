@@ -1403,6 +1403,8 @@
     <string name="extract_skipped">已跳过 %1$d 个</string>
     <string name="extract_no_space">可用空间不足，无法解压此文件。未保留任何内容。</string>
     <string name="extract_failed">无法解压此文件，它可能已损坏。未保留任何内容。</string>
+    <string name="extract_encrypted">此压缩包受密码保护，DebForge 无法打开受保护的压缩包。</string>
+    <string name="extract_unsupported">此压缩包使用了 DebForge 无法打开的格式或设置。未保留任何内容。</string>
     <string name="set_expiry_reminder">到期提醒</string>
     <string name="set_expiry_off">关闭</string>
     <string name="notif_channel_account">账户</string>

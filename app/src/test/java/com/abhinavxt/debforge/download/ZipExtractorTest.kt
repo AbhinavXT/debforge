@@ -120,4 +120,11 @@ class ZipExtractorTest {
         ZipExtractor.extract(ByteArrayInputStream(data), ZipExtractor.FileSink(root), freeBytes = { ZipExtractor.SAFETY_MARGIN + 100 })
         ZipExtractor.extract(ByteArrayInputStream(data), ZipExtractor.FileSink(root), freeBytes = { null })
     }
+
+    @Test fun zipTraversalEntriesAreSkipped() {
+        val root = File(File(tmp.root, "t"), "out")
+        val r = ZipExtractor.extract(ByteArrayInputStream(zip("../evil.txt" to "x", "a/../../evil2.txt" to "x", "ok.txt" to "y")), ZipExtractor.FileSink(root))
+        assertEquals(ZipExtractor.Result(1, 2), r)
+        assertFalse(File(root.parentFile, "evil.txt").exists())
+    }
 }

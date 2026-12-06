@@ -452,15 +452,15 @@ class MediaViewModel @Inject constructor(
         }
     }
 
-    /** The .zip being extracted (file name, files written so far), or null when none is. */
+    /** The archive (.zip, .rar, .7z) being extracted (file name, files written so far), or null when none is. */
     private val _extracting = MutableStateFlow<Pair<String, Int>?>(null)
     val extracting: StateFlow<Pair<String, Int>?> = _extracting
     private var extractJob: Job? = null
 
     fun cancelExtract() { extractJob?.cancel() }
 
-    /** Extracts [e] beside itself. Exactly one of [onDone] / [onFailed](noSpace) is called, unless cancelled. */
-    fun extract(e: DownloadEntity, onDone: (com.abhinavxt.debforge.download.ZipExtractor.Result) -> Unit, onFailed: (Boolean) -> Unit) {
+    /** Extracts [e] beside itself. Exactly one of [onDone] / [onFailed](reason) is called, unless cancelled. */
+    fun extract(e: DownloadEntity, onDone: (com.abhinavxt.debforge.download.ZipExtractor.Result) -> Unit, onFailed: (com.abhinavxt.debforge.download.ZipExtractor.Failure) -> Unit) {
         val path = e.finalFilePath ?: return
         if (extractJob?.isActive == true) return
         _extracting.value = e.filename to 0
@@ -476,7 +476,7 @@ class MediaViewModel @Inject constructor(
             } catch (c: CancellationException) {
                 throw c
             } catch (t: Throwable) {
-                onFailed(t is com.abhinavxt.debforge.download.ZipExtractor.NoSpaceException)
+                onFailed(com.abhinavxt.debforge.download.ZipExtractor.failureOf(t))
             } finally {
                 _extracting.value = null
             }

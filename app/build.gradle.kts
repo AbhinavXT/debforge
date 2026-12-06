@@ -194,6 +194,9 @@ dependencies {
     implementation(libs.jellyfin.media3.ffmpeg.decoder)
 
     implementation(libs.newpipe.extractor)
+    implementation(libs.junrar)
+    implementation(libs.commons.compress)
+    implementation(libs.tukaani.xz)
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 
     testImplementation(libs.junit)

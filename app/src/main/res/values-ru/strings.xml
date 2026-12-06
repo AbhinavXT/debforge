@@ -1598,6 +1598,8 @@
     <string name="extract_skipped">Пропущено: %1$d</string>
     <string name="extract_no_space">Недостаточно свободного места для извлечения. Ничего не сохранено.</string>
     <string name="extract_failed">Не удалось извлечь файлы. Архив может быть повреждён. Ничего не сохранено.</string>
+    <string name="extract_encrypted">Этот архив защищён паролем. DebForge не может открывать защищённые архивы.</string>
+    <string name="extract_unsupported">Этот архив использует формат или параметр, который DebForge не может открыть. Ничего не сохранено.</string>
     <string name="set_expiry_reminder">Напоминание об окончании</string>
     <string name="set_expiry_off">Выкл.</string>
     <string name="notif_channel_account">Аккаунт</string>
