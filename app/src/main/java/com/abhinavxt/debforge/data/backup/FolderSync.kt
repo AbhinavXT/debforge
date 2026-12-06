@@ -27,11 +27,24 @@ object FolderSync {
     fun otherDeviceFiles(names: List<String>, own: String): List<String> =
         names.filter { DEVICE_FILE.matches(it) && it != own }.distinct().sorted()
 
-    /** A reference that is a link (direct, signed or account-bound) rather than an id: never written to the shared folder. */
+    private val ACCOUNT_LINK = Regex("^https://([a-z0-9.-]+)(/[^?#@]*)?$")
+    private val ACCOUNT_HOSTS = listOf("real-debrid.com", "alldebrid.com")
+
+    /**
+     * True for a reference that must stay off the shared folder: `dl:` and magnet links, pasted or signed
+     * URLs, anything with a query string. Ids stay, and so do tokenless account links
+     * (a Real-Debrid `https://real-debrid.com/d/<id>` or AllDebrid `https://alldebrid.com/f/<id>`
+     * only work signed in to that account), so a movie started on one device continues on another.
+     */
     fun isLinkRef(ref: String?): Boolean {
         if (ref == null) return false
         val r = ref.trim().lowercase()
-        return r.startsWith("dl:") || "://" in r || r.startsWith("magnet:") || ("?" in r && "=" in r)
+        if (r.startsWith("dl:") || r.startsWith("magnet:")) return true
+        if ("://" in r) {
+            val host = ACCOUNT_LINK.matchEntire(r)?.groupValues?.get(1) ?: return true
+            return ACCOUNT_HOSTS.none { host == it || host.endsWith(".$it") }
+        }
+        return "?" in r && "=" in r
     }
 
     /** History rows safe for a shared folder: not LOCAL, and no row that points at a link. */

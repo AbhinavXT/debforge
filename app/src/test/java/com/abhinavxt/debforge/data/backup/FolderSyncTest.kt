@@ -89,9 +89,23 @@ class FolderSyncTest {
         assertEquals(listOf("debforge-a.json", "debforge-pixel-7-a3f9.json"), FolderSync.otherDeviceFiles(names, "debforge-me.json"))
     }
 
-    @Test fun linkRefsAreRecognised() {
-        listOf("https://x.com/f.mkv", "http://a/b", "dl:https://x", "magnet:?xt=1", "abc?token=1").forEach { assertEquals(it, true, FolderSync.isLinkRef(it)) }
-        listOf("dQw4w9WgXcQ", "12345|folder/file.mkv", "TORBOX:42", null).forEach { assertEquals(it, false, FolderSync.isLinkRef(it)) }
+    @Test fun privateLinksAreDropped() {
+        listOf(
+            "https://x.com/f.mkv", "http://a/b", "dl:https://x", "magnet:?xt=1", "abc?token=1",
+            "https://real-debrid.com/d/ABC?t=1", "https://evil.com/real-debrid.com/d/ABC", "https://real-debrid.com.evil.com/d/A",
+            "https://user@real-debrid.com/d/A", "https://rapidgator.net/file/abc", "https://cdn.example/x.mkv?sig=abc", "dl:sb:1:2"
+        ).forEach { assertEquals(it, true, FolderSync.isLinkRef(it)) }
+    }
+
+    @Test fun idsAndAccountLinksAreKeptForEveryProvider() {
+        listOf(
+            "dQw4w9WgXcQ", "yt:a:dQw4w9WgXcQ", // YouTube
+            "https://real-debrid.com/d/ABCDEF123", "https://www.real-debrid.com/d/ABC", // Real-Debrid
+            "https://alldebrid.com/f/abc123", // AllDebrid
+            "12345|folder/file.mkv", "abc123", // Offcloud, Premiumize
+            "sb:77:88", "TORBOX:42", "t:12:34" // Debrid-Link seedbox, TorBox
+        ).forEach { assertEquals(it, false, FolderSync.isLinkRef(it)) }
+        assertEquals(false, FolderSync.isLinkRef(null))
     }
 
     @Test fun folderHistoryDropsLocalAndLinkRows() {
