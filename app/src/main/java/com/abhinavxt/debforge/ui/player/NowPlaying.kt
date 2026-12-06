@@ -39,6 +39,22 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
+import com.abhinavxt.debforge.player.chapterIndexAt
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -162,6 +178,8 @@ fun NowPlaying(
     /** Queue row menu: move the entry at (from) to (to), or remove the entry with this id. */
     onMove: (Int, Int) -> Unit = { _, _ -> },
     onDequeue: (String) -> Unit = {},
+    /** Undo of a removal: puts the track back at its queue index. */
+    onRestore: (AudioTrack, Int) -> Unit = { _, _ -> },
     share: ArtworkShare? = null,
     /** Takes focus when the player opens (D-pad). */
     playFocus: FocusRequester? = null,
@@ -199,6 +217,7 @@ fun NowPlaying(
             onSeek, { bookmarksOpen = false }
         )
     }
+    val snackbar = remember { SnackbarHostState() }
     val surface = MaterialTheme.colorScheme.surface
     val art = rememberArtColor(track, artColor)
     val top by animateColorAsState(
@@ -235,6 +254,7 @@ fun NowPlaying(
                             var menu by remember { mutableStateOf(false) }
                             var naming by remember { mutableStateOf(false) }
                             var eqOpen by remember { mutableStateOf(false) }
+                            var chaptersOpen by remember { mutableStateOf(false) }
                             val canSave = onSaveQueue != null && state.queue.any { it.youtube != null || !it.isRemoteStream }
                             val mx = remember { MutableInteractionSource() }
                             val context = LocalContext.current
@@ -254,9 +274,11 @@ fun NowPlaying(
                                             track.videoId, track.uri.toString().takeIf { track.isRemoteStream }, state.positionMs
                                         )?.let { com.abhinavxt.debforge.ui.shareText(context, it) }
                                     })
+                                    if (state.chapters.size >= 2) DropdownMenuItem({ Text(stringResource(R.string.player_chapters)) }, { menu = false; chaptersOpen = true })
                                     DropdownMenuItem({ Text(stringResource(R.string.eq_title)) }, { menu = false; eqOpen = true })
                                 }
                             }
+                            if (chaptersOpen && state.chapters.size >= 2) ChaptersDialog(state.chapters, state.positionMs, onSeek) { chaptersOpen = false }
                             if (eqOpen) EqualizerDialog({ eqOpen = false })
                             if (naming && onSaveQueue != null) com.abhinavxt.debforge.ui.media.PlaylistNameDialog(
                                 stringResource(R.string.queue_save_playlist), "", onSaveQueue, { naming = false }
@@ -276,12 +298,12 @@ fun NowPlaying(
                         }
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                             Controls(state, onToggle, onNext, onPrevious, onSeek, onSkip, onShuffle, onRepeat, onSpeed, onSleep, playFocus = playFocus, onChannel = onChannel, skipSeconds = skipSeconds, lyricsOn = showLyrics, onLyrics = onLyrics)
-                            Queue(state, onSkipTo, onAutoplay, onMove, onDequeue, Modifier.weight(1f, fill = false).heightIn(max = 220.dp))
+                            Queue(state, onSkipTo, onAutoplay, onMove, onDequeue, onRestore, snackbar, Modifier.weight(1f, fill = false).heightIn(max = 220.dp))
                         }
                     }
                 } else {
                     Queue(
-                        state, onSkipTo, onAutoplay, onMove, onDequeue, Modifier.weight(1f),
+                        state, onSkipTo, onAutoplay, onMove, onDequeue, onRestore, snackbar, Modifier.weight(1f),
                         header = {
                             // With nothing up next the player fills the screen, centred, instead of leaving the lower half blank.
                             val alone = upNextOrder(state.order, state.index, state.repeat).none { it in state.queue.indices }
@@ -300,8 +322,44 @@ fun NowPlaying(
                     )
                 }
             }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 8.dp))
         }
     }
+}
+
+/** The chapters of the playing track; a tap seeks to one and closes the list. */
+@Composable
+private fun ChaptersDialog(chapters: List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>, positionMs: Long, onSeek: (Long) -> Unit, onDismiss: () -> Unit) {
+    val current = remember { chapterIndexAt(chapters, positionMs) }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 2).coerceAtLeast(0))
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.player_chapters)) },
+        text = {
+            LazyColumn(state = listState) {
+                itemsIndexed(chapters) { i, c ->
+                    val name = c.title ?: stringResource(R.string.player_chapter_n, i + 1)
+                    val cs = MaterialTheme.colorScheme
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+                            .clickable { onSeek(c.startMs); onDismiss() }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(formatClock(c.startMs), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = cs.onSurfaceVariant)
+                        Text(
+                            name, Modifier.padding(start = 12.dp).weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (i == current) cs.primary else cs.onSurface,
+                            fontWeight = if (i == current) FontWeight.Bold else null,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.action_close)) } }
+    )
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -472,7 +530,7 @@ private fun Controls(
                 )
             }
         }
-        SeekBar(state.positionMs, state.durationMs, onSeek)
+        SeekBar(state.positionMs, state.durationMs, onSeek, state.chapters.takeIf { it.size >= 2 } ?: emptyList())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             val cs = MaterialTheme.colorScheme
             val s0 = remember { MutableInteractionSource() }
@@ -584,7 +642,7 @@ private fun ToggleButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) {
+private fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit, chapters: List<com.abhinavxt.debforge.domain.MkvChapters.Chapter> = emptyList()) {
     // While dragging, show the thumb's value; seek once on release.
     var dragging by remember { mutableStateOf<Float?>(null) }
     var pendingSeek by remember { mutableStateOf<Long?>(null) }
@@ -631,11 +689,28 @@ private fun SeekBar(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit) 
                 val fraction = ((state.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
                 Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(cs.surfaceVariant)) {
                     Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(cs.primary))
+                    // Chapters: a thin gap in the bar where each one starts.
+                    if (chapters.isNotEmpty() && durationMs > 0) Box(Modifier.matchParentSize().drawBehind {
+                        chapters.forEach { c ->
+                            if (c.startMs <= 0 || c.startMs >= durationMs) return@forEach
+                            val x = size.width * (c.startMs.toFloat() / durationMs)
+                            drawLine(Color(0xCC000000), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 2.dp.toPx())
+                        }
+                    })
                 }
             }
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatClock(shown.toLong()), style = tnum, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (chapters.isNotEmpty()) {
+                val i = chapterIndexAt(chapters, shown.toLong())
+                if (i >= 0) Text(
+                    chapters[i].title ?: stringResource(R.string.player_chapter_n, i + 1),
+                    Modifier.weight(1f).padding(horizontal = 12.dp),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                ) else Spacer(Modifier.weight(1f))
+            }
             Text("-" + formatClock(duration - shown.toLong()), style = tnum, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -680,13 +755,77 @@ private fun spoken(ms: Long): String {
     else seconds
 }
 
+/** Stable lazy-list keys for queue rows: the track id, made unique when the same track is queued twice. */
+internal fun queueRowKeys(ids: List<String>): List<String> {
+    val seen = HashSet<String>()
+    return ids.mapIndexed { n, id -> if (seen.add(id)) id else "$id#$n" }
+}
+
+/**
+ * The row to swap the dragged row at [from] with, given the row [hit] its centre is over: one step toward it, so a fast
+ * drag moves through its neighbours; [from] when over itself or off the list.
+ */
+internal fun dragSwapTarget(from: Int, hit: Int?): Int = when {
+    hit == null || hit == from -> from
+    hit > from -> from + 1
+    else -> from - 1
+}
+
 /** "Up next" list; [header] scrolls with it so a phone in portrait fits everything. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Queue(state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boolean) -> Unit, onMove: (Int, Int) -> Unit, onDequeue: (String) -> Unit, modifier: Modifier, header: (@Composable () -> Unit)? = null) {
+private fun Queue(
+    state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boolean) -> Unit, onMove: (Int, Int) -> Unit, onDequeue: (String) -> Unit,
+    onRestore: (AudioTrack, Int) -> Unit, snackbar: SnackbarHostState, modifier: Modifier, header: (@Composable () -> Unit)? = null
+) {
     val cs = MaterialTheme.colorScheme
-    LazyColumn(modifier.fillMaxWidth()) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val undoLabel = stringResource(R.string.bookmarks_undo)
+    val upNext = upNextOrder(state.order, state.index, state.repeat).filter { it in state.queue.indices }
+    val keys = queueRowKeys(upNext.map { state.queue[it].id })
+    val upNextNow by rememberUpdatedState(upNext)
+    val keysNow by rememberUpdatedState(keys)
+    val onMoveNow by rememberUpdatedState(onMove)
+    // Drag: the row's top when it was picked up, and how far the finger has moved since.
+    var dragKey by remember { mutableStateOf<String?>(null) }
+    var dragStartTop by remember { mutableFloatStateOf(0f) }
+    var dragTotal by remember { mutableFloatStateOf(0f) }
+    var swappedAt by remember { mutableStateOf<List<String>?>(null) } // the keys when the last swap was asked for: wait until the queue shows it
+
+    fun remove(t: AudioTrack, queueIndex: Int) {
+        onDequeue(t.id)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val r = snackbar.showSnackbar(context.getString(R.string.queue_removed, t.title), undoLabel, duration = androidx.compose.material3.SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) onRestore(t, queueIndex)
+        }
+    }
+
+    fun swapIfOver() {
+        val k = dragKey ?: return
+        val keysList = keysNow
+        if (swappedAt == keysList) return
+        val from = keysList.indexOf(k).takeIf { it >= 0 } ?: return
+        val shown = listState.layoutInfo.visibleItemsInfo
+        val own = shown.firstOrNull { it.key == k } ?: return
+        val centre = dragStartTop + dragTotal + own.size / 2f
+        val hit = keysList.indices.firstOrNull { p ->
+            val info = shown.firstOrNull { it.key == keysList[p] }
+            info != null && centre >= info.offset && centre < info.offset + info.size
+        }
+        val to = dragSwapTarget(from, hit)
+        if (to == from) return
+        val up = upNextNow
+        // Only neighbouring queue entries swap, like the menu: a wrapped (repeat all) row has no neighbour.
+        if (up[to] != up[from] + (to - from)) return
+        swappedAt = keysList
+        onMoveNow(up[from], up[to])
+    }
+
+    LazyColumn(modifier.fillMaxWidth(), state = listState) {
         if (header != null) item { header() }
-        val upNext = upNextOrder(state.order, state.index, state.repeat).filter { it in state.queue.indices }
         val streamed = state.queue.any { it.videoId != null }
         if (upNext.isNotEmpty() || streamed) item {
             Row(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -712,13 +851,50 @@ private fun Queue(state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boole
                 }
             }
         }
-        itemsIndexed(upNext, key = { _, i -> i }) { pos, i ->
+        itemsIndexed(upNext, key = { pos, _ -> keys[pos] }) { pos, i ->
+            val key = keys[pos]
             val t = state.queue[i]
             val s = remember { MutableInteractionSource() }
             // Moves swap with the neighbouring queue entry; shuffle has no order to edit, and a wrapped (repeat all) row has no neighbour.
             val up = upNext.getOrNull(pos - 1)?.takeIf { !state.shuffle && it == i - 1 }
             val down = upNext.getOrNull(pos + 1)?.takeIf { !state.shuffle && it == i + 1 }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val dragging = dragKey == key
+            val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { target ->
+                if (target == SwipeToDismissBoxValue.Settled) false else { remove(t, i); true }
+            })
+            SwipeToDismissBox(
+                state = dismiss,
+                enableDismissFromStartToEnd = dragKey == null,
+                enableDismissFromEndToStart = dragKey == null,
+                modifier = Modifier.fillMaxWidth()
+                    .then(if (dragging) Modifier.zIndex(1f) else Modifier.animateItem())
+                    .graphicsLayer {
+                        translationY = if (dragging) dragStartTop + dragTotal - (listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.offset?.toFloat() ?: dragStartTop) else 0f
+                    },
+                backgroundContent = {
+                    if (dismiss.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                        Box(
+                            Modifier.fillMaxSize().background(cs.errorContainer).padding(horizontal = 20.dp),
+                            contentAlignment = if (dismiss.dismissDirection == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd
+                        ) { Icon(Icons.Rounded.Close, null, tint = cs.onErrorContainer) }
+                    }
+                }
+            ) {
+            Row(
+                Modifier.fillMaxWidth().background(if (dragging) cs.surfaceContainerHigh else cs.surface)
+                    .then(if (!state.shuffle) Modifier.pointerInput(key) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                dragStartTop = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.offset?.toFloat() ?: 0f
+                                dragTotal = 0f; swappedAt = null; dragKey = key
+                            },
+                            onDragEnd = { dragKey = null },
+                            onDragCancel = { dragKey = null },
+                            onDrag = { change, amount -> change.consume(); dragTotal += amount.y; swapIfOver() }
+                        )
+                    } else Modifier),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
             Column(
                 Modifier.weight(1f).heightIn(min = 56.dp)
                     .clip(MaterialTheme.shapes.small)
@@ -741,8 +917,9 @@ private fun Queue(state: AudioState, onSkipTo: (Int) -> Unit, onAutoplay: (Boole
                 DropdownMenu(menu, { menu = false }) {
                     if (up != null) DropdownMenuItem({ Text(stringResource(R.string.queue_move_up)) }, { menu = false; onMove(i, up) })
                     if (down != null) DropdownMenuItem({ Text(stringResource(R.string.queue_move_down)) }, { menu = false; onMove(i, down) })
-                    DropdownMenuItem({ Text(stringResource(R.string.queue_remove)) }, { menu = false; onDequeue(t.id) })
+                    DropdownMenuItem({ Text(stringResource(R.string.queue_remove)) }, { menu = false; remove(t, i) })
                 }
+            }
             }
             }
         }

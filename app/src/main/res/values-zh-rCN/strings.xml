@@ -1439,6 +1439,7 @@
     <string name="queue_move_up">上移</string>
     <string name="queue_move_down">下移</string>
     <string name="queue_remove">从队列移除</string>
+    <string name="queue_removed">已从队列中移除 %1$s</string>
     <string name="pod_already_following">已关注</string>
     <string name="pod_adding">正在添加…</string>
     <string name="queue_save_playlist">将队列保存为播放列表</string>

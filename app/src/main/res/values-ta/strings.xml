@@ -1504,6 +1504,7 @@
     <string name="queue_move_up">மேலே நகர்த்து</string>
     <string name="queue_move_down">கீழே நகர்த்து</string>
     <string name="queue_remove">வரிசையிலிருந்து நீக்கு</string>
+    <string name="queue_removed">%1$s வரிசையிலிருந்து நீக்கப்பட்டது</string>
     <string name="pod_already_following">ஏற்கனவே பின்தொடர்கிறீர்கள்</string>
     <string name="pod_adding">சேர்க்கிறது…</string>
     <string name="queue_save_playlist">வரிசையை பிளேலிஸ்ட்டாக சேமி</string>

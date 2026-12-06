@@ -1439,6 +1439,7 @@
     <string name="queue_move_up">Pindah ke atas</string>
     <string name="queue_move_down">Pindah ke bawah</string>
     <string name="queue_remove">Hapus dari antrean</string>
+    <string name="queue_removed">%1$s dihapus dari antrean</string>
     <string name="pod_already_following">Sudah diikuti</string>
     <string name="pod_adding">Menambahkan…</string>
     <string name="queue_save_playlist">Simpan antrean sebagai playlist</string>

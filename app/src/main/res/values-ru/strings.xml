@@ -1636,6 +1636,7 @@
     <string name="queue_move_up">Переместить вверх</string>
     <string name="queue_move_down">Переместить вниз</string>
     <string name="queue_remove">Убрать из очереди</string>
+    <string name="queue_removed">«%1$s» удалено из очереди</string>
     <string name="pod_already_following">Уже в подписках</string>
     <string name="pod_adding">Добавление…</string>
     <string name="queue_save_playlist">Сохранить очередь как плейлист</string>

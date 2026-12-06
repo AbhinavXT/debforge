@@ -776,6 +776,7 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
                     onSkipTo = shell.audio::skipTo,
                     onMove = shell.audio::moveInQueue,
                     onDequeue = shell.audio::dequeue,
+                    onRestore = shell.audio::restoreToQueue,
                     onAutoplay = shell.audio::setAutoplay,
                     onClose = { nowPlaying = false },
                     onStop = { nowPlaying = false; shell.audio.clear() },

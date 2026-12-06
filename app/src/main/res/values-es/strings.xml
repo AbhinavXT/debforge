@@ -1570,6 +1570,7 @@
     <string name="queue_move_up">Subir</string>
     <string name="queue_move_down">Bajar</string>
     <string name="queue_remove">Quitar de la cola</string>
+    <string name="queue_removed">%1$s quitado de la cola</string>
     <string name="pod_already_following">Ya lo sigues</string>
     <string name="pod_adding">Añadiendo…</string>
     <string name="queue_save_playlist">Guardar la cola como lista</string>

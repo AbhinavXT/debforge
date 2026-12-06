@@ -1570,6 +1570,7 @@
     <string name="queue_move_up">Mover para cima</string>
     <string name="queue_move_down">Mover para baixo</string>
     <string name="queue_remove">Remover da fila</string>
+    <string name="queue_removed">%1$s removido da fila</string>
     <string name="pod_already_following">Você já segue</string>
     <string name="pod_adding">Adicionando…</string>
     <string name="queue_save_playlist">Salvar a fila como playlist</string>

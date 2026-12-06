@@ -1504,6 +1504,7 @@
     <string name="queue_move_up">উপরে নিন</string>
     <string name="queue_move_down">নিচে নিন</string>
     <string name="queue_remove">সারি থেকে সরান</string>
+    <string name="queue_removed">কিউ থেকে %1$s সরানো হয়েছে</string>
     <string name="pod_already_following">ইতিমধ্যে ফলো করছেন</string>
     <string name="pod_adding">যোগ করা হচ্ছে…</string>
     <string name="queue_save_playlist">সারি প্লেলিস্ট হিসেবে সংরক্ষণ করুন</string>

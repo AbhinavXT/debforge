@@ -1504,6 +1504,7 @@
     <string name="queue_move_up">Yukarı taşı</string>
     <string name="queue_move_down">Aşağı taşı</string>
     <string name="queue_remove">Kuyruktan kaldır</string>
+    <string name="queue_removed">%1$s kuyruktan kaldırıldı</string>
     <string name="pod_already_following">Zaten takip ediliyor</string>
     <string name="pod_adding">Ekleniyor…</string>
     <string name="queue_save_playlist">Kuyruğu çalma listesi olarak kaydet</string>

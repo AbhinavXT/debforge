@@ -196,7 +196,9 @@ data class AudioState(
     /** Ids of queue items that autoplay appended (labelled "Autoplay"); kept in memory only. */
     val autoplayIds: Set<String> = emptySet(),
     /** The "autoplay related videos" setting, mirrored in the queue sheet. */
-    val autoplayOn: Boolean = true
+    val autoplayOn: Boolean = true,
+    /** The uploader's chapters of the current YouTube track (streamed or downloaded); empty when none or not yet looked up. */
+    val chapters: List<com.abhinavxt.debforge.domain.MkvChapters.Chapter> = emptyList()
 ) {
     val track: AudioTrack? get() = queue.getOrNull(index)
 }
@@ -241,6 +243,13 @@ fun upNextOrder(order: List<Int>, current: Int, repeat: AudioRepeat): List<Int> 
 
 /** [queue] without the entries whose [id] is in [ids]. */
 fun <T> queueWithout(queue: List<T>, ids: Set<String>, id: (T) -> String): List<T> = queue.filter { id(it) !in ids }
+
+/** Where to put a removed entry back: its old index, kept inside the queue as it is now. */
+fun restoreIndex(removedIndex: Int, size: Int): Int = removedIndex.coerceIn(0, size.coerceAtLeast(0))
+
+/** Index of the chapter playing at [positionMs] (the last one that has started); -1 before the first or with none. */
+fun chapterIndexAt(chapters: List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>, positionMs: Long): Int =
+    chapters.indexOfLast { it.startMs <= positionMs }
 
 /** [queue] with the entry at [from] moved to [to]; unchanged when either is out of range. */
 fun <T> queueMoved(queue: List<T>, from: Int, to: Int): List<T> =
@@ -640,8 +649,30 @@ class AudioPlayer @Inject constructor(
             return if (linkFailure(e, isOnline()) == LinkFailure.OFFLINE) Refresh.Offline else Refresh.Broken
         }
         relatedCache.put(yt.videoId, video.related)
+        cacheChapters(yt.videoId, video.chapters)
         val stream = freshAudioStream(video, yt.audioItag, android.os.Build.VERSION.SDK_INT) ?: return Refresh.Broken
         return Refresh.Fresh(track.copy(uri = Uri.parse(stream.url), youtube = yt.copy(audioItag = stream.itag)))
+    }
+
+    private val chapterCache = java.util.concurrent.ConcurrentHashMap<String, List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>>()
+    private val chapterLookups = HashSet<String>()
+
+    private fun cacheChapters(videoId: String, chapters: List<com.abhinavxt.debforge.domain.MkvChapters.Chapter>) {
+        if (chapterCache.size > 50) chapterCache.clear()
+        chapterCache[videoId] = chapters
+    }
+
+    /** Chapters of the current YouTube track: a stream's lookup already brought them; a download looks the video up once. */
+    private fun chaptersOf(track: AudioTrack?): List<com.abhinavxt.debforge.domain.MkvChapters.Chapter> {
+        val vid = track?.videoId ?: return emptyList()
+        chapterCache[vid]?.let { return it }
+        if (chapterLookups.add(vid)) scope.launch {
+            try {
+                cacheChapters(vid, youtubeResolver.resolve("https://www.youtube.com/watch?v=$vid").chapters)
+                publish()
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { } // no chapters; not retried this session
+        }
+        return emptyList()
     }
 
     private fun isOnline(): Boolean {
@@ -1556,6 +1587,15 @@ class AudioPlayer @Inject constructor(
     /** Takes the entry [id] out of the queue without touching its saved resume spot. */
     fun dequeue(id: String) = removeFromQueue(setOf(id))
 
+    /** Puts a [dequeue]d [track] back at queue index [index] (undo); the current item keeps playing. */
+    fun restoreToQueue(track: AudioTrack, index: Int) {
+        val p = player ?: return
+        if (p.mediaItemCount != tracks.size || tracks.any { it.id == track.id }) return
+        insertKeepingShuffle(p, restoreIndex(index, tracks.size), track, next = false, beforeAutoplay = false)
+        queueChanged.value++
+        publish()
+    }
+
     /** Files were deleted: take them out of the queue, moving on if the current one went, and forget where they were left. */
     fun removeTracks(ids: Set<String>) {
         removeFromQueue(ids)
@@ -1725,6 +1765,7 @@ class AudioPlayer @Inject constructor(
             sleepAtEnd = sleepAtEnd,
             autoplayIds = autoplayIds.filterTo(HashSet()) { id -> tracks.any { it.id == id } },
             autoplayOn = autoplayEnabled,
+            chapters = chaptersOf(tracks.getOrNull(p.currentMediaItemIndex)),
             order = if (p.shuffleModeEnabled && p.mediaItemCount == tracks.size) {
                 val tl = p.currentTimeline
                 playOrder(tracks.size, p.currentMediaItemIndex) { tl.getNextWindowIndex(it, if (p.repeatMode == Player.REPEAT_MODE_ALL) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF, true) }

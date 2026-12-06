@@ -1504,6 +1504,7 @@
     <string name="queue_move_up">పైకి జరపండి</string>
     <string name="queue_move_down">కిందికి జరపండి</string>
     <string name="queue_remove">క్యూ నుండి తీసివేయండి</string>
+    <string name="queue_removed">%1$s క్యూ నుండి తీసివేయబడింది</string>
     <string name="pod_already_following">ఇప్పటికే ఫాలో అవుతున్నారు</string>
     <string name="pod_adding">జోడిస్తోంది…</string>
     <string name="queue_save_playlist">క్యూను ప్లేలిస్ట్‌గా సేవ్ చేయండి</string>
