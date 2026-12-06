@@ -69,7 +69,14 @@ class QuickFiltersTest {
         assertEquals(QuickFilter.AUDIO, fileTypeOf("song.flac"))
         assertEquals(QuickFilter.ARCHIVES, fileTypeOf("pack.part.rar"))
         assertEquals(QuickFilter.OTHER, fileTypeOf("notes.txt"))
-        assertEquals(QuickFilter.OTHER, fileTypeOf("noext"))
+        assertEquals(null, fileTypeOf("noext"))
+        assertEquals(null, fileTypeOf("Movie.2024.1080p"))
+        assertEquals(null, fileTypeOf("Show.S01.x264-GRP"))
+        assertEquals(null, fileTypeOf("Show.S01"))
+        assertEquals(QuickFilter.VIDEO, fileTypeOf("Movie.2024.1080p.MKV"))
+        assertEquals(QuickFilter.ARCHIVES, fileTypeOf("pack.r00"))
+        assertEquals(QuickFilter.ARCHIVES, fileTypeOf("pack.R42"))
+        assertEquals(QuickFilter.ARCHIVES, fileTypeOf("pack.7z.001"))
     }
 
     @Test fun typeChipsFilterAndWiden() {
@@ -85,5 +92,9 @@ class QuickFiltersTest {
         assertEquals(listOf(movie4k, song), go(setOf(QuickFilter.VIDEO, QuickFilter.AUDIO)))
         assertEquals(listOf(movie4k), go(setOf(QuickFilter.VIDEO, MOVIES, UHD)))
         assertEquals(emptyList<DownloadItem>(), go(setOf(QuickFilter.AUDIO, MOVIES)))
+        val unknown = item("Some.Torrent.2024.1080p")
+        val q = listOf(unknown, song).associate { it.id to ReleaseNameParser.parse(it.filename) }
+        assertEquals(listOf(unknown, song), applyQuickFilters(listOf(unknown, song), q, setOf(QuickFilter.AUDIO)) { _, _ -> false })
+        assertEquals(listOf(unknown), applyQuickFilters(listOf(unknown, song), q, setOf(QuickFilter.VIDEO)) { _, _ -> false })
     }
 }

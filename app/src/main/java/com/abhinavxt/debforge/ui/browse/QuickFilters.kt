@@ -15,15 +15,24 @@ val FILE_TYPE_FILTERS: Set<QuickFilter> = setOf(QuickFilter.VIDEO, QuickFilter.A
 
 private val VIDEO_EXT = setOf("mkv", "mp4", "avi", "mov", "m4v", "wmv", "flv", "webm", "ts", "m2ts", "mpg", "mpeg", "3gp", "ogv", "iso")
 private val AUDIO_EXT = setOf("mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "alac", "aiff", "ape", "mka")
-private val ARCHIVE_EXT = setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst", "r00", "r01")
+private val ARCHIVE_EXT = setOf("zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst")
+/** Split archive parts: .r00 to .r99 and numbered parts such as .001. */
+private val SPLIT_PART = Regex("r\\d{2}|\\d{3}")
+/** A trailing release-name token that is not a file extension: "1080p", "S01", "x264", "2024". */
+private val RELEASE_TOKEN = Regex("\\d{3,4}[pi]|s\\d{1,3}|[xh]\\.?26[45]|\\d{4}|e\\d{1,3}", RegexOption.IGNORE_CASE)
 
-/** Which file-type chip a file name belongs to, from its extension: VIDEO, AUDIO, ARCHIVES, else OTHER. */
-fun fileTypeOf(filename: String): QuickFilter {
+/**
+ * Which file-type chip a file name belongs to, from its extension: VIDEO, AUDIO, ARCHIVES, else OTHER.
+ * Null when the name has no real extension (a torrent name such as "Movie.2024.1080p.x264-GRP"):
+ * the type is unknown, and unknown items are kept whichever type chip is on rather than hidden.
+ */
+fun fileTypeOf(filename: String): QuickFilter? {
     val ext = filename.substringAfterLast('.', "").lowercase()
-    return when (ext) {
-        in VIDEO_EXT -> QuickFilter.VIDEO
-        in AUDIO_EXT -> QuickFilter.AUDIO
-        in ARCHIVE_EXT -> QuickFilter.ARCHIVES
+    return when {
+        ext in VIDEO_EXT -> QuickFilter.VIDEO
+        ext in AUDIO_EXT -> QuickFilter.AUDIO
+        ext in ARCHIVE_EXT || SPLIT_PART.matches(ext) -> QuickFilter.ARCHIVES
+        ext.isEmpty() || ext.length > 5 || !ext.all { it.isLetterOrDigit() } || RELEASE_TOKEN.matches(ext) -> null
         else -> QuickFilter.OTHER
     }
 }
@@ -49,7 +58,7 @@ fun applyQuickFilters(
     if (filters.isEmpty()) return items
     val types = filters intersect FILE_TYPE_FILTERS
     return items.filter { item ->
-        if (types.isNotEmpty() && fileTypeOf(item.filename) !in types) return@filter false
+        if (types.isNotEmpty()) fileTypeOf(item.filename)?.let { if (it !in types) return@filter false }
         val rest = filters - FILE_TYPE_FILTERS
         if (rest.isEmpty()) return@filter true
         val info = parsed[item.id] ?: return@filter false
