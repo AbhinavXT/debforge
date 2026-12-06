@@ -94,6 +94,8 @@ internal fun decodeEntities(text: String): String = ENTITY.replace(text) { m ->
 sealed class YouTubeException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     class PlaylistOnly : YouTubeException("Playlists aren't supported; open a single video")
     class SignInRequired(cause: Throwable? = null) : YouTubeException("Age restricted or sign-in required", cause)
+    /** YouTube is refusing this connection (bot check, rate limit), whatever the video: temporary, and says nothing about the video. */
+    class Blocked(cause: Throwable? = null) : YouTubeException("YouTube is temporarily blocking requests", cause)
     class Unavailable(message: String = "Video unavailable or private", cause: Throwable? = null) : YouTubeException(message, cause)
     /** The input was not a video link at all: a caller bug, never a property of the video, so it must not count as "gone". */
     class NotAVideoLink : YouTubeException("Not a YouTube video link")
@@ -339,14 +341,7 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
         }
     }
 
-    private fun map(e: Exception): YouTubeException = when {
-        e is YouTubeException -> e
-        e is AgeRestrictedContentException || e is SignInConfirmNotBotException || e is ReCaptchaException ->
-            YouTubeException.SignInRequired(e)
-        e is ContentNotAvailableException -> YouTubeException.Unavailable(cause = e)
-        generateSequence<Throwable>(e) { it.cause }.any { it is IOException } -> YouTubeException.Network(e)
-        else -> YouTubeException.Failed(e)
-    }
+    private fun map(e: Exception): YouTubeException = mapYouTubeFailure(e)
 
     private fun container(suffix: String?) = when (suffix) {
         "mp4" -> Container.MP4
@@ -375,3 +370,16 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
 /** A filtered search page is topped up to this many results, reading at most [MAX_FILTER_PAGES] more pages. */
 private const val MIN_FILTERED = 10
 private const val MAX_FILTER_PAGES = 4
+
+/**
+ * Only an age gate is about the video. The bot check and the captcha/rate limit hit every video from this
+ * connection for a while, so they must not read as "this video needs a sign-in" (and must stay retryable).
+ */
+internal fun mapYouTubeFailure(e: Exception): YouTubeException = when {
+    e is YouTubeException -> e
+    e is AgeRestrictedContentException -> YouTubeException.SignInRequired(e)
+    e is SignInConfirmNotBotException || e is ReCaptchaException -> YouTubeException.Blocked(e)
+    e is ContentNotAvailableException -> YouTubeException.Unavailable(cause = e)
+    generateSequence<Throwable>(e) { it.cause }.any { it is IOException } -> YouTubeException.Network(e)
+    else -> YouTubeException.Failed(e)
+}
