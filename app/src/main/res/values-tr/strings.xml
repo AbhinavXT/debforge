@@ -1395,6 +1395,12 @@
     <string name="audio_err_not_mp4">Bu dosya bir MP4 videosu değil, bu yüzden sesi kaydedilemez.</string>
     <string name="set_import_local">İndirme klasöründeki diğer dosyaları göster</string>
     <string name="set_import_local_detail">Klasöre kendiniz koyduğunuz ses ve videolar Medya bölümünde görünür. Dosyalar asla taşınmaz veya kopyalanmaz.</string>
+    <string name="media_delete_watched">İzlenenleri sil</string>
+    <string name="media_no_watched">İzlenmiş video yok</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="one">%1$d izlenmiş video (%2$s) silinsin mi? Bu geri alınamaz.</item>
+        <item quantity="other">%1$d izlenmiş video (%2$s) silinsin mi? Bu geri alınamaz.</item>
+    </plurals>
     <string name="media_refresh">Yenile</string>
     <string name="media_play_all">Tümünü oynat</string>
     <string name="media_play_all_hint">Videolar ses olarak oynatılır</string>

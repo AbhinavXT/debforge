@@ -1454,6 +1454,13 @@
     <string name="audio_err_not_mp4">Este arquivo não é um vídeo MP4, então o áudio dele não pode ser salvo.</string>
     <string name="set_import_local">Mostrar outros arquivos da pasta de downloads</string>
     <string name="set_import_local_detail">Áudio e vídeo que você mesmo coloca na pasta aparecem em Mídia. Os arquivos nunca são movidos nem copiados.</string>
+    <string name="media_delete_watched">Excluir assistidos</string>
+    <string name="media_no_watched">Nenhum vídeo assistido</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="one">Excluir %1$d vídeo assistido (%2$s)? Isso não pode ser desfeito.</item>
+        <item quantity="many">Excluir %1$d de vídeos assistidos (%2$s)? Isso não pode ser desfeito.</item>
+        <item quantity="other">Excluir %1$d vídeos assistidos (%2$s)? Isso não pode ser desfeito.</item>
+    </plurals>
     <string name="media_refresh">Atualizar</string>
     <string name="media_play_all">Reproduzir tudo</string>
     <string name="media_play_all_hint">Vídeos são reproduzidos como áudio</string>

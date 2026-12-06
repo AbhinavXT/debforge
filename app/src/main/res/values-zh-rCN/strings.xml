@@ -1336,6 +1336,11 @@
     <string name="audio_err_not_mp4">此文件不是 MP4 视频，无法保存其音频。</string>
     <string name="set_import_local">显示下载文件夹中的其他文件</string>
     <string name="set_import_local_detail">你自己放入文件夹的音频和视频会显示在媒体中。文件绝不会被移动或复制。</string>
+    <string name="media_delete_watched">删除已观看</string>
+    <string name="media_no_watched">没有已观看的视频</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="other">删除 %1$d 个已观看的视频（%2$s）？此操作无法撤销。</item>
+    </plurals>
     <string name="media_refresh">刷新</string>
     <string name="media_play_all">全部播放</string>
     <string name="media_play_all_hint">视频将以音频播放</string>

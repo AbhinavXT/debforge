@@ -45,3 +45,19 @@ internal fun tileProgress(loaded: Boolean, internalPlayer: Boolean, saved: Playb
     val p = watchProgress(saved)
     return if (p == WatchProgress.Unplayed && !internalPlayer) WatchProgress.Finished else p
 }
+
+/**
+ * Videos the viewer has watched to the end (the saved "finished" flag or the
+ * end-credits rule). A peek or a half-watched video is never included, unlike
+ * the tile marker which shows nothing for those.
+ */
+internal fun watchedVideos(
+    videos: List<com.abhinavxt.debforge.data.local.DownloadEntity>,
+    positions: Map<String, PlaybackEntity>?
+): List<com.abhinavxt.debforge.data.local.DownloadEntity> {
+    if (positions == null) return emptyList()
+    return videos.filter { v ->
+        val s = positions[v.id] ?: return@filter false
+        s.finished || Resume.isFinished(s.positionMs, s.durationMs)
+    }
+}

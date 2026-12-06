@@ -1395,6 +1395,12 @@
     <string name="audio_err_not_mp4">Diese Datei ist kein MP4-Video, daher kann ihr Audio nicht gespeichert werden.</string>
     <string name="set_import_local">Andere Dateien im Download-Ordner anzeigen</string>
     <string name="set_import_local_detail">Audio und Video, die Sie selbst in den Ordner legen, erscheinen unter Medien. Dateien werden nie verschoben oder kopiert.</string>
+    <string name="media_delete_watched">Gesehene löschen</string>
+    <string name="media_no_watched">Keine gesehenen Videos</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="one">%1$d gesehenes Video (%2$s) löschen? Das lässt sich nicht rückgängig machen.</item>
+        <item quantity="other">%1$d gesehene Videos (%2$s) löschen? Das lässt sich nicht rückgängig machen.</item>
+    </plurals>
     <string name="media_refresh">Aktualisieren</string>
     <string name="media_play_all">Alle abspielen</string>
     <string name="media_play_all_hint">Videos werden als Audio abgespielt</string>

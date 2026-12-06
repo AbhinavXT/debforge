@@ -1395,6 +1395,12 @@
     <string name="audio_err_not_mp4">ఈ ఫైల్ MP4 వీడియో కాదు, కాబట్టి దాని ఆడియోను సేవ్ చేయలేము.</string>
     <string name="set_import_local">డౌన్‌లోడ్ ఫోల్డర్‌లోని ఇతర ఫైళ్లను చూపించు</string>
     <string name="set_import_local_detail">మీరే ఫోల్డర్‌లో ఉంచిన ఆడియో, వీడియో మీడియాలో కనిపిస్తాయి. ఫైళ్లు ఎప్పుడూ తరలించబడవు లేదా కాపీ చేయబడవు.</string>
+    <string name="media_delete_watched">చూసినవి తొలగించు</string>
+    <string name="media_no_watched">చూసిన వీడియోలు లేవు</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="one">చూసిన %1$d వీడియోను (%2$s) తొలగించాలా? దీన్ని రద్దు చేయలేరు.</item>
+        <item quantity="other">చూసిన %1$d వీడియోలను (%2$s) తొలగించాలా? దీన్ని రద్దు చేయలేరు.</item>
+    </plurals>
     <string name="media_refresh">రిఫ్రెష్ చేయి</string>
     <string name="media_play_all">అన్నీ ప్లే చేయి</string>
     <string name="media_play_all_hint">వీడియోలు ఆడియోగా ప్లే అవుతాయి</string>

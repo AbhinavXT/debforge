@@ -1395,6 +1395,12 @@
     <string name="audio_err_not_mp4">यह फ़ाइल MP4 वीडियो नहीं है, इसलिए इसका ऑडियो सहेजा नहीं जा सकता।</string>
     <string name="set_import_local">डाउनलोड फ़ोल्डर की अन्य फ़ाइलें दिखाएँ</string>
     <string name="set_import_local_detail">आप जो ऑडियो और वीडियो खुद फ़ोल्डर में रखते हैं, वे मीडिया में दिखते हैं। फ़ाइलें कभी हिलाई या कॉपी नहीं की जातीं।</string>
+    <string name="media_delete_watched">देखे गए वीडियो हटाएँ</string>
+    <string name="media_no_watched">कोई देखा हुआ वीडियो नहीं</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="one">%1$d देखा हुआ वीडियो (%2$s) हटाएँ? इसे वापस नहीं किया जा सकता।</item>
+        <item quantity="other">%1$d देखे हुए वीडियो (%2$s) हटाएँ? इसे वापस नहीं किया जा सकता।</item>
+    </plurals>
     <string name="media_refresh">रीफ़्रेश करें</string>
     <string name="media_play_all">सभी चलाएं</string>
     <string name="media_play_all_hint">वीडियो ऑडियो के रूप में चलते हैं</string>

@@ -1395,6 +1395,12 @@
     <string name="audio_err_not_mp4">ही फाइल MP4 व्हिडिओ नाही, त्यामुळे तिचा ऑडिओ जतन करता येत नाही.</string>
     <string name="set_import_local">डाउनलोड फोल्डरमधील इतर फाइल दाखवा</string>
     <string name="set_import_local_detail">तुम्ही स्वतः फोल्डरमध्ये ठेवलेले ऑडिओ आणि व्हिडिओ मीडियामध्ये दिसतात. फाइल कधीही हलवल्या किंवा कॉपी केल्या जात नाहीत.</string>
+    <string name="media_delete_watched">पाहिलेले व्हिडिओ हटवा</string>
+    <string name="media_no_watched">पाहिलेला कोणताही व्हिडिओ नाही</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="one">%1$d पाहिलेला व्हिडिओ (%2$s) हटवायचा? हे पूर्ववत करता येणार नाही.</item>
+        <item quantity="other">%1$d पाहिलेले व्हिडिओ (%2$s) हटवायचे? हे पूर्ववत करता येणार नाही.</item>
+    </plurals>
     <string name="media_refresh">रिफ्रेश करा</string>
     <string name="media_play_all">सर्व प्ले करा</string>
     <string name="media_play_all_hint">व्हिडिओ ऑडिओ म्हणून प्ले होतात</string>

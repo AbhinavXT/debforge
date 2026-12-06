@@ -1395,6 +1395,12 @@
     <string name="audio_err_not_mp4">இந்தக் கோப்பு MP4 வீடியோ அல்ல, அதனால் அதன் ஆடியோவைச் சேமிக்க முடியாது.</string>
     <string name="set_import_local">பதிவிறக்க கோப்புறையில் உள்ள பிற கோப்புகளைக் காட்டு</string>
     <string name="set_import_local_detail">நீங்களே கோப்புறையில் வைக்கும் ஆடியோ மற்றும் வீடியோ மீடியாவில் தோன்றும். கோப்புகள் நகர்த்தப்படவோ நகலெடுக்கப்படவோ மாட்டா.</string>
+    <string name="media_delete_watched">பார்த்தவற்றை நீக்கு</string>
+    <string name="media_no_watched">பார்த்த வீடியோக்கள் இல்லை</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="one">பார்த்த %1$d வீடியோவை (%2$s) நீக்கவா? இதை மீட்க முடியாது.</item>
+        <item quantity="other">பார்த்த %1$d வீடியோக்களை (%2$s) நீக்கவா? இதை மீட்க முடியாது.</item>
+    </plurals>
     <string name="media_refresh">புதுப்பி</string>
     <string name="media_play_all">அனைத்தையும் இயக்கு</string>
     <string name="media_play_all_hint">வீடியோக்கள் ஆடியோவாக இயங்கும்</string>

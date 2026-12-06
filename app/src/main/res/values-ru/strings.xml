@@ -1513,6 +1513,14 @@
     <string name="audio_err_not_mp4">Этот файл не является видео MP4, поэтому его звук нельзя сохранить.</string>
     <string name="set_import_local">Показывать другие файлы из папки загрузок</string>
     <string name="set_import_local_detail">Аудио и видео, которые вы сами положили в папку, появляются в разделе «Медиа». Файлы никогда не перемещаются и не копируются.</string>
+    <string name="media_delete_watched">Удалить просмотренные</string>
+    <string name="media_no_watched">Нет просмотренных видео</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="one">Удалить %1$d просмотренное видео (%2$s)? Это нельзя отменить.</item>
+        <item quantity="few">Удалить %1$d просмотренных видео (%2$s)? Это нельзя отменить.</item>
+        <item quantity="many">Удалить %1$d просмотренных видео (%2$s)? Это нельзя отменить.</item>
+        <item quantity="other">Удалить %1$d просмотренного видео (%2$s)? Это нельзя отменить.</item>
+    </plurals>
     <string name="media_refresh">Обновить</string>
     <string name="media_play_all">Воспроизвести все</string>
     <string name="media_play_all_hint">Видео воспроизводятся как аудио</string>

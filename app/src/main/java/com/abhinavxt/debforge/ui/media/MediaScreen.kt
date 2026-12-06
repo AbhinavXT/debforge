@@ -339,6 +339,8 @@ internal fun MediaContent(
     val cs = MaterialTheme.colorScheme
     val selecting = state.selected.isNotEmpty()
     var confirm by remember { mutableStateOf<List<DownloadEntity>?>(null) }
+    var confirmWatched by remember { mutableStateOf<List<DownloadEntity>?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     BackHandler(selecting, onClearSelection)
     // Registered after the selection handler, so it only wins when nothing is selected.
     BackHandler(state.openGroup != null && state.kind == FileKind.Audio && !selecting) { onCloseGroup() }
@@ -451,7 +453,10 @@ internal fun MediaContent(
                     clearDescription = stringResource(R.string.media_search_clear),
                     modifier = Modifier.weight(1f)
                 )
-                SortMenu(state.sort, onSort, onRefresh)
+                SortMenu(state.sort, onSort, onRefresh, onDeleteWatched = if (state.kind == FileKind.Video) ({
+                    val watched = watchedVideos(state.current, watch)
+                    if (watched.isEmpty()) tell(context.getString(R.string.media_no_watched)) else confirmWatched = watched
+                }) else null)
             }
 
             if (state.kind == FileKind.Audio) {
@@ -725,6 +730,21 @@ internal fun MediaContent(
         )
     }
 
+    confirmWatched?.let { list ->
+        AlertDialog(
+            onDismissRequest = { confirmWatched = null },
+            icon = { Icon(Icons.Rounded.DeleteOutline, null, tint = cs.error) },
+            title = { Text(stringResource(R.string.media_delete_selected_title)) },
+            text = { Text(pluralStringResource(R.plurals.media_delete_watched_body, list.size, list.size, formatSize(list.sumOf { it.filesize }))) },
+            confirmButton = {
+                TextButton(onClick = { confirmWatched = null; onDelete(list.map { it.id }) }) {
+                    Text(stringResource(R.string.media_delete), color = cs.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmWatched = null }) { Text(stringResource(R.string.action_cancel)) } }
+        )
+    }
+
     confirm?.let { list ->
         AlertDialog(
             onDismissRequest = { confirm = null },
@@ -768,7 +788,7 @@ private fun PullableMessage(refreshing: Boolean, onRefresh: () -> Unit, content:
 }
 
 @Composable
-private fun SortMenu(sort: SortOrder, onSort: (SortOrder) -> Unit, onRefresh: () -> Unit) {
+private fun SortMenu(sort: SortOrder, onSort: (SortOrder) -> Unit, onRefresh: () -> Unit, onDeleteWatched: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.media_sort)) }
@@ -788,6 +808,12 @@ private fun SortMenu(sort: SortOrder, onSort: (SortOrder) -> Unit, onRefresh: ()
                 text = { Text(stringResource(R.string.media_refresh)) },
                 onClick = { open = false; onRefresh() }
             )
+            if (onDeleteWatched != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.media_delete_watched)) },
+                    onClick = { open = false; onDeleteWatched() }
+                )
+            }
         }
     }
 }

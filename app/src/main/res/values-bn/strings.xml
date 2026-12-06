@@ -1395,6 +1395,12 @@
     <string name="audio_err_not_mp4">এই ফাইলটি MP4 ভিডিও নয়, তাই এর অডিও সংরক্ষণ করা যাবে না।</string>
     <string name="set_import_local">ডাউনলোড ফোল্ডারের অন্য ফাইল দেখান</string>
     <string name="set_import_local_detail">আপনি নিজে ফোল্ডারে রাখা অডিও ও ভিডিও মিডিয়াতে দেখা যায়। ফাইল কখনো সরানো বা কপি করা হয় না।</string>
+    <string name="media_delete_watched">দেখা ভিডিও মুছুন</string>
+    <string name="media_no_watched">কোনো দেখা ভিডিও নেই</string>
+    <plurals name="media_delete_watched_body">
+        <item quantity="one">%1$dটি দেখা ভিডিও (%2$s) মুছবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।</item>
+        <item quantity="other">%1$dটি দেখা ভিডিও (%2$s) মুছবেন? এটি পূর্বাবস্থায় ফেরানো যাবে না।</item>
+    </plurals>
     <string name="media_refresh">রিফ্রেশ</string>
     <string name="media_play_all">সব চালান</string>
     <string name="media_play_all_hint">ভিডিও অডিও হিসেবে চলে</string>
