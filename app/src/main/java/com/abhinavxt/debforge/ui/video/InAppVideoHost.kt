@@ -452,7 +452,13 @@ private fun ActiveVideoHost(
             onAskMode = vm::askMode,
             onAskPlay = vm::askPlay,
             onAskDismiss = vm::askDismiss,
-            onPlayAsAudio = session::handOffToAudio,
+            // The video closes behind the hand-off and would leave the user on the screen it was opened from: open the full audio player.
+            onPlayAsAudio = {
+                if (session.canPlayAsAudio()) {
+                    session.handOffToAudio()
+                    com.abhinavxt.debforge.ui.home.NowPlayingRequest.expand.value = true
+                }
+            },
             onSubtitles = { session.controls.panel = Panel.SUBTITLES; session.controls.visible = true },
             onShare = { share(context, stateNow, request.uri, detailsNow) },
             onCast = actions::cast,
