@@ -89,6 +89,10 @@
     <string name="filter_shows">शो</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">अनदेखे</string>
+    <string name="filter_type_video">वीडियो</string>
+    <string name="filter_type_audio">ऑडियो</string>
+    <string name="filter_type_archives">आर्काइव</string>
+    <string name="filter_type_other">अन्य</string>
     <string name="filters_no_match">%1$s से कोई शीर्षक मेल नहीं खाता</string>
     <string name="action_delete_device">डिवाइस से मिटाएं</string>
     <string name="delete_device_title">इस डिवाइस से मिटाएं?</string>

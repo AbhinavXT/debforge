@@ -89,6 +89,10 @@
     <string name="filter_shows">Сериалы</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">Непросмотренные</string>
+    <string name="filter_type_video">Видео</string>
+    <string name="filter_type_audio">Аудио</string>
+    <string name="filter_type_archives">Архивы</string>
+    <string name="filter_type_other">Другое</string>
     <string name="filters_no_match">Нет названий для фильтров: %1$s</string>
     <string name="action_delete_device">Удалить с устройства</string>
     <string name="delete_device_title">Удалить с этого устройства?</string>

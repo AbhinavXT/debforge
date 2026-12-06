@@ -90,6 +90,10 @@
     <string name="filter_shows">Shows</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">Unwatched</string>
+    <string name="filter_type_video">Video</string>
+    <string name="filter_type_audio">Audio</string>
+    <string name="filter_type_archives">Archives</string>
+    <string name="filter_type_other">Other</string>
     <string name="filters_no_match">No titles match %1$s</string>
     <string name="action_delete_device">Delete from device</string>
     <string name="delete_device_title">Delete from this device?</string>

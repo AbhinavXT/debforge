@@ -89,6 +89,10 @@
     <string name="filter_shows">Serial</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">Belum ditonton</string>
+    <string name="filter_type_video">Video</string>
+    <string name="filter_type_audio">Audio</string>
+    <string name="filter_type_archives">Arsip</string>
+    <string name="filter_type_other">Lainnya</string>
     <string name="filters_no_match">Tidak ada judul yang cocok dengan %1$s</string>
     <string name="action_delete_device">Hapus dari perangkat</string>
     <string name="delete_device_title">Hapus dari perangkat ini?</string>

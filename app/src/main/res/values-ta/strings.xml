@@ -89,6 +89,10 @@
     <string name="filter_shows">தொடர்கள்</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">பார்க்காதவை</string>
+    <string name="filter_type_video">வீடியோ</string>
+    <string name="filter_type_audio">ஆடியோ</string>
+    <string name="filter_type_archives">காப்பகங்கள்</string>
+    <string name="filter_type_other">மற்றவை</string>
     <string name="filters_no_match">%1$s உடன் பொருந்தும் தலைப்புகள் இல்லை</string>
     <string name="action_delete_device">சாதனத்திலிருந்து நீக்கு</string>
     <string name="delete_device_title">இந்தச் சாதனத்திலிருந்து நீக்கவா?</string>

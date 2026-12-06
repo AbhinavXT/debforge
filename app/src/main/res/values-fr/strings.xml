@@ -89,6 +89,10 @@
     <string name="filter_shows">Séries</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">Non vus</string>
+    <string name="filter_type_video">Vidéo</string>
+    <string name="filter_type_audio">Audio</string>
+    <string name="filter_type_archives">Archives</string>
+    <string name="filter_type_other">Autres</string>
     <string name="filters_no_match">Aucun titre ne correspond à %1$s</string>
     <string name="action_delete_device">Supprimer de l\'appareil</string>
     <string name="delete_device_title">Supprimer de cet appareil ?</string>

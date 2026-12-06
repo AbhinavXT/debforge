@@ -89,6 +89,10 @@
     <string name="filter_shows">मालिका</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">न पाहिलेले</string>
+    <string name="filter_type_video">व्हिडिओ</string>
+    <string name="filter_type_audio">ऑडिओ</string>
+    <string name="filter_type_archives">आर्काइव्ह</string>
+    <string name="filter_type_other">इतर</string>
     <string name="filters_no_match">%1$s शी कोणतेही शीर्षक जुळत नाही</string>
     <string name="action_delete_device">डिव्हाइसवरून हटवा</string>
     <string name="delete_device_title">या डिव्हाइसवरून हटवायचे?</string>

@@ -89,6 +89,10 @@
     <string name="filter_shows">剧集</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">未观看</string>
+    <string name="filter_type_video">视频</string>
+    <string name="filter_type_audio">音频</string>
+    <string name="filter_type_archives">压缩包</string>
+    <string name="filter_type_other">其他</string>
     <string name="filters_no_match">没有符合 %1$s 的标题</string>
     <string name="action_delete_device">从设备中删除</string>
     <string name="delete_device_title">要从此设备中删除吗？</string>

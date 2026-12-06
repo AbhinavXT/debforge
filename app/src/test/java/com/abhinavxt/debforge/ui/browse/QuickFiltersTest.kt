@@ -63,4 +63,27 @@ class QuickFiltersTest {
         assertEquals(false, needsFillPage(true, true, false, false, 2))
         assertEquals(true, needsFillPage(true, true, true, false, 0))
     }
+
+    @Test fun fileTypeByExtension() {
+        assertEquals(QuickFilter.VIDEO, fileTypeOf("A.B.MKV"))
+        assertEquals(QuickFilter.AUDIO, fileTypeOf("song.flac"))
+        assertEquals(QuickFilter.ARCHIVES, fileTypeOf("pack.part.rar"))
+        assertEquals(QuickFilter.OTHER, fileTypeOf("notes.txt"))
+        assertEquals(QuickFilter.OTHER, fileTypeOf("noext"))
+    }
+
+    @Test fun typeChipsFilterAndWiden() {
+        val song = item("a.mp3")
+        val zip = item("b.zip")
+        val mixed = listOf(movie4k, song, zip, doc)
+        val p = mixed.associate { it.id to ReleaseNameParser.parse(it.filename) }
+        fun go(f: Set<QuickFilter>) = applyQuickFilters(mixed, p, f) { _, _ -> false }
+        assertEquals(listOf(movie4k), go(setOf(QuickFilter.VIDEO)))
+        assertEquals(listOf(song), go(setOf(QuickFilter.AUDIO)))
+        assertEquals(listOf(zip), go(setOf(QuickFilter.ARCHIVES)))
+        assertEquals(listOf(doc), go(setOf(QuickFilter.OTHER)))
+        assertEquals(listOf(movie4k, song), go(setOf(QuickFilter.VIDEO, QuickFilter.AUDIO)))
+        assertEquals(listOf(movie4k), go(setOf(QuickFilter.VIDEO, MOVIES, UHD)))
+        assertEquals(emptyList<DownloadItem>(), go(setOf(QuickFilter.AUDIO, MOVIES)))
+    }
 }

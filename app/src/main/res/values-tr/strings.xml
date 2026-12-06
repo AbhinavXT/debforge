@@ -89,6 +89,10 @@
     <string name="filter_shows">Diziler</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">İzlenmeyenler</string>
+    <string name="filter_type_video">Video</string>
+    <string name="filter_type_audio">Ses</string>
+    <string name="filter_type_archives">Arşivler</string>
+    <string name="filter_type_other">Diğer</string>
     <string name="filters_no_match">%1$s ile eşleşen başlık yok</string>
     <string name="action_delete_device">Cihazdan sil</string>
     <string name="delete_device_title">Bu cihazdan silinsin mi?</string>

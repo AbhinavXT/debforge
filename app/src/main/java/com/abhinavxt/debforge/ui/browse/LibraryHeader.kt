@@ -320,6 +320,10 @@ internal fun QuickFilter.label(): String = stringResource(
         QuickFilter.SHOWS -> R.string.filter_shows
         QuickFilter.UHD -> R.string.filter_4k
         QuickFilter.UNWATCHED -> R.string.filter_unwatched
+        QuickFilter.VIDEO -> R.string.filter_type_video
+        QuickFilter.AUDIO -> R.string.filter_type_audio
+        QuickFilter.ARCHIVES -> R.string.filter_type_archives
+        QuickFilter.OTHER -> R.string.filter_type_other
     }
 )
 

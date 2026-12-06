@@ -89,6 +89,10 @@
     <string name="filter_shows">సిరీస్</string>
     <string name="filter_4k">4K</string>
     <string name="filter_unwatched">చూడనివి</string>
+    <string name="filter_type_video">వీడియో</string>
+    <string name="filter_type_audio">ఆడియో</string>
+    <string name="filter_type_archives">ఆర్కైవ్‌లు</string>
+    <string name="filter_type_other">ఇతరాలు</string>
     <string name="filters_no_match">%1$sకి సరిపోయే శీర్షికలు లేవు</string>
     <string name="action_delete_device">పరికరం నుండి తొలగించు</string>
     <string name="delete_device_title">ఈ పరికరం నుండి తొలగించాలా?</string>
