@@ -771,28 +771,30 @@ private fun ResultRow(
                     Text(stringResource(R.string.yt_streaming), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 2.dp))
                 }
-            }
-            if (video) IconButton(
-                onClick = { onDownload(r) },
-                modifier = Modifier.focusRequester(downloadFocus).focusProperties { left = if (channelUrl != null) channelFocus else rowFocus; right = if (video) queueFocus else edge }
-                    .focusRing(downloadSource, CircleShape),
-                interactionSource = downloadSource
-            ) {
-                Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.sheet_download_cd, r.title))
-            }
-            if (video) IconButton(
-                onClick = { onAddToQueue(r) },
-                modifier = Modifier.focusRequester(queueFocus).focusProperties { left = downloadFocus; right = if (canAdd) addFocus else edge }.focusRing(queueSource, CircleShape),
-                interactionSource = queueSource
-            ) {
-                Icon(Icons.Rounded.QueueMusic, contentDescription = stringResource(R.string.yt_add_to_queue_cd))
-            }
-            if (canAdd) IconButton(
-                onClick = { addToPlaylist?.invoke(addRequest!!) },
-                modifier = Modifier.focusRequester(addFocus).focusProperties { left = queueFocus; right = edge }.focusRing(addSource, CircleShape),
-                interactionSource = addSource
-            ) {
-                Icon(Icons.Rounded.PlaylistAdd, contentDescription = stringResource(R.string.media_add_to_playlist))
+                if (video) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    if (video) IconButton(
+                        onClick = { onDownload(r) },
+                        modifier = Modifier.size(40.dp).focusRequester(downloadFocus).focusProperties { left = if (channelUrl != null) channelFocus else rowFocus; right = if (video) queueFocus else edge }
+                            .focusRing(downloadSource, CircleShape),
+                        interactionSource = downloadSource
+                    ) {
+                        Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.sheet_download_cd, r.title))
+                    }
+                    if (video) IconButton(
+                        onClick = { onAddToQueue(r) },
+                        modifier = Modifier.size(40.dp).focusRequester(queueFocus).focusProperties { left = downloadFocus; right = if (canAdd) addFocus else edge }.focusRing(queueSource, CircleShape),
+                        interactionSource = queueSource
+                    ) {
+                        Icon(Icons.Rounded.QueueMusic, contentDescription = stringResource(R.string.yt_add_to_queue_cd))
+                    }
+                    if (canAdd) IconButton(
+                        onClick = { addToPlaylist?.invoke(addRequest!!) },
+                        modifier = Modifier.size(40.dp).focusRequester(addFocus).focusProperties { left = queueFocus; right = edge }.focusRing(addSource, CircleShape),
+                        interactionSource = addSource
+                    ) {
+                        Icon(Icons.Rounded.PlaylistAdd, contentDescription = stringResource(R.string.media_add_to_playlist))
+                }
+                }
             }
         }
     }
