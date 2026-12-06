@@ -431,7 +431,7 @@ private fun ActiveVideoHost(
     val watchActions = remember {
         WatchActions(
             onChannel = { name, url -> launcher.dispatch(VideoModeEvent.Minimise); onChannel(name, url) },
-            onSeek = { ms -> session.player?.seekTo(ms) },
+            onSeek = { ms -> session.player?.let { it.seekTo(ms); it.play() } },
             onToggleFollow = { watchVm.toggleFollow { Toast.makeText(context, R.string.yt_follow_failed, Toast.LENGTH_LONG).show() } },
             // The page keeps the playing video's details under the loading state, so a failure can go back to them.
             onOpenRelated = { r -> vm.playRelated(r, loading = { watchVm.setLoading(true) }, failed = { watchVm.setLoading(false) }) },

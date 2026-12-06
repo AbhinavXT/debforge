@@ -80,6 +80,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -157,6 +158,9 @@ interface ControlsActions {
     fun setAudioDelay(ms: Long)
     fun setNightMode(on: Boolean)
     fun setStats(on: Boolean)
+    /** The public link to share for what plays now (null = nothing safe to share; More hides Share). */
+    fun shareLink(): String? = null
+    fun share() {}
     /** Video on the CPU instead of the chip (reloads at the same second). */
     fun setSoftwareDecoding(on: Boolean)
     /** Jump to a chapter. */
@@ -1178,6 +1182,11 @@ private fun MorePanel(state: ControlsState, actions: ControlsActions) {
             // The rotate button became "exit full screen" here: turning the picture by hand lives on in More.
             item {
                 MoreRow(Icons.Rounded.ScreenRotation, stringResource(R.string.player_rotate)) { state.panel = null; actions.rotateScreen() }
+            }
+        }
+        if (actions.shareLink() != null) {
+            item {
+                MoreRow(Icons.Rounded.Share, stringResource(R.string.action_share)) { actions.share() }
             }
         }
         item {

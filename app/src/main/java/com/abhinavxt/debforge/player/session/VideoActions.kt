@@ -112,6 +112,16 @@ class VideoActions internal constructor(private val s: VideoSession) : ControlsA
     override fun setSoftwareDecoding(on: Boolean) = s.setSoftwareDecoding(on, save = true)
     override fun playAsAudio() = s.handOffToAudio()
 
+    override fun shareLink(): String? {
+        s.youtube?.let { return com.abhinavxt.debforge.domain.ShareLinks.youtube(it.videoId, player?.currentPosition ?: 0L) }
+        val id = s.identity ?: return null
+        return com.abhinavxt.debforge.domain.ShareLinks.original(id.provider, id.sourceRef)
+    }
+
+    override fun share() {
+        shareLink()?.let { com.abhinavxt.debforge.ui.shareText(s.context, it) }
+    }
+
     override fun qualityValue() = s.youtube?.let { "${it.height}p" } ?: s.streamQualityLabel()
 
     private var qualityJob: kotlinx.coroutines.Job? = null

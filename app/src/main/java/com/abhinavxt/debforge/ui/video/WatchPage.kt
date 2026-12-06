@@ -27,6 +27,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
+import com.abhinavxt.debforge.domain.findLinks
 import com.abhinavxt.debforge.domain.findTimestamps
 import com.abhinavxt.debforge.ui.youtube.durationText
 import androidx.compose.foundation.clickable
@@ -239,6 +240,7 @@ private fun DescriptionBox(text: String, durationSec: Long, onSeek: (Long) -> Un
             val styled = remember(text, durationSec, linkStyle) {
                 buildAnnotatedString {
                     append(text)
+                    findLinks(text).forEach { l -> addLink(LinkAnnotation.Url(l.url, linkStyle), l.start, l.end) }
                     findTimestamps(text, durationSec).forEach { t ->
                         addLink(LinkAnnotation.Clickable("ts", linkStyle) { onSeek(t.seconds * 1000) }, t.start, t.end)
                     }

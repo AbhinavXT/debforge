@@ -33,4 +33,17 @@ class TimestampsTest {
     @Test fun missingZeroIsNotAList() = assertTrue(descriptionChapters("0:05 a\n1:00 b\n2:00 c").isEmpty())
     @Test fun fewerThanThree() = assertTrue(descriptionChapters("0:00 a\n1:00 b").isEmpty())
     @Test fun nonAscending() = assertTrue(descriptionChapters("0:00 a\n2:00 b\n1:00 c").isEmpty())
+
+    @Test fun insideWordIgnored() = assertTrue(findTimestamps("v1:23 abc").isEmpty())
+    @Test fun threeDigitSecondsIgnored() = assertTrue(findTimestamps("12:345").isEmpty())
+    @Test fun bracketedTime() = assertEquals(628L, findTimestamps("[10:28] intro").single().seconds)
+    @Test fun hoursMinutesSeconds() = assertEquals(3723L, findTimestamps("at 01:02:03.").single().seconds)
+    @Test fun linksTrimPunctuation() {
+        val t = "see https://a.com/x, and (https://b.org/y). end"
+        assertEquals(listOf("https://a.com/x", "https://b.org/y"), findLinks(t).map { it.url })
+    }
+    @Test fun linkRange() {
+        val l = findLinks("go https://a.com/x.").single()
+        assertEquals("https://a.com/x", "go https://a.com/x.".substring(l.start, l.end))
+    }
 }

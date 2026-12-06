@@ -26,6 +26,17 @@ fun findTimestamps(text: String, durationSec: Long = 0): List<Timestamp> {
     }.toList()
 }
 
+/** A web address found in a text: [start] until [end] (exclusive), trailing punctuation left out. */
+data class TextLink(val start: Int, val end: Int, val url: String)
+
+/** The http(s) addresses in [text], for tapping. A closing bracket or sentence punctuation after one is not part of it. */
+fun findLinks(text: String): List<TextLink> = URL.findAll(text).mapNotNull { m ->
+    var value = m.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '\'', '"', '>')
+    // Keep a ")" that closes a "(" inside the address (wiki pages).
+    if (value.count { it == '(' } > value.count { it == ')' } && m.value.length > value.length) value = m.value.take(value.length + 1)
+    if (value.length <= "https://".length) null else TextLink(m.range.first, m.range.first + value.length, value)
+}.toList()
+
 /**
  * Chapters a description declares the way YouTube reads them: lines "time title", the first at 0:00, at least three,
  * strictly ascending. Anything else is not a chapter list (empty).
