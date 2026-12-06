@@ -224,7 +224,10 @@ private fun WatchHeader(state: VideoUiState, details: WatchDetails, actions: Wat
     }
 }
 
+private const val MAX_TIME_CHIPS = 12
+
 /** The video's description: three lines, tap to open it all (and again to fold it). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun DescriptionBox(text: String, durationSec: Long, onSeek: (Long) -> Unit) {
     var open by rememberSaveable(text) { mutableStateOf(false) }
@@ -236,11 +239,15 @@ private fun DescriptionBox(text: String, durationSec: Long, onSeek: (Long) -> Un
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
             val linkStyle = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
-            val styled = remember(text, durationSec, linkStyle) {
+            val styled = remember(text, durationSec, linkStyle, uriHandler) {
                 buildAnnotatedString {
                     append(text)
-                    findLinks(text).forEach { l -> addLink(LinkAnnotation.Url(l.url, linkStyle), l.start, l.end) }
+                    findLinks(text).forEach { l -> addLink(LinkAnnotation.Clickable(l.url, linkStyle) {
+                        // No browser (some TVs): nothing happens instead of a crash.
+                        runCatching { uriHandler.openUri(l.url) }
+                    }, l.start, l.end) }
                     findTimestamps(text, durationSec).forEach { t ->
                         addLink(LinkAnnotation.Clickable("ts", linkStyle) { onSeek(t.seconds * 1000) }, t.start, t.end)
                     }
@@ -250,6 +257,18 @@ private fun DescriptionBox(text: String, durationSec: Long, onSeek: (Long) -> Un
                 styled, style = MaterialTheme.typography.bodyMedium,
                 maxLines = if (open) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
             )
+            // Text links can't take D-pad focus: the times of an opened description are also buttons.
+            val times = remember(text, durationSec) { findTimestamps(text, durationSec).distinctBy { it.seconds }.take(MAX_TIME_CHIPS) }
+            if (open && times.isNotEmpty()) {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    times.forEach { t ->
+                        androidx.compose.material3.AssistChip(
+                            onClick = { onSeek(t.seconds * 1000) },
+                            label = { Text(text.substring(t.start, t.end).trim('[', ']', '(', ')')) },
+                        )
+                    }
+                }
+            }
         }
     }
 }

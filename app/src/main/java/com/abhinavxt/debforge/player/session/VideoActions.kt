@@ -115,7 +115,7 @@ class VideoActions internal constructor(private val s: VideoSession) : ControlsA
     override fun shareLink(): String? {
         s.youtube?.let { return com.abhinavxt.debforge.domain.ShareLinks.youtube(it.videoId, player?.currentPosition ?: 0L) }
         val id = s.identity ?: return null
-        return com.abhinavxt.debforge.domain.ShareLinks.original(id.provider, id.sourceRef)
+        return com.abhinavxt.debforge.domain.ShareLinks.original(id.provider, id.sourceRef, player?.currentPosition ?: 0L)
     }
 
     override fun share() {

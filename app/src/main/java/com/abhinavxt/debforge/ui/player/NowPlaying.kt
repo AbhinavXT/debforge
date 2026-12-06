@@ -238,21 +238,21 @@ fun NowPlaying(
                             val canSave = onSaveQueue != null && state.queue.any { it.youtube != null || !it.isRemoteStream }
                             val mx = remember { MutableInteractionSource() }
                             val context = LocalContext.current
-                            val shareLink = com.abhinavxt.debforge.domain.ShareLinks.audio(
-                                track.videoId, track.uri.toString().takeIf { track.isRemoteStream }, state.positionMs
-                            )
+                            // Whether there is a link at all does not depend on the position; the link is made on the tap.
+                            val canShare = com.abhinavxt.debforge.domain.ShareLinks.audio(
+                                track.videoId, track.uri.toString().takeIf { track.isRemoteStream }, 0
+                            ) != null
                             Box {
                                 IconButton({ menu = true }, Modifier.size(48.dp).focusRing(mx, CircleShape), interactionSource = mx) {
                                     Icon(Icons.Rounded.MoreVert, stringResource(R.string.player_more))
                                 }
                                 DropdownMenu(menu, { menu = false }) {
                                     if (canSave) DropdownMenuItem({ Text(stringResource(R.string.queue_save_playlist)) }, { menu = false; naming = true })
-                                    if (shareLink != null) DropdownMenuItem({ Text(stringResource(R.string.action_share)) }, {
+                                    if (canShare) DropdownMenuItem({ Text(stringResource(R.string.action_share)) }, {
                                         menu = false
-                                        // The time is read now, not when the menu opened.
-                                        com.abhinavxt.debforge.ui.shareText(context, com.abhinavxt.debforge.domain.ShareLinks.audio(
+                                        com.abhinavxt.debforge.domain.ShareLinks.audio(
                                             track.videoId, track.uri.toString().takeIf { track.isRemoteStream }, state.positionMs
-                                        ) ?: shareLink)
+                                        )?.let { com.abhinavxt.debforge.ui.shareText(context, it) }
                                     })
                                     DropdownMenuItem({ Text(stringResource(R.string.eq_title)) }, { menu = false; eqOpen = true })
                                 }
