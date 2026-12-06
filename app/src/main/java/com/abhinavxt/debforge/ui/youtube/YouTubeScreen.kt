@@ -167,6 +167,12 @@ internal val LocalDiscoverTopBar = androidx.compose.runtime.staticCompositionLoc
 const val SEG_PODCASTS = 1
 const val SEG_WEB = 2
 
+/** The segment to restore when a channel page closes: the one remembered when it opened, else the one showing now. */
+internal fun segmentAfterChannel(remembered: Int?, current: Int): Int = remembered ?: current
+
+/** The segment to remember as a channel opens: a channel opened from a channel keeps the first one. */
+internal fun segmentBeforeChannel(remembered: Int?, current: Int): Int = remembered ?: current
+
 @Composable
 fun YouTubeScreen(
     onOpenDownloads: () -> Unit,

@@ -328,6 +328,10 @@ class YouTubeViewModel @Inject constructor(
     /** Emits the tab a channel page was opened from (another tab) once Back leaves that page: the shell returns there. */
     val returnTo = _returnTo.receiveAsFlow()
 
+    private val _channelClosed = Channel<Unit>(Channel.BUFFERED)
+    /** Emits when Back leaves the last open channel page, so the shell can restore the Discover segment it was opened from. */
+    val channelClosed = _channelClosed.receiveAsFlow()
+
     fun submit(text: String) = run(text, record = true)
 
     /** [record]: a word search is added to the recent searches (not when restoring after process death). */
@@ -685,6 +689,7 @@ class YouTubeViewModel @Inject constructor(
             channel = back?.channel
             nextPage = back?.next
             nav.origin?.let { _returnTo.trySend(it) }
+            if (channel == null) _channelClosed.trySend(Unit)
             if (back != null) {
                 resultsList = back.list
                 fromResults = back.fromResults

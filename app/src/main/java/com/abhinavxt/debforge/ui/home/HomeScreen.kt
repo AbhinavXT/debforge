@@ -99,6 +99,8 @@ import com.abhinavxt.debforge.ui.browser.BrowserScreen
 import com.abhinavxt.debforge.ui.browser.BrowserViewModel
 import com.abhinavxt.debforge.ui.youtube.SEG_WEB
 import com.abhinavxt.debforge.ui.youtube.SEG_YOUTUBE
+import com.abhinavxt.debforge.ui.youtube.segmentAfterChannel
+import com.abhinavxt.debforge.ui.youtube.segmentBeforeChannel
 import androidx.compose.runtime.mutableIntStateOf
 import com.abhinavxt.debforge.ui.search.SearchScreen
 import com.abhinavxt.debforge.ui.settings.SettingsScreen
@@ -400,6 +402,14 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
     var discoverSegment by rememberSaveable {
         mutableIntStateOf(if (TabConfig.opensWeb(TabConfig.startTab(prefs.storedStart, signedIn), prefs.bar)) SEG_WEB else SEG_YOUTUBE)
     }
+    // The segment showing when a channel page opened (-1: none), restored when Back closes it.
+    var channelFromSegment by rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(Unit) {
+        youtubeViewModel.channelClosed.collect {
+            if (channelFromSegment >= 0) discoverSegment = segmentAfterChannel(channelFromSegment, discoverSegment)
+            channelFromSegment = -1
+        }
+    }
     // A channel name tapped outside the YouTube tab (the audio player): minimise the full player and show the channel page there.
     // Refused (with a toast) while a playlist download runs on the YouTube tab. Back from the page returns to the tab it was opened from.
     val msgChannelBusy = stringResource(R.string.yt_channel_busy)
@@ -407,6 +417,7 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
         val origin = navController.currentDestination?.route?.takeIf { it != HomeTab.YouTube.route }
         if (youtubeViewModel.openChannel(name, url, origin)) {
             nowPlaying = false
+            channelFromSegment = segmentBeforeChannel(channelFromSegment.takeIf { it >= 0 }, discoverSegment)
             discoverSegment = SEG_YOUTUBE // the channel page is on the YouTube segment, not Podcasts or Web
             go(HomeTab.YouTube)
         } else android.widget.Toast.makeText(homeContext, msgChannelBusy, android.widget.Toast.LENGTH_SHORT).show()
