@@ -1,0 +1,9 @@
+• Share from the video and audio players
+• Swipe to remove and drag to reorder in Up next; chapters in the audio player
+• Add to queue from YouTube results and downloaded audio
+• Podcasts: speed and intro/outro skip per show; voice boost
+• Sync between devices through a folder
+• Extract .rar and .7z
+• Library file type filters; delete watched videos
+• Found subtitles wait in the subtitle menu
+• Fixes: channel link in the audio player, misleading age-restricted error
