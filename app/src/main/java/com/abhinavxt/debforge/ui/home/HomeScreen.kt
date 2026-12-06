@@ -401,14 +401,15 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
         mutableIntStateOf(if (TabConfig.opensWeb(TabConfig.startTab(prefs.storedStart, signedIn), prefs.bar)) SEG_WEB else SEG_YOUTUBE)
     }
     // A channel name tapped outside the YouTube tab (the audio player): minimise the full player and show the channel page there.
-    // Ignored while a playlist download runs on the YouTube tab. Back from the page returns to the tab it was opened from.
+    // Refused (with a toast) while a playlist download runs on the YouTube tab. Back from the page returns to the tab it was opened from.
+    val msgChannelBusy = stringResource(R.string.yt_channel_busy)
     val openChannel: (String, String) -> Unit = { name, url ->
         val origin = navController.currentDestination?.route?.takeIf { it != HomeTab.YouTube.route }
         if (youtubeViewModel.openChannel(name, url, origin)) {
             nowPlaying = false
             discoverSegment = SEG_YOUTUBE // the channel page is on the YouTube segment, not Podcasts or Web
             go(HomeTab.YouTube)
-        }
+        } else android.widget.Toast.makeText(homeContext, msgChannelBusy, android.widget.Toast.LENGTH_SHORT).show()
     }
     val startTab = HomeTab.of(startRoute) ?: HomeTab.Browse
     // Read inside the movable content below, which is built once.

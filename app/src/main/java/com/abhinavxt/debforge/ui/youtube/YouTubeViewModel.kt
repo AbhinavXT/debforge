@@ -466,7 +466,7 @@ class YouTubeViewModel @Inject constructor(
         val cur = _ui.value
         if (cur is YouTubeUi.Playlist && cur.progress != null) return false
         if (cur is YouTubeUi.Results && cur.channelUrl == url) { // already there: Back should still return to the tab it was opened from
-            if (origin != null) channel = channel?.let { ChannelNav(it.name, it.url, it.back, origin) }
+            channel = channel?.let { ChannelNav(it.name, it.url, it.back, origin) }
             return true
         }
         job?.cancel()

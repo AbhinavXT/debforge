@@ -995,6 +995,7 @@
     <string name="yt_empty_body">YouTube\'da arayın veya bağlantı yapıştırın, kaliteyi seçin, cihazınıza insin.</string>
     <string name="yt_trending">Trend müzikler</string>
     <string name="yt_open_channel">%1$s kanalını aç</string>
+    <string name="yt_channel_busy">Bu kanalı açmak için oynatma listesi indirmesini iptal edin.</string>
     <string name="yt_no_results_title">Sonuç yok</string>
     <string name="yt_no_results_body">\"%1$s\" için sonuç bulunamadı. Başka sözcükler deneyin.</string>
     <string name="yt_loading">Video yükleniyor</string>
