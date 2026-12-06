@@ -383,6 +383,8 @@ class AudioPlayer @Inject constructor(
     private var currentShow: ShowNow? = null
     private var showGen = 0
     private var outroFiredId: String? = null
+    /** Position at the previous outro tick of the current item (-1 = none yet). */
+    private var outroLastPos = -1L
     /** The user's own speed: what they last set outside a show's own speed, restored when a non-show item starts. */
     private var baseSpeed = 1f
 
@@ -426,8 +428,10 @@ class AudioPlayer @Inject constructor(
     }
 
     /** A new current item: a followed show's episode gets its show's speed and intro skip, anything else the user's speed. */
-    private fun onItemStart(mediaId: String?) {
+    private fun onItemStart(mediaId: String?, repeat: Boolean = false) {
         outroFiredId = null
+        outroLastPos = -1L
+        currentShow = null
         val track = tracks.firstOrNull { it.id == mediaId }
         val gen = ++showGen
         if (mediaId == null || track == null || track.youtube != null || !track.resumeId.startsWith("direct:")) {
@@ -444,7 +448,7 @@ class AudioPlayer @Inject constructor(
             val speed = speedAtItemStart(prefs, baseSpeed)
             if (p.playbackParameters.speed != speed) p.setPlaybackSpeed(speed)
             queueChanged.value++
-            if (prefs == null || prefs.introSec <= 0) return@launch
+            if (repeat || prefs == null || prefs.introSec <= 0) return@launch // a repeat-one loop skips the intro only the first time
             // The length decides whether intro and outro fit, so wait for it (a stream knows it only once prepared).
             var waited = 0
             while (p.duration == C.TIME_UNSET && waited < 15_000) {
@@ -465,7 +469,10 @@ class AudioPlayer @Inject constructor(
         if (restoredPending || p.playbackState != Player.STATE_READY || outroFiredId == show.itemId) return
         if (p.currentMediaItem?.mediaId != show.itemId) return
         val dur = p.duration.takeIf { it != C.TIME_UNSET } ?: return
-        if (!inOutro(show.prefs, p.currentPosition, dur)) return
+        val pos = p.currentPosition
+        val last = outroLastPos
+        outroLastPos = pos
+        if (!outroCrossed(show.prefs, last, pos, dur)) return
         outroFiredId = show.itemId
         // A following item takes the normal auto-advance path (which records it as finished); the last one ends here.
         if (!p.hasNextMediaItem()) recordHistory(p, index, dur, ended = true)
@@ -533,7 +540,7 @@ class AudioPlayer @Inject constructor(
             val sameItem = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem?.mediaId == lastTransitionId
             lastTransitionId = mediaItem?.mediaId
             if (replacing || sameItem) return
-            onItemStart(mediaItem?.mediaId)
+            onItemStart(mediaItem?.mediaId, reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
             // Already playing through a change (auto-advance, repeat-one, a skip); a paused skip counts when play starts.
             if (player?.isPlaying == true) noteStart(mediaItem?.mediaId, reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
             else lastStartId = null // moved to another item while paused: playing it later is a new play
@@ -1733,7 +1740,7 @@ class AudioPlayer @Inject constructor(
     private fun currentSnapshot(p: ExoPlayer): Snapshot? {
         if (tracks.isEmpty()) return null
         val queue = QueueSnapshot(
-            tracks.map { it.toSaved() }, p.shuffleModeEnabled, repeatFromPlayerMode(p.repeatMode), p.playbackParameters.speed,
+            tracks.map { it.toSaved() }, p.shuffleModeEnabled, repeatFromPlayerMode(p.repeatMode), baseSpeed, // not a show's own speed
             shuffleOrder = if (p.shuffleModeEnabled) shuffleOrderOf(p) else null
         )
         val position = SavedPosition(tracks.getOrNull(p.currentMediaItemIndex)?.id, p.currentPosition, currentDurationMs(p))

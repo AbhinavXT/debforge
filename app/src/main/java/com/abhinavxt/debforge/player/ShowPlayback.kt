@@ -26,3 +26,14 @@ fun introSeekMs(show: ShowPrefs?, positionMs: Long, durationMs: Long): Long? {
 fun inOutro(show: ShowPrefs?, positionMs: Long, durationMs: Long): Boolean =
     show != null && show.outroSec > 0 && durationMs > 0 && skipsApply(show, durationMs) &&
         positionMs >= durationMs - show.outroSec * 1000L
+
+/** The longest step between two ticks that still counts as playing on (a bigger jump is a seek). */
+const val OUTRO_MAX_STEP_MS = 1_500L
+
+/**
+ * Whether playback has just run into the outro: the previous tick ([lastMs], -1 = none) was before it and the step to
+ * [positionMs] is small. An episode opened inside its outro, or a seek into it, does not skip.
+ */
+fun outroCrossed(show: ShowPrefs?, lastMs: Long, positionMs: Long, durationMs: Long): Boolean =
+    show != null && lastMs >= 0 && !inOutro(show, lastMs, durationMs) && inOutro(show, positionMs, durationMs) &&
+        positionMs - lastMs in 0..OUTRO_MAX_STEP_MS
