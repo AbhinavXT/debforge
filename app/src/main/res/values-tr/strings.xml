@@ -1524,4 +1524,11 @@
     <string name="queue_saved">Kuyruk %1$s listesine kaydedildi</string>
     <string name="queue_saved_skipped">Kuyruk %1$s listesine kaydedildi (%2$d atlandı)</string>
     <string name="queue_save_failed">Kuyruk kaydedilemedi</string>
+    <string name="pod_speed">Oynatma hızı</string>
+    <string name="pod_speed_default">Varsayılan</string>
+    <string name="pod_skip_intro">Girişi atla</string>
+    <string name="pod_skip_outro">Sonu atla</string>
+    <string name="pod_skip_sec">%1$d sn</string>
+    <string name="set_voice_boost">Ses güçlendirme</string>
+    <string name="set_voice_boost_detail">Konuşma aralığını yükselterek sesleri daha anlaşılır yapar. Ekolayzırla birlikte çalışır.</string>
 </resources>

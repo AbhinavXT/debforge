@@ -1660,4 +1660,11 @@
     <string name="queue_saved">Очередь сохранена в %1$s</string>
     <string name="queue_saved_skipped">Очередь сохранена в %1$s (пропущено: %2$d)</string>
     <string name="queue_save_failed">Не удалось сохранить очередь</string>
+    <string name="pod_speed">Скорость воспроизведения</string>
+    <string name="pod_speed_default">По умолчанию</string>
+    <string name="pod_skip_intro">Пропуск вступления</string>
+    <string name="pod_skip_outro">Пропуск концовки</string>
+    <string name="pod_skip_sec">%1$d с</string>
+    <string name="set_voice_boost">Усиление голоса</string>
+    <string name="set_voice_boost_detail">Усиливает диапазон голоса, чтобы речь была разборчивее. Работает вместе с эквалайзером.</string>
 </resources>

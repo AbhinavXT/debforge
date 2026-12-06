@@ -1524,4 +1524,11 @@
     <string name="queue_saved">रांग %1$s मध्ये जतन केली</string>
     <string name="queue_saved_skipped">रांग %1$s मध्ये जतन केली (%2$d वगळले)</string>
     <string name="queue_save_failed">रांग जतन करता आली नाही</string>
+    <string name="pod_speed">प्लेबॅक गती</string>
+    <string name="pod_speed_default">डीफॉल्ट</string>
+    <string name="pod_skip_intro">इंट्रो वगळा</string>
+    <string name="pod_skip_outro">आउट्रो वगळा</string>
+    <string name="pod_skip_sec">%1$d से.</string>
+    <string name="set_voice_boost">व्हॉइस बूस्ट</string>
+    <string name="set_voice_boost_detail">आवाजाची रेंज वाढवून बोलणे अधिक स्पष्ट करते. इक्वेलायझरसह काम करते.</string>
 </resources>

@@ -1524,4 +1524,11 @@
     <string name="queue_saved">வரிசை %1$s இல் சேமிக்கப்பட்டது</string>
     <string name="queue_saved_skipped">வரிசை %1$s இல் சேமிக்கப்பட்டது (%2$d தவிர்க்கப்பட்டது)</string>
     <string name="queue_save_failed">வரிசையை சேமிக்க முடியவில்லை</string>
+    <string name="pod_speed">இயக்க வேகம்</string>
+    <string name="pod_speed_default">இயல்புநிலை</string>
+    <string name="pod_skip_intro">அறிமுகத்தைத் தவிர்</string>
+    <string name="pod_skip_outro">முடிவைத் தவிர்</string>
+    <string name="pod_skip_sec">%1$d வி</string>
+    <string name="set_voice_boost">குரல் பூஸ்ட்</string>
+    <string name="set_voice_boost_detail">குரலின் அலைவரிசையை உயர்த்தி பேச்சை தெளிவாக்குகிறது. ஈக்வலைசருடன் செயல்படும்.</string>
 </resources>

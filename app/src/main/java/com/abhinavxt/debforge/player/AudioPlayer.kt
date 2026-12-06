@@ -335,7 +335,8 @@ class AudioPlayer @Inject constructor(
     private val history: PlayHistory,
     private val sponsorSegments: SponsorSegmentRepository,
     private val settings: com.abhinavxt.debforge.data.prefs.SettingsStore,
-    private val podcastPlayed: com.abhinavxt.debforge.data.podcast.PodcastPlayed
+    private val podcastPlayed: com.abhinavxt.debforge.data.podcast.PodcastPlayed,
+    private val showResolver: com.abhinavxt.debforge.data.podcast.ShowResolver
 ) {
 
     private val _state = MutableStateFlow(AudioState())
@@ -373,6 +374,17 @@ class AudioPlayer @Inject constructor(
     /** "Even out volume": compression on the player's audio session, re-attached when the session changes. */
     private var evenOut = false
     private var evenOutEffect: NightMode? = null
+    /** "Voice boost": speech-range lift in the same effect as [evenOut]; it sits next to the equalizer's effect, so both apply. */
+    private var voiceBoost = false
+
+    /** Per-show playback settings by feed url, and the one of the current item (null prefs: not a followed show's episode). */
+    private var showPrefs: Map<String, com.abhinavxt.debforge.data.podcast.ShowPrefs> = emptyMap()
+    private class ShowNow(val itemId: String, val prefs: com.abhinavxt.debforge.data.podcast.ShowPrefs?)
+    private var currentShow: ShowNow? = null
+    private var showGen = 0
+    private var outroFiredId: String? = null
+    /** The user's own speed: what they last set outside a show's own speed, restored when a non-show item starts. */
+    private var baseSpeed = 1f
 
     /** Equalizer + bass boost: same attach/re-attach on the audio session. */
     private var eqSettings = EqSettings()
@@ -410,7 +422,54 @@ class AudioPlayer @Inject constructor(
         evenOutEffect?.release()
         evenOutEffect = null
         val id = player?.audioSessionId ?: return
-        if (evenOut && id != C.AUDIO_SESSION_ID_UNSET) evenOutEffect = NightMode.attach(id)
+        if ((evenOut || voiceBoost) && id != C.AUDIO_SESSION_ID_UNSET) evenOutEffect = NightMode.attach(id, evenOut, voiceBoost)
+    }
+
+    /** A new current item: a followed show's episode gets its show's speed and intro skip, anything else the user's speed. */
+    private fun onItemStart(mediaId: String?) {
+        outroFiredId = null
+        val track = tracks.firstOrNull { it.id == mediaId }
+        val gen = ++showGen
+        if (mediaId == null || track == null || track.youtube != null || !track.resumeId.startsWith("direct:")) {
+            currentShow = null
+            player?.let { if (it.playbackParameters.speed != baseSpeed) it.setPlaybackSpeed(baseSpeed) }
+            return
+        }
+        scope.launch {
+            val feed = showResolver.feedUrlOf(track.resumeId)
+            val p = player ?: return@launch
+            if (gen != showGen || p.currentMediaItem?.mediaId != mediaId) return@launch
+            val prefs = feed?.let { showPrefs[it] }
+            currentShow = ShowNow(mediaId, prefs)
+            val speed = speedAtItemStart(prefs, baseSpeed)
+            if (p.playbackParameters.speed != speed) p.setPlaybackSpeed(speed)
+            queueChanged.value++
+            if (prefs == null || prefs.introSec <= 0) return@launch
+            // The length decides whether intro and outro fit, so wait for it (a stream knows it only once prepared).
+            var waited = 0
+            while (p.duration == C.TIME_UNSET && waited < 15_000) {
+                delay(200); waited += 200
+                if (gen != showGen || player !== p) return@launch
+            }
+            if (resumeFor(track.resumeId) > 0) return@launch // resuming: applyResume decides the position
+            val at = introSeekMs(prefs, p.currentPosition, p.duration.takeIf { it != C.TIME_UNSET } ?: 0L) ?: return@launch
+            p.seekTo(at)
+        }
+    }
+
+    /** Ends the current show episode when it reaches its outro: as if it had finished, so the next item follows. */
+    private fun outroTick() {
+        val p = player ?: return
+        val show = currentShow?.takeIf { it.prefs != null && it.prefs.outroSec > 0 } ?: return
+        val index = p.currentMediaItemIndex
+        if (restoredPending || p.playbackState != Player.STATE_READY || outroFiredId == show.itemId) return
+        if (p.currentMediaItem?.mediaId != show.itemId) return
+        val dur = p.duration.takeIf { it != C.TIME_UNSET } ?: return
+        if (!inOutro(show.prefs, p.currentPosition, dur)) return
+        outroFiredId = show.itemId
+        // A following item takes the normal auto-advance path (which records it as finished); the last one ends here.
+        if (!p.hasNextMediaItem()) recordHistory(p, index, dur, ended = true)
+        p.seekTo(index, dur)
     }
 
     /** Attaches on the real session whenever there is one (disabled when off), so the dialog can read the device's bands. */
@@ -474,6 +533,7 @@ class AudioPlayer @Inject constructor(
             val sameItem = reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem?.mediaId == lastTransitionId
             lastTransitionId = mediaItem?.mediaId
             if (replacing || sameItem) return
+            onItemStart(mediaItem?.mediaId)
             // Already playing through a change (auto-advance, repeat-one, a skip); a paused skip counts when play starts.
             if (player?.isPlaying == true) noteStart(mediaItem?.mediaId, reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
             else lastStartId = null // moved to another item while paused: playing it later is a new play
@@ -835,6 +895,9 @@ class AudioPlayer @Inject constructor(
 
     init {
         scope.launch { settings.evenOutVolumeFlow.collect { evenOut = it; applyEvenOut() } }
+        scope.launch { settings.voiceBoostFlow.collect { voiceBoost = it; applyEvenOut() } }
+        scope.launch { settings.showPrefsFlow.collect { showPrefs = it } }
+        scope.launch { playing.collectLatest { if (it) while (true) { delay(500); outroTick() } } }
         scope.launch { settings.eqFlow.collect { EqState.live.value = null; applyEq(it) } }
         scope.launch { EqState.live.collect { it?.let { s -> applyEq(s) } } }
         scope.launch { settings.skipSilenceFlow.collect { skipSilence = it; player?.skipSilenceEnabled = it } }
@@ -960,6 +1023,7 @@ class AudioPlayer @Inject constructor(
             when (val plan = planNow()) {
                 HandoffPlan.StartNew -> {
                     start(listOf(t), 0, startMs.coerceAtLeast(0))
+                    baseSpeed = speed
                     player?.setPlaybackSpeed(speed)
                     queueChanged.value++
                     return@launch
@@ -971,6 +1035,7 @@ class AudioPlayer @Inject constructor(
                 }
             }
             val p = player ?: return@launch
+            baseSpeed = speed
             p.setPlaybackSpeed(speed)
             if (restoredPending) {
                 if (!activate()) { handoffFailed.tryEmit(failure); return@launch }
@@ -1275,6 +1340,7 @@ class AudioPlayer @Inject constructor(
         }
         p.shuffleModeEnabled = snap.queue.shuffle
         p.repeatMode = snap.queue.repeat.toPlayerMode()
+        baseSpeed = snap.queue.speed
         p.setPlaybackSpeed(snap.queue.speed)
         p.playWhenReady = false
         publish()
@@ -1398,7 +1464,11 @@ class AudioPlayer @Inject constructor(
     private var sleepAtEnd = false
     private var sleepItemId: String? = null
 
-    fun setSpeed(speed: Float) { player?.setPlaybackSpeed(speed); queueChanged.value++ }
+    fun setSpeed(speed: Float) {
+        // A show's own speed is set at an episode's start; changing it in the player is for that episode only.
+        if (currentShow?.prefs?.speed == null) baseSpeed = speed
+        player?.setPlaybackSpeed(speed); queueChanged.value++
+    }
 
     /** Notification button: 1x -> 1.25x -> 1.5x -> 2x. */
     fun cycleSpeed() { player?.let { setSpeed(nextSpeed(it.playbackParameters.speed)) } }

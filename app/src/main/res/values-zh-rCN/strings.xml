@@ -1457,4 +1457,11 @@
     <string name="queue_saved">队列已保存到 %1$s</string>
     <string name="queue_saved_skipped">队列已保存到 %1$s（跳过 %2$d 项）</string>
     <string name="queue_save_failed">无法保存队列</string>
+    <string name="pod_speed">播放速度</string>
+    <string name="pod_speed_default">默认</string>
+    <string name="pod_skip_intro">跳过片头</string>
+    <string name="pod_skip_outro">跳过片尾</string>
+    <string name="pod_skip_sec">%1$d 秒</string>
+    <string name="set_voice_boost">人声增强</string>
+    <string name="set_voice_boost_detail">提升人声频段，让说话更清晰。可与均衡器同时使用。</string>
 </resources>

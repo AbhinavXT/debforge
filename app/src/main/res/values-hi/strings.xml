@@ -1524,4 +1524,11 @@
     <string name="queue_saved">कतार %1$s में सहेजी गई</string>
     <string name="queue_saved_skipped">कतार %1$s में सहेजी गई (%2$d छोड़े गए)</string>
     <string name="queue_save_failed">कतार सहेजी नहीं जा सकी</string>
+    <string name="pod_speed">प्लेबैक गति</string>
+    <string name="pod_speed_default">डिफ़ॉल्ट</string>
+    <string name="pod_skip_intro">इंट्रो छोड़ें</string>
+    <string name="pod_skip_outro">आउट्रो छोड़ें</string>
+    <string name="pod_skip_sec">%1$d से.</string>
+    <string name="set_voice_boost">वॉइस बूस्ट</string>
+    <string name="set_voice_boost_detail">आवाज़ की रेंज बढ़ाकर बोले गए शब्द साफ़ करता है। इक्वलाइज़र के साथ काम करता है।</string>
 </resources>

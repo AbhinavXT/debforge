@@ -158,6 +158,13 @@ interface SubscriptionDao {
     )
     suspend fun unplayedPodcastItems(): List<FeedItemEntity>
 
+    /** Stream url and feed url of every podcast episode, to find the show a playing track belongs to. */
+    @Query(
+        "SELECT f.mediaUrl AS mediaUrl, s.url AS feedUrl FROM feed_items f INNER JOIN subscriptions s ON s.id = f.subId " +
+            "WHERE s.kind = 'PODCAST' AND f.mediaUrl IS NOT NULL"
+    )
+    suspend fun podcastEpisodeFeeds(): List<EpisodeFeed>
+
     /**
      * Keep the newest [keep] items of a subscription so podcasts with hundreds of episodes stay small.
      * Items still marked new or queued are never deleted.
@@ -173,3 +180,6 @@ interface SubscriptionDao {
 }
 
 data class UnseenCount(val subId: Long, val count: Int)
+
+/** An episode's stream url and the url of the feed it is in. */
+data class EpisodeFeed(val mediaUrl: String, val feedUrl: String)

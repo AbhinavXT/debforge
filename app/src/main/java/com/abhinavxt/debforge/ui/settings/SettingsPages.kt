@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -494,6 +495,7 @@ private fun LazyListScope.audioItems(viewModel: SettingsViewModel) {
     item(key = "audio") {
         val audioSkipSeconds by viewModel.audioSkipSeconds.collectAsStateWithLifecycle()
         val evenOutVolume by viewModel.evenOutVolume.collectAsStateWithLifecycle()
+        val voiceBoost by viewModel.voiceBoost.collectAsStateWithLifecycle()
         val notificationButtons by viewModel.notificationButtons.collectAsStateWithLifecycle()
         val keepPlayingSwiped by viewModel.keepPlayingSwiped.collectAsStateWithLifecycle()
         val skipSilence by viewModel.skipSilence.collectAsStateWithLifecycle()
@@ -528,6 +530,14 @@ private fun LazyListScope.audioItems(viewModel: SettingsViewModel) {
                 subtitle = stringResource(R.string.set_even_out_volume_detail),
                 checked = evenOutVolume,
                 onChange = viewModel::setEvenOutVolume
+            )
+            RowDivider()
+            SwitchSettingRow(
+                icon = Icons.Rounded.RecordVoiceOver,
+                title = stringResource(R.string.set_voice_boost),
+                subtitle = stringResource(R.string.set_voice_boost_detail),
+                checked = voiceBoost,
+                onChange = viewModel::setVoiceBoost
             )
             RowDivider()
             var eqOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }

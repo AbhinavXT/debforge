@@ -80,6 +80,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.subscriptions.AutoDownload
+import com.abhinavxt.debforge.data.podcast.SHOW_SKIP_STEPS
+import com.abhinavxt.debforge.data.podcast.SHOW_SPEEDS
+import com.abhinavxt.debforge.data.podcast.ShowPrefs
+import com.abhinavxt.debforge.player.speedLabel
 import com.abhinavxt.debforge.player.formatClock
 import com.abhinavxt.debforge.ui.components.GeneratedArt
 import com.abhinavxt.debforge.ui.components.MessageState
@@ -201,6 +205,26 @@ private fun PodcastListRow(row: PodcastRow, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun skipLabel(sec: Int): String =
+    if (sec <= 0) stringResource(R.string.set_auto_dl_off) else stringResource(R.string.pod_skip_sec, sec)
+
+/** A chip showing "[title]: [current]" that opens a menu of [options]. */
+@Composable
+private fun <T> ShowPrefMenu(title: String, current: String, options: List<T>, label: @Composable (T) -> String, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = false, onClick = { open = true },
+            label = { Text("$title: $current") },
+            modifier = Modifier.heightIn(min = 48.dp)
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { o -> DropdownMenuItem(text = { Text(label(o)) }, onClick = { open = false; onPick(o) }) }
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PodcastDetailView(d: PodcastDetail, playingId: String?, vm: PodcastsViewModel) {
@@ -260,6 +284,22 @@ private fun PodcastDetailView(d: PodcastDetail, playingId: String?, vm: Podcasts
                             modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp)
                         )
                     }
+                }
+                val showPrefs by vm.showPrefs.collectAsStateWithLifecycle()
+                val prefs = showPrefs[sub.url] ?: ShowPrefs()
+                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShowPrefMenu(
+                        stringResource(R.string.pod_speed),
+                        prefs.speed?.let(::speedLabel) ?: stringResource(R.string.pod_speed_default),
+                        listOf<Float?>(null) + SHOW_SPEEDS,
+                        { it?.let(::speedLabel) ?: stringResource(R.string.pod_speed_default) }
+                    ) { vm.setShowPrefs(sub.url, prefs.copy(speed = it)) }
+                    ShowPrefMenu(
+                        stringResource(R.string.pod_skip_intro), skipLabel(prefs.introSec), SHOW_SKIP_STEPS, { skipLabel(it) }
+                    ) { vm.setShowPrefs(sub.url, prefs.copy(introSec = it)) }
+                    ShowPrefMenu(
+                        stringResource(R.string.pod_skip_outro), skipLabel(prefs.outroSec), SHOW_SKIP_STEPS, { skipLabel(it) }
+                    ) { vm.setShowPrefs(sub.url, prefs.copy(outroSec = it)) }
                 }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(

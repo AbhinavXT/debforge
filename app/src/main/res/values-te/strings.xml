@@ -1524,4 +1524,11 @@
     <string name="queue_saved">క్యూ %1$s కు సేవ్ చేయబడింది</string>
     <string name="queue_saved_skipped">క్యూ %1$s కు సేవ్ చేయబడింది (%2$d దాటవేయబడ్డాయి)</string>
     <string name="queue_save_failed">క్యూను సేవ్ చేయలేకపోయాం</string>
+    <string name="pod_speed">ప్లేబ్యాక్ వేగం</string>
+    <string name="pod_speed_default">డిఫాల్ట్</string>
+    <string name="pod_skip_intro">ఇంట్రో దాటవేయి</string>
+    <string name="pod_skip_outro">అవుట్రో దాటవేయి</string>
+    <string name="pod_skip_sec">%1$d సె</string>
+    <string name="set_voice_boost">వాయిస్ బూస్ట్</string>
+    <string name="set_voice_boost_detail">స్వర పరిధిని పెంచి మాటలను స్పష్టంగా చేస్తుంది. ఈక్వలైజర్‌తో కలిసి పనిచేస్తుంది.</string>
 </resources>

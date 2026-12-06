@@ -318,6 +318,11 @@ class SettingsViewModel @Inject constructor(
     )
     fun setEvenOutVolume(v: Boolean) = viewModelScope.launch { settingsStore.setEvenOutVolume(v) }
 
+    val voiceBoost: StateFlow<Boolean> = settingsStore.voiceBoostFlow.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), false
+    )
+    fun setVoiceBoost(v: Boolean) = viewModelScope.launch { settingsStore.setVoiceBoost(v) }
+
     val sponsorCategories: StateFlow<Set<String>> = settingsStore.sponsorBlockCategoriesFlow.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), com.abhinavxt.debforge.data.prefs.DEFAULT_SPONSOR_CATEGORIES
     )

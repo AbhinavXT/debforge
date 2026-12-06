@@ -1524,4 +1524,11 @@
     <string name="queue_saved">সারি %1$s-এ সংরক্ষিত হয়েছে</string>
     <string name="queue_saved_skipped">সারি %1$s-এ সংরক্ষিত হয়েছে (%2$d বাদ গেছে)</string>
     <string name="queue_save_failed">সারি সংরক্ষণ করা যায়নি</string>
+    <string name="pod_speed">প্লেব্যাক গতি</string>
+    <string name="pod_speed_default">ডিফল্ট</string>
+    <string name="pod_skip_intro">ভূমিকা এড়ান</string>
+    <string name="pod_skip_outro">সমাপ্তি এড়ান</string>
+    <string name="pod_skip_sec">%1$d সে</string>
+    <string name="set_voice_boost">ভয়েস বুস্ট</string>
+    <string name="set_voice_boost_detail">কণ্ঠস্বরের পরিসর বাড়িয়ে কথা আরও স্পষ্ট করে। ইকুয়ালাইজারের সাথে কাজ করে।</string>
 </resources>

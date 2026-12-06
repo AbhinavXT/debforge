@@ -9,6 +9,7 @@ import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.podcast.PodcastFetchException
 import com.abhinavxt.debforge.data.podcast.PodcastHit
 import com.abhinavxt.debforge.data.podcast.PodcastSearch
+import com.abhinavxt.debforge.data.podcast.ShowPrefs
 import com.abhinavxt.debforge.data.subscriptions.AutoDownload
 import com.abhinavxt.debforge.data.subscriptions.FeedItemEntity
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionEntity
@@ -112,6 +113,12 @@ class PodcastsViewModel @Inject constructor(
 
     val hidePlayed: StateFlow<Boolean> =
         settings.hidePlayedEpisodesFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Per-show playback settings by feed url. */
+    val showPrefs: StateFlow<Map<String, ShowPrefs>> =
+        settings.showPrefsFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun setShowPrefs(feedUrl: String, prefs: ShowPrefs) { viewModelScope.launch { settings.setShowPrefs(feedUrl, prefs) } }
 
     fun setHidePlayed(v: Boolean) { viewModelScope.launch { settings.setHidePlayedEpisodes(v) } }
 

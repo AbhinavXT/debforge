@@ -1524,4 +1524,11 @@
     <string name="queue_saved">Warteschlange in %1$s gespeichert</string>
     <string name="queue_saved_skipped">Warteschlange in %1$s gespeichert (%2$d übersprungen)</string>
     <string name="queue_save_failed">Warteschlange konnte nicht gespeichert werden</string>
+    <string name="pod_speed">Wiedergabegeschwindigkeit</string>
+    <string name="pod_speed_default">Standard</string>
+    <string name="pod_skip_intro">Intro überspringen</string>
+    <string name="pod_skip_outro">Outro überspringen</string>
+    <string name="pod_skip_sec">%1$d s</string>
+    <string name="set_voice_boost">Stimmverstärkung</string>
+    <string name="set_voice_boost_detail">Hebt den Sprachbereich an, damit Stimmen klarer klingen. Funktioniert zusammen mit dem Equalizer.</string>
 </resources>

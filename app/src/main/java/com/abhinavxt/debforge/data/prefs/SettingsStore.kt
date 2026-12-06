@@ -1,5 +1,7 @@
 package com.abhinavxt.debforge.data.prefs
 
+import com.abhinavxt.debforge.data.podcast.ShowPrefs
+import com.abhinavxt.debforge.data.podcast.ShowPrefsCodec
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -69,6 +71,8 @@ class SettingsStore @Inject constructor(
     private val keySponsorBlock = booleanPreferencesKey("sponsorblock_enabled")
     private val keySponsorCategories = stringPreferencesKey("sponsorblock_categories")
     private val keyEvenOutVolume = booleanPreferencesKey("audio_even_out_volume")
+    private val keyVoiceBoost = booleanPreferencesKey("audio_voice_boost")
+    private val keyShowPrefs = stringPreferencesKey("podcast_show_prefs")
     private val keyEqEnabled = booleanPreferencesKey("audio_eq_enabled")
     private val keyEqPreset = intPreferencesKey("audio_eq_preset")
     private val keyEqLevels = stringPreferencesKey("audio_eq_levels")
@@ -289,6 +293,18 @@ class SettingsStore @Inject constructor(
     val evenOutVolumeFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyEvenOutVolume] ?: false }
     suspend fun setEvenOutVolume(v: Boolean) = context.settingsDataStore.edit { it[keyEvenOutVolume] = v }
 
+    /** Audio: lift the speech range (a mild cut below 150 Hz, a boost around 1-4 kHz) on top of the equalizer. Off by default. */
+    val voiceBoostFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyVoiceBoost] ?: false }
+    suspend fun setVoiceBoost(v: Boolean) = context.settingsDataStore.edit { it[keyVoiceBoost] = v }
+
+    /** Podcasts: playback speed and intro/outro skipping per followed show, keyed by feed url (see [ShowPrefsCodec]). */
+    val showPrefsFlow: Flow<Map<String, ShowPrefs>> = context.settingsDataStore.data.map { ShowPrefsCodec.decode(it[keyShowPrefs]) }
+    suspend fun setShowPrefs(feedUrl: String, prefs: ShowPrefs) = context.settingsDataStore.edit { p ->
+        val m = ShowPrefsCodec.decode(p[keyShowPrefs]).toMutableMap()
+        if (prefs.isDefault) m.remove(feedUrl) else m[feedUrl] = prefs
+        p[keyShowPrefs] = ShowPrefsCodec.encode(m)
+    }
+
     /** Music: equalizer and bass boost. Off by default. */
     val eqFlow: Flow<com.abhinavxt.debforge.player.EqSettings> = context.settingsDataStore.data.map {
         com.abhinavxt.debforge.player.EqSettings(
@@ -484,13 +500,13 @@ class SettingsStore @Inject constructor(
     private val backupBooleans get() = listOf(
         keyDynamicColor, keyPosterView, keyOrganize, keyWifiOnly, keyChargingOnly,
         keyScheduleOn, keyAutoUpdate, keyRemoveAfter, keyPureBlack, keyShowExtras, keyClipboardOffer, keyAdBlock,
-        keyInternalPlayer, keyAutoplayNext, keyPip, keyAutoSkipIntro, keySponsorBlock, keyYouTubeAutoplay, keyShowTrending, keyShowNewFeed, keyNightMode, keyEvenOutVolume, keyEqEnabled, keyStreamPreviews,
+        keyInternalPlayer, keyAutoplayNext, keyPip, keyAutoSkipIntro, keySponsorBlock, keyYouTubeAutoplay, keyShowTrending, keyShowNewFeed, keyNightMode, keyEvenOutVolume, keyVoiceBoost, keyEqEnabled, keyStreamPreviews,
         keyPlayerArtColor, keyPlayerGestures, keyPlayerShowRemaining, keyPlayerBackground, keyKeepPlayingSwiped, keySkipSilence, keyHistoryPaused, keyVideoFullScreen,
         keyFetchSubsOnDownload, keyAddOnlyIfCached
     )
     /** May be blank on purpose (nothing avoided, no site left unblocked). */
     private val backupStrings get() = listOf(keyReleaseAvoid, keyReleasePrefer, keyAdBlockOffSites, keyYouTubeQuality,
-        keyAudioLanguage, keySubtitleLanguage, keySubtitleStyle, keyNotificationButtons, keySponsorCategories, keyOnlineSubsWhenNone, keyGridSize, keyHomeRowsHidden, keyTabs, keyStartTab, keyEqLevels, keyEqPresetName)
+        keyAudioLanguage, keySubtitleLanguage, keySubtitleStyle, keyNotificationButtons, keySponsorCategories, keyOnlineSubsWhenNone, keyGridSize, keyHomeRowsHidden, keyTabs, keyStartTab, keyEqLevels, keyEqPresetName, keyShowPrefs)
     private val backupInts get() = listOf(keySortOrder, keyThemeMode, keyScheduleStart, keyScheduleEnd, keySpeedLimit, keyAutoDeleteDays,
         keyExpiryReminder, keyAudioSkipSeconds, keyStorageLimitGb, keyFadeSeconds, keyEqPreset, keyEqBass)
 
