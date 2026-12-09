@@ -38,8 +38,8 @@ jellyfinFfmpeg = "1.9.0+1"
 newpipeExtractor = "v0.27.1"
 desugarJdkLibs = "2.1.5"
 
-# In-app archive extraction (.rar via junrar, .7z via commons-compress + xz). Pinned for reproducible builds.
-junrar = "8.1.2"
+# In-app archive extraction (.rar via libarchive, .7z via commons-compress + xz). Pinned for reproducible builds.
+libarchive = "1.1.6"
 commonsCompress = "1.28.0"
 xz = "1.12"
 
@@ -48,7 +48,7 @@ robolectric = "4.16.1"
 roborazzi = "1.74.0"
 
 [libraries]
-junrar = { group = "com.github.junrar", name = "junrar", version.ref = "junrar" }
+libarchive = { group = "me.zhanghai.android.libarchive", name = "library", version.ref = "libarchive" }
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 tukaani-xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 newpipe-extractor = { group = "com.github.teamnewpipe", name = "NewPipeExtractor", version.ref = "newpipeExtractor" }

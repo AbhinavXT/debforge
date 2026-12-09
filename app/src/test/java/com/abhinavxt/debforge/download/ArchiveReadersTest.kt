@@ -15,17 +15,11 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /**
- * The .rar fixtures under resources/archives are stored (uncompressed) archives written by hand to the RAR4 and RAR5
- * specs, since no rar tool is available: hello.txt + sub/dir/deep.txt, and a "../evil.txt" + good.txt traversal pair.
+ * The .rar path needs libarchive's native library, which does not load on the JVM; it is covered by the instrumented
+ * RarExtractionTest in androidTest.
  */
 class ArchiveReadersTest {
     @get:Rule val tmp = TemporaryFolder()
-
-    private fun resource(name: String): File {
-        val f = tmp.newFile(name)
-        f.writeBytes(javaClass.getResourceAsStream("/archives/$name")!!.readBytes())
-        return f
-    }
 
     private fun sevenZ(vararg entries: Pair<String, String>): File {
         val f = tmp.newFile("t.7z")
@@ -41,34 +35,8 @@ class ArchiveReadersTest {
         return f
     }
 
-    private fun rar(f: File, root: File, check: () -> Unit = {}) =
-        FileChannel.open(f.toPath(), StandardOpenOption.READ).use { ArchiveReaders.extractRar(it, ZipExtractor.FileSink(root), check, {}, { null }) }
-
     private fun sz(f: File, root: File, check: () -> Unit = {}) =
         FileChannel.open(f.toPath(), StandardOpenOption.READ).use { ArchiveReaders.extract7z(it, ZipExtractor.FileSink(root), check, {}, { null }) }
-
-    @Test fun extractsRar4() {
-        val root = File(tmp.root, "o4")
-        assertEquals(ZipExtractor.Result(2, 0), rar(resource("rar4.rar"), root))
-        assertEquals("hello rar", File(root, "hello.txt").readText())
-        assertEquals("deep file", File(root, "sub/dir/deep.txt").readText())
-    }
-
-    @Test fun extractsRar5() {
-        val root = File(tmp.root, "o5")
-        assertEquals(ZipExtractor.Result(2, 0), rar(resource("rar5.rar"), root))
-        assertEquals("hello rar", File(root, "hello.txt").readText())
-        assertEquals("deep file", File(root, "sub/dir/deep.txt").readText())
-    }
-
-    @Test fun rarTraversalIsSkipped() {
-        for (n in listOf("rar4-traversal.rar", "rar5-traversal.rar")) {
-            val root = File(tmp.newFolder(), "out")
-            assertEquals(ZipExtractor.Result(1, 1), rar(resource(n), root))
-            assertTrue(File(root, "good.txt").exists())
-            assertFalse(File(root.parentFile, "evil.txt").exists())
-        }
-    }
 
     @Test fun extracts7zWithNestedFolders() {
         val root = File(tmp.root, "o7")
@@ -97,23 +65,12 @@ class ArchiveReadersTest {
             assertEquals("cancel", e.message)
             assertFalse(root.exists())
         }
-        val rroot = File(tmp.root, "orc")
-        n = 0
-        try {
-            rar(resource("rar4.rar"), rroot) { if (++n > 2) throw IllegalStateException("cancel") }
-            fail()
-        } catch (e: IllegalStateException) {
-            assertEquals("cancel", e.message)
-            assertFalse(rroot.exists())
-        }
     }
 
     @Test fun damagedArchivesFailAndCleanUp() {
         val bad = tmp.newFile("bad.7z").apply { writeBytes(ByteArray(200) { 7 }) }
         val root = File(tmp.root, "ob")
         try { sz(bad, root); fail() } catch (e: IOException) { assertFalse(root.exists()) }
-        val badRar = tmp.newFile("bad.rar").apply { writeBytes(ByteArray(200) { 7 }) }
-        try { rar(badRar, root); fail() } catch (e: Exception) { assertFalse(root.exists()) }
     }
 
     @Test fun supportedNamesAndTargetFolder() {
