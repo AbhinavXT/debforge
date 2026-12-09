@@ -89,4 +89,15 @@ class ArchiveReadersTest {
         assertEquals(ZipExtractor.Result(1, 1), r)
         assertEquals(ZipExtractor.Failure.MULTIPART, ZipExtractor.failureOf(ZipExtractor.MultiPartArchiveException()))
     }
+
+    @Test fun isVolumeNeedsRarMagic() {
+        fun head(vararg b: Int) = ByteArray(64).also { h -> b.forEachIndexed { i, v -> h[i] = v.toByte() } }
+        val magic = intArrayOf(0x52, 0x61, 0x72, 0x21, 0x1a, 0x07)
+        // RAR4: marker, crc16, type, flags (0x01 = volume).
+        assertTrue(ArchiveReaders.isVolumeHeader(head(*magic, 0, 0, 0, 0x73, 1, 0), 64))
+        assertFalse(ArchiveReaders.isVolumeHeader(head(*magic, 0, 0, 0, 0x73, 0, 0), 64))
+        // Not a RAR, but byte 6 is 0 and byte 10 is odd.
+        assertFalse(ArchiveReaders.isVolumeHeader(head(0x50, 0x4b, 3, 4, 5, 6, 0, 0, 0, 0, 1, 0), 64))
+        assertFalse(ArchiveReaders.isVolumeHeader(ByteArray(64), 4))
+    }
 }

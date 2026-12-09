@@ -58,6 +58,17 @@ internal class RarExtractionTest {
         }
     }
 
+    @Test fun symlinksAreNotWrittenAsFiles() {
+        val sink = MemSink()
+        run("rar4_symlink.rar", sink)
+        assertEquals(setOf("a.txt"), sink.files.keys)
+    }
+
+    @Test fun nonRarNamedRarIsCorruptNotMultiPart() {
+        val e = assertThrows(IOException::class.java) { run("not_rar.rar") }
+        assertTrue(e.toString(), e !is ZipExtractor.MultiPartArchiveException)
+    }
+
     @Test fun encryptedRar4() { assertThrows(ZipExtractor.EncryptedArchiveException::class.java) { run("rar4_encrypted.rar") } }
     @Test fun encryptedRar5() { assertThrows(ZipExtractor.EncryptedArchiveException::class.java) { run("rar5_encrypted.rar") } }
     @Test fun multiVolumeRar4() { assertThrows(ZipExtractor.MultiPartArchiveException::class.java) { run("rar4_multivolume.rar") } }

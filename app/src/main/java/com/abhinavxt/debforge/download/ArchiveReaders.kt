@@ -63,7 +63,9 @@ internal object ArchiveReaders {
                     check()
                     val entry = Archive.readNextHeader(a)
                     if (entry == 0L) break
-                    if (ArchiveEntry.filetype(entry) == ArchiveEntry.AE_IFDIR) continue
+                    // Folders, symlinks and devices are not files (written out they would be empty ones); an unset type counts as a file.
+                    val type = ArchiveEntry.filetype(entry)
+                    if (type != 0 && type != ArchiveEntry.AE_IFREG) continue
                     if (ArchiveEntry.isEncrypted(entry)) throw ZipExtractor.EncryptedArchiveException()
                     w.file(ArchiveEntry.pathnameUtf8(entry) ?: "") { out ->
                         val bytes = ByteArray(buf.capacity())
@@ -98,8 +100,13 @@ internal object ArchiveReaders {
         ch.position(0)
         while (head.hasRemaining() && ch.read(head) > 0) { /* fill */ }
         ch.position(0)
-        val b = head.array()
-        val n = head.position()
+        return isVolumeHeader(head.array(), head.position())
+    }
+
+    /** [b] holds the first [n] bytes of the file. */
+    internal fun isVolumeHeader(b: ByteArray, n: Int): Boolean {
+        val magic = byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1a, 0x07)
+        if (n < 8 || !magic.indices.all { b[it] == magic[it] }) return false
         fun u(i: Int) = if (i < n) b[i].toInt() and 0xff else 0
         if (n >= 12 && b[6].toInt() == 0) return u(10) and 0x01 != 0 // RAR4: marker, crc16, type, flags
         if (n < 8 || b[6].toInt() != 1) return false
