@@ -105,6 +105,8 @@ android {
             // build machine has, and GitHub's and F-Droid's differ: the APKs
             // wouldn't match and F-Droid's reproducible-build check would fail.
             keepDebugSymbols += "**/*.so"
+            // Deflate the .so files (about half the download): libarchive adds ~8 MB uncompressed across four ABIs.
+            useLegacyPackaging = true
         }
     }
     compileOptions {
