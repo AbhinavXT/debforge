@@ -424,7 +424,7 @@ class MediaViewModel @Inject constructor(
                     val failedId = failedDownloadId(item, existing)
                     if (failedId != null && ytEnqueuer.retryIfFailed(failedId)) { queued++; continue }
                     val result = try {
-                        ytEnqueuer.enqueue(item.videoId, item.enqueueMode())
+                        ytEnqueuer.enqueue(com.abhinavxt.debforge.domain.YouTubeLinks.watchUrl(item.videoId), item.enqueueMode())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
