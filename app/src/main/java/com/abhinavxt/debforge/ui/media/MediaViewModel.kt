@@ -83,7 +83,7 @@ data class MediaUiState(
 }
 
 /** Why a tap on a file did nothing. */
-enum class MediaMessage { FILE_MISSING, STREAM_FAILED, DOWNLOAD_ALL_FAILED, DOWNLOAD_ALL_ALREADY, QUEUE_ADDED, QUEUE_ALREADY }
+enum class MediaMessage { FILE_MISSING, STREAM_FAILED, DOWNLOAD_ALL_FAILED, DOWNLOAD_ALL_ALREADY, QUEUE_ADDED, QUEUE_ALREADY, NEEDS_STORAGE }
 
 /** Where "Play as audio" starts for a downloaded video: its saved watch position, or the beginning when unwatched or finished. */
 internal fun playAsAudioStartMs(saved: com.abhinavxt.debforge.data.playback.PlaybackEntity?): Long =
@@ -417,6 +417,10 @@ class MediaViewModel @Inject constructor(
         if (items.isEmpty() || !_bulkRunning.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             try {
+                if (!com.abhinavxt.debforge.download.StorageAccess.canWrite(context, settings.downloadDirFlow.first())) {
+                    _messages.send(MediaMessage.NEEDS_STORAGE)
+                    return@launch
+                }
                 val existing = youTubeDownloadStates(dao.observeAll().first())
                 var queued = 0
                 var already = 0

@@ -191,6 +191,7 @@ fun MediaScreen(
     val msgBulkAlready = stringResource(R.string.media_download_all_already)
     val msgQueueAdded = stringResource(R.string.yt_queue_added)
     val msgQueueAlready = stringResource(R.string.yt_queue_already)
+    val msgNeedsStorage = stringResource(R.string.add_needs_storage)
     LaunchedEffect(Unit) {
         viewModel.messages.collect {
             tell(when (it) {
@@ -200,6 +201,7 @@ fun MediaScreen(
                 MediaMessage.DOWNLOAD_ALL_ALREADY -> msgBulkAlready
                 MediaMessage.QUEUE_ADDED -> msgQueueAdded
                 MediaMessage.QUEUE_ALREADY -> msgQueueAlready
+                MediaMessage.NEEDS_STORAGE -> msgNeedsStorage
             })
         }
     }

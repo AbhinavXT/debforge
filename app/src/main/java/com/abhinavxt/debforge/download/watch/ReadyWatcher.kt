@@ -117,6 +117,8 @@ class ReadyWatcher @Inject constructor(
                         continue
                     }
                     if (step != WatchStep.ENQUEUE || cur == null) continue
+                    // No folder to save to: keep the watch and try again at the next check.
+                    if (!com.abhinavxt.debforge.download.StorageAccess.canWrite(context, settings.downloadDirFlow.first())) continue
                     // Skip the release group's .txt, covers and samples unless
                     // the user asked to see them.
                     val shown = filterSelected(files, cur.selected)
