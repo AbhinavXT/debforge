@@ -224,12 +224,7 @@ class DownloadController @Inject constructor(
      * (tree URI); [sub] is the optional library subfolder ("" for none).
      */
     private suspend fun uniquePath(root: String, sub: String, name: String): String {
-        fun pathFor(fileName: String): String =
-            if (SafPaths.isTreeUri(root)) {
-                SafPaths.join(root, listOf(sub, fileName).filter { it.isNotEmpty() }.joinToString("/"))
-            } else {
-                File(if (sub.isEmpty()) File(root) else File(root, sub), fileName).absolutePath
-            }
+        fun pathFor(fileName: String): String = downloadPathIn(root, sub, fileName)
 
         suspend fun taken(path: String): Boolean =
             withContext(Dispatchers.IO) {
@@ -247,5 +242,15 @@ class DownloadController @Inject constructor(
             if (!taken(candidate)) return candidate
             i++
         }
+    }
+}
+
+/** Where a download lands: [root] is a plain folder or a picked tree URI, [sub] an optional subfolder. Throws when no folder is chosen (blank would resolve to "/name"). */
+internal fun downloadPathIn(root: String, sub: String, fileName: String): String {
+    check(root.isNotBlank()) { "No download folder chosen" }
+    return if (SafPaths.isTreeUri(root)) {
+        SafPaths.join(root, listOf(sub, fileName).filter { it.isNotEmpty() }.joinToString("/"))
+    } else {
+        File(if (sub.isEmpty()) File(root) else File(root, sub), fileName).absolutePath
     }
 }
