@@ -1,0 +1,4 @@
+- RAR archives are now extracted with libarchive, a free library, instead of junrar (not free software). RAR5 is supported
+- Download all on a playlist you made now works for YouTube videos
+- With no download folder chosen, downloads ask for one instead of failing with a read-only error
+- Smaller download: native libraries are stored compressed
