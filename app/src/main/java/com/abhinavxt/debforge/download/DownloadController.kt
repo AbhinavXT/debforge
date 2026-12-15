@@ -278,9 +278,15 @@ internal fun downloadPathIn(root: String, sub: String, fileName: String): String
 
 internal enum class RetryPlan { KEEP, REPAIR, NEEDS_STORAGE }
 
-/** A stored plain target whose folder is the filesystem root ("/name") can never be written. */
-internal fun isBrokenTarget(finalPath: String?): Boolean =
-    finalPath != null && !SafPaths.isTreeUri(finalPath) && (finalPath.isBlank() || File(finalPath).parent.let { it == null || it == "/" })
+/** A stored plain target that sits outside any real storage root ("/name", "/Movies/x/name") can never be written. */
+internal fun isBrokenTarget(finalPath: String?): Boolean {
+    if (finalPath == null || SafPaths.isTreeUri(finalPath)) return false
+    if (finalPath.isBlank() || !finalPath.startsWith("/")) return finalPath.isBlank()
+    return finalPath.removePrefix("/").substringBefore('/') !in REAL_STORAGE_ROOTS
+}
+
+/** First path segments under which the app can really write: shared storage, app data, SD cards. A blank folder produced "/Movies/...", "/Shows/...", "/name". */
+private val REAL_STORAGE_ROOTS = setOf("storage", "sdcard", "data", "mnt", "external_sd", "sdcard0", "sdcard1")
 
 /** What Retry does: keep the stored path, recompute it from the folder setting, or refuse for want of a folder. */
 internal fun retryPlan(finalPath: String?, folderUsable: Boolean): RetryPlan = when {

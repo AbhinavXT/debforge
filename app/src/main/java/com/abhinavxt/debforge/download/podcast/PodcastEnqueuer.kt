@@ -100,7 +100,6 @@ class PodcastEnqueuer @Inject constructor(
         return try {
             if (dao.getById(id)?.state != DownloadState.FAILED) return false
             downloads.retry(id)
-            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

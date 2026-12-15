@@ -81,7 +81,7 @@ class YouTubeEnqueuer @Inject constructor(
     /** Re-queues the download [id] when it exists and FAILED (the downloads screen's retry). True when it did. */
     suspend fun retryIfFailed(id: String): Boolean = try {
         if (dao.getById(id)?.state != com.abhinavxt.debforge.domain.DownloadState.FAILED) false
-        else { downloads.retry(id); true }
+        else downloads.retry(id)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

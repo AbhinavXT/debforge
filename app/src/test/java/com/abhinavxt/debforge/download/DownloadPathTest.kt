@@ -31,3 +31,18 @@ class RetryPlanTest {
         assertEquals(RetryPlan.KEEP, retryPlan(null, false))
     }
 }
+
+class BrokenTargetTest {
+    @Test fun rootAndLibraryPathsWithoutAFolderAreBroken() {
+        listOf("/a.m4a", "/Shows/x/a.mkv", "/Movies/Foo (2023)/a.mkv", "/Audio/x.m4a").forEach {
+            assertEquals(it, true, isBrokenTarget(it))
+        }
+    }
+
+    @Test fun realStoragePathsAreKept() {
+        listOf(
+            "/storage/emulated/0/Download/a.mkv", "/data/user/0/com.abhinavxt.debforge/files/a.mkv", "/sdcard/Movies/a.mkv",
+            "content://com.android.externalstorage.documents/tree/primary%3AMovies/a.mkv", "saf:/x/a.mkv",
+        ).forEach { assertEquals(it, false, isBrokenTarget(it)) }
+    }
+}
