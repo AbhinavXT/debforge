@@ -111,6 +111,11 @@ fun ActiveDownloadsScreen(onOpenMedia: () -> Unit, onOpenSettings: () -> Unit, v
     val grouped = state.grouped
     // Showing the list is a chance to restart a queue that stalled.
     LaunchedEffect(Unit) { viewModel.kick() }
+    val needsStorageMsg = stringResource(R.string.add_needs_storage)
+    val toastContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        viewModel.needsStorage.collect { android.widget.Toast.makeText(toastContext, needsStorageMsg, android.widget.Toast.LENGTH_LONG).show() }
+    }
     // Combined speed of everything running, shown under the title.
     val running = grouped[DownloadState.DOWNLOADING].orEmpty()
     val totalSpeed = running.filterNot { it.waitingForNetwork || it.finishing }.sumOf { it.bytesPerSecond.coerceAtLeast(0) }

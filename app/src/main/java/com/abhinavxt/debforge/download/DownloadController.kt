@@ -31,6 +31,7 @@ import javax.inject.Singleton
 @Singleton
 class DownloadController @Inject constructor(
     private val downloadDao: DownloadDao,
+    private val chunkDao: com.abhinavxt.debforge.data.local.ChunkDao,
     private val settingsStore: SettingsStore,
     private val runner: DownloadQueueRunner,
     private val scheduler: DownloadScheduler,
@@ -178,11 +179,31 @@ class DownloadController @Inject constructor(
         scheduler.ensureRunning(foreground = true)
     }
 
-    /** Retry a FAILED download: clear the error, re-queue, kick the engine. */
-    suspend fun retry(id: String) {
+    /**
+     * Retry a FAILED download: clear the error, re-queue, kick the engine. A row
+     * created before v1.28.2 with no download folder chosen points at "/name"
+     * (read-only); that target is recomputed from the current folder first and
+     * the download restarts from zero. Returns false when that needs a folder
+     * and none is usable (nothing is requeued then).
+     */
+    suspend fun retry(id: String): Boolean {
+        val entity = downloadDao.getById(id)
+        val root = settingsStore.downloadDirFlow.first()
+        when (retryPlan(entity?.finalFilePath, StorageAccess.canWrite(context, root))) {
+            RetryPlan.NEEDS_STORAGE -> return false
+            RetryPlan.REPAIR -> if (entity != null) {
+                enqueueLock.withLock {
+                    val sub = if (settingsStore.organizeLibraryFlow.first()) libraryFolderFor(entity.filename, isYouTubeSubtitleId(entity.id)) else ""
+                    val finalPath = uniquePath(root, sub, sanitizeFilename(entity.filename))
+                    chunkDao.deleteForDownload(id)
+                    downloadDao.repathAndRequeue(id, DownloadFiles.partPathFor(finalPath), finalPath)
+                }
+            }
+            RetryPlan.KEEP -> downloadDao.setFailed(id, message = null, state = DownloadState.QUEUED)
+        }
         DownloadNotifications.cancelPausedByUser(context)
-        downloadDao.setFailed(id, message = null, state = DownloadState.QUEUED)
         scheduler.ensureRunning(foreground = true)
+        return true
     }
 
     // --- helpers -----------------------------------------------------------
@@ -253,4 +274,17 @@ internal fun downloadPathIn(root: String, sub: String, fileName: String): String
     } else {
         File(if (sub.isEmpty()) File(root) else File(root, sub), fileName).absolutePath
     }
+}
+
+internal enum class RetryPlan { KEEP, REPAIR, NEEDS_STORAGE }
+
+/** A stored plain target whose folder is the filesystem root ("/name") can never be written. */
+internal fun isBrokenTarget(finalPath: String?): Boolean =
+    finalPath != null && !SafPaths.isTreeUri(finalPath) && (finalPath.isBlank() || File(finalPath).parent.let { it == null || it == "/" })
+
+/** What Retry does: keep the stored path, recompute it from the folder setting, or refuse for want of a folder. */
+internal fun retryPlan(finalPath: String?, folderUsable: Boolean): RetryPlan = when {
+    !isBrokenTarget(finalPath) -> RetryPlan.KEEP
+    folderUsable -> RetryPlan.REPAIR
+    else -> RetryPlan.NEEDS_STORAGE
 }

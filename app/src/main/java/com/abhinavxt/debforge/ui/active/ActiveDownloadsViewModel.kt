@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -119,7 +120,11 @@ class ActiveDownloadsViewModel @Inject constructor(
     fun resume(id: String) { viewModelScope.launch { controller.resume(id) } }
     fun cancel(id: String) { viewModelScope.launch { controller.cancel(id) } }
 
-    fun retry(id: String) { viewModelScope.launch { controller.retry(id) } }
+    private val _needsStorage = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.BUFFERED)
+    /** Fires when a retry was refused because no download folder is chosen. */
+    val needsStorage = _needsStorage.receiveAsFlow()
+
+    fun retry(id: String) { viewModelScope.launch { if (!controller.retry(id)) _needsStorage.send(Unit) } }
 
     fun stop(ids: List<String>) { ids.forEach { controller.pause(it) } }
     fun stopAll() { viewModelScope.launch { controller.pauseAll() } }

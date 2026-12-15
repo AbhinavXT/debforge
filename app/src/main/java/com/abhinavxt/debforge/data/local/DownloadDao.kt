@@ -54,6 +54,18 @@ interface DownloadDao {
         now: Long = System.currentTimeMillis()
     )
 
+    /** Points a failed row at a new target and restarts it from zero (retry repairing a broken path). */
+    @Query(
+        "UPDATE downloads SET partFilePath = :part, finalFilePath = :final, bytesDownloaded = 0, errorMessage = NULL, state = :state, updatedAt = :now WHERE rdId = :rdId"
+    )
+    suspend fun repathAndRequeue(
+        rdId: String,
+        part: String,
+        final: String,
+        state: DownloadState = DownloadState.QUEUED,
+        now: Long = System.currentTimeMillis()
+    )
+
     /** Re-queue any rows stuck in DOWNLOADING (e.g. after process death) so the engine resumes them. */
     @Query("UPDATE downloads SET state = :to WHERE state = :from")
     suspend fun requeueOrphans(
