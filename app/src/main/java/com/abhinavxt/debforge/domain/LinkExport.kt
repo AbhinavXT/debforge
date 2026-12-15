@@ -14,6 +14,9 @@ object LinkExport {
         else -> Outcome.PARTIAL
     }
 
+    /** A failure that every other file would hit too (bad or expired token, rate limit), so a batch stops there. */
+    fun stopsBatch(cause: Throwable?): Boolean = (cause as? retrofit2.HttpException)?.code() in setOf(401, 403, 429)
+
     /** Whether a playing file's link can be asked of its service (not a plain link or a local file, which have their own sharing). */
     fun canResolve(provider: ProviderId, sourceRef: String): Boolean =
         provider != ProviderId.DIRECT && provider != ProviderId.LOCAL && sourceRef.isNotBlank()

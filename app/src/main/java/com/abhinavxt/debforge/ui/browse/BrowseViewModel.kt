@@ -750,7 +750,11 @@ class BrowseViewModel @Inject constructor(
             if (direct != null) { urls += direct; continue }
             when (val r = downloadsRepository.resolveLink(item.provider, item.sourceRef)) {
                 is DataResult.Success -> urls += r.data.url
-                is DataResult.Error -> if (firstError == null) firstError = r.message
+                is DataResult.Error -> {
+                    if (firstError == null) firstError = r.message
+                    // The rest would fail the same way: stop asking the service.
+                    if (com.abhinavxt.debforge.domain.LinkExport.stopsBatch(r.cause)) break
+                }
             }
         }
         return urls to firstError

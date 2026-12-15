@@ -19,6 +19,20 @@ class LinkExportTest {
         assertEquals(LinkExport.Outcome.ALL, LinkExport.outcome(1, 1))
     }
 
+    private fun http(code: Int) = retrofit2.HttpException(
+        retrofit2.Response.error<Any>(code, okhttp3.ResponseBody.create(null, ""))
+    )
+
+    @Test fun batchStopsOnAuthAndRateLimitOnly() {
+        assertTrue(LinkExport.stopsBatch(http(401)))
+        assertTrue(LinkExport.stopsBatch(http(403)))
+        assertTrue(LinkExport.stopsBatch(http(429)))
+        assertFalse(LinkExport.stopsBatch(http(404)))
+        assertFalse(LinkExport.stopsBatch(http(500)))
+        assertFalse(LinkExport.stopsBatch(java.io.IOException()))
+        assertFalse(LinkExport.stopsBatch(null))
+    }
+
     @Test fun shareOfferedOnlyForServiceFiles() {
         assertTrue(LinkExport.canResolve(ProviderId.REAL_DEBRID, "abc"))
         assertTrue(LinkExport.canResolve(ProviderId.TORBOX, "1:2"))

@@ -190,6 +190,7 @@ fun BrowseScreen(
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val linkBusy by viewModel.linkBusy.collectAsStateWithLifecycle()
+    // No share chooser on most TVs: only Copy link there (isTv below).
     val isTv = remember(context) {
         (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
             android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
@@ -842,7 +843,7 @@ fun BrowseScreen(
             onDownload = { handleEnqueue(listOf(f.item)); openFile = null },
             onPlay = { viewModel.play(f.item, f.info.displayTitle); openFile = null },
             onCopyLink = if (f.item.provider == ProviderId.LOCAL) null else { { viewModel.copyLinks(listOf(f.item)) } },
-            onShareLink = if (f.item.provider == ProviderId.LOCAL) null else { { viewModel.shareLink(f.item) } },
+            onShareLink = if (f.item.provider == ProviderId.LOCAL || isTv) null else { { viewModel.shareLink(f.item) } },
             linkBusy = linkBusy,
             onDismiss = { openFile = null },
             onRemove = removeAction(listOf(f.item), f.info.displayTitle) { confirmRemove = it; openFile = null },
