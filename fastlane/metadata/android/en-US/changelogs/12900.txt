@@ -1,0 +1,5 @@
+- Copy link and Share link for debrid files; select files to copy their links, one per line
+- Share in the player now works for debrid files
+- YouTube videos no longer show a connection error before opening
+- Playlists row at the top of Audio, and confirmations for playlist changes
+- Retry now fixes downloads that failed with a read-only error
