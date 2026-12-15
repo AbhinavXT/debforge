@@ -111,6 +111,7 @@ internal fun PodcastsPane(
     val msgInQueue = stringResource(R.string.podcasts_msg_in_queue)
     val msgInQueueAlready = stringResource(R.string.podcasts_msg_in_queue_already)
     val msgFollowing = stringResource(R.string.pod_already_following)
+    val msgNeedsStorage = stringResource(R.string.add_needs_storage)
     val context = LocalContext.current
     LaunchedEffect(Unit) {
         viewModel.bulkQueued.collect { n ->
@@ -128,6 +129,7 @@ internal fun PodcastsPane(
                     PodcastMessage.ADDED_TO_QUEUE -> msgInQueue
                     PodcastMessage.ALREADY_IN_QUEUE -> msgInQueueAlready
                     PodcastMessage.ALREADY_FOLLOWING -> msgFollowing
+                    PodcastMessage.NEEDS_STORAGE -> msgNeedsStorage
                 }
             )
         }

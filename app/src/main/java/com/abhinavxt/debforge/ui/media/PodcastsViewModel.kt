@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -70,7 +71,7 @@ sealed interface SearchState {
 }
 
 /** One-off feedback for the screen to show. */
-enum class PodcastMessage { QUEUED, ALREADY_QUEUED, DOWNLOAD_FAILED, NO_FILE, ADDED_TO_QUEUE, ALREADY_IN_QUEUE, ALREADY_FOLLOWING }
+enum class PodcastMessage { QUEUED, ALREADY_QUEUED, DOWNLOAD_FAILED, NO_FILE, ADDED_TO_QUEUE, ALREADY_IN_QUEUE, ALREADY_FOLLOWING, NEEDS_STORAGE }
 
 /** Followed podcasts, one podcast's episodes, and what a tap on an episode does. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -246,11 +247,19 @@ class PodcastsViewModel @Inject constructor(
     /** How many episodes a "Download all" actually queued. */
     val bulkQueued = _bulkQueued.receiveAsFlow()
 
+    private suspend fun folderChosen(): Boolean {
+        val dir = settings.downloadDirFlow.first()
+        if (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.abhinavxt.debforge.download.StorageAccess.canWrite(context, dir) }) return true
+        _messages.send(PodcastMessage.NEEDS_STORAGE)
+        return false
+    }
+
     /** Queues [items] one by one, in order, through the same path as a single download. */
     fun downloadAll(sub: SubscriptionEntity, items: List<FeedItemEntity>) {
         if (items.isEmpty() || !_bulkRunning.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
             try {
+                if (!folderChosen()) return@launch
                 var queued = 0
                 for (item in items) {
                     // A failed episode already has a download row; re-queue that, as the downloads screen's retry does.
@@ -266,6 +275,7 @@ class PodcastsViewModel @Inject constructor(
     fun download(sub: SubscriptionEntity, item: FeedItemEntity) {
         viewModelScope.launch {
             repo.markSeen(sub.id, item.itemKey)
+            if (!folderChosen()) return@launch
             if (enqueuer.retryIfFailed(item)) {
                 _messages.send(PodcastMessage.QUEUED)
                 return@launch
