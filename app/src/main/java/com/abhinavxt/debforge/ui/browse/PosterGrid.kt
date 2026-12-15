@@ -8,6 +8,7 @@ import com.abhinavxt.debforge.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -367,6 +368,7 @@ internal fun FileRow(
     /** A tap while selecting. */
     onToggle: () -> Unit = {}
 ) {
+    val tv = androidx.compose.ui.platform.LocalInputModeManager.current.inputMode == androidx.compose.ui.input.InputMode.Keyboard
     Row(
         Modifier
             .fillMaxWidth()
@@ -377,14 +379,21 @@ internal fun FileRow(
             )
             .then(
                 if (onLongPress != null) {
-                    Modifier.combinedClickable(onClick = { if (selectionMode) onToggle() }, onLongClick = onLongPress)
+                    // Touch: no focus stop unless selecting. TV (keyboard): the row stays focusable so OK-hold can start
+                    // selecting, and a plain OK plays the file.
+                    Modifier
+                        .then(if (selectionMode || tv) Modifier else Modifier.focusProperties { canFocus = false })
+                        .combinedClickable(
+                            onClick = { if (selectionMode) onToggle() else if (tv && file.info.isVideo) onPlay() },
+                            onLongClick = onLongPress
+                        )
                 } else Modifier
             )
             .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selectionMode) {
-            androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = { onToggle() })
+            androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = null)
         }
         Column(Modifier.weight(1f)) {
             val label = file.info.episodeLabel

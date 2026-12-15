@@ -177,9 +177,7 @@ fun TitlePage(
     val copyLinks = onCopyLinks.takeIf { remoteFiles.isNotEmpty() }
     val shareLink = onShareLink
     // Selecting files to copy their links (long-press a row).
-    var picked by remember(group.key) { mutableStateOf(emptySet<String>()) }
-    val selecting = picked.isNotEmpty()
-    BackHandler(enabled = selecting) { picked = emptySet() }
+    var rawPicked by remember(group.key) { mutableStateOf(emptySet<String>()) }
     val pending = files.filter { downloadStates[it.item.id] == null }.map { it.item }
     val target = remember(files, playback, traktWatched) { playTarget(files, playback, traktWatched) }
 
@@ -187,6 +185,14 @@ fun TitlePage(
     val season = if (group.kind == MediaKind.SHOW) chosenSeason?.takeIf { it in seasons } ?: target?.file?.info?.season ?: seasons.firstOrNull() else null
     // Files with no season number always show, after the chosen season's.
     val listed = if (season == null) files else files.filter { it.info.season == season || it.info.season == null }
+
+    // Only files shown now count: ones that vanished or sit in another season are dropped.
+    val listedIds = listed.map { it.item.id }.toSet()
+    val picked = rawPicked intersect listedIds
+    val selecting = picked.isNotEmpty()
+    LaunchedEffect(picked) { if (picked != rawPicked) rawPicked = picked }
+    LaunchedEffect(season) { rawPicked = emptySet() }
+    BackHandler(enabled = selecting) { rawPicked = emptySet() }
 
     // D-pad: land on the main button (touch users get no stray focus highlight).
     val primaryFocus = remember { FocusRequester() }
@@ -389,11 +395,11 @@ fun TitlePage(
                         onShareLink = if (f.item.provider == ProviderId.LOCAL || selecting) null else shareLink?.let { sh -> { sh(f.item) } },
                         linkBusy = linkBusy,
                         onLongPress = if (copyLinks != null && f.item.provider != ProviderId.LOCAL) {
-                            { picked = picked + f.item.id }
+                            { rawPicked = picked + f.item.id }
                         } else null,
                         selectionMode = selecting,
                         selected = f.item.id in picked,
-                        onToggle = { picked = if (f.item.id in picked) picked - f.item.id else picked + f.item.id }
+                        onToggle = { rawPicked = if (f.item.id in picked) picked - f.item.id else picked + f.item.id }
                     )
                 }
                 if (onRemove != null) {
@@ -425,7 +431,7 @@ fun TitlePage(
                 val full = stringResource(R.string.browse_selected, picked.size)
                 Surface(Modifier.fillMaxWidth().align(Alignment.TopStart), color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer) {
                     Row(Modifier.statusBarsPadding().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { picked = emptySet() }) {
+                        IconButton(onClick = { rawPicked = emptySet() }) {
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browse_cancel_selection))
                         }
                         Text(
@@ -436,16 +442,16 @@ fun TitlePage(
                         )
                         val selectable = listed.filter { it.item.provider != ProviderId.LOCAL }.map { it.item.id }
                         if (selectable.any { it !in picked }) {
-                            IconButton(onClick = { picked = picked + selectable }) {
+                            IconButton(onClick = { rawPicked = picked + selectable }) {
                                 Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.browse_select_all))
                             }
                         }
                         TextButton(
                             onClick = {
-                                copyLinks?.invoke(copyableSelection(files, picked))
-                                picked = emptySet()
+                                copyLinks?.invoke(copyableSelection(listed, picked))
+                                rawPicked = emptySet()
                             },
-                            enabled = !linkBusy && copyableSelection(files, picked).isNotEmpty()
+                            enabled = !linkBusy && copyableSelection(listed, picked).isNotEmpty()
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))

@@ -90,4 +90,9 @@ class TitlePageTest {
         val local = ParsedItem(e2.item.copy(provider = ProviderId.LOCAL), e2.info)
         assertEquals(listOf(e1.item), copyableSelection(listOf(e1, local), setOf(e1.item.id, local.item.id)))
     }
+
+    @Test fun copyScopeIsLimitedToTheListedFiles() {
+        // e1 was picked in another season and is no longer listed.
+        assertEquals(listOf(e2.item), copyableSelection(listOf(e2, e3), setOf(e1.item.id, e2.item.id)))
+    }
 }
