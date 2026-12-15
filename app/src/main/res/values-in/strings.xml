@@ -1029,6 +1029,13 @@
     <string name="yt_type_videos">Video</string>
     <string name="yt_type_channels">Saluran</string>
     <string name="yt_type_playlists">Playlist</string>
+    <string name="media_playlist_created">Playlist dibuat</string>
+    <string name="media_playlist_renamed">Playlist diganti namanya</string>
+    <string name="media_playlist_deleted">Playlist dihapus</string>
+    <string name="media_playlists_shelf">Playlist · %1$d</string>
+    <plurals name="media_added_to_playlist_n">
+        <item quantity="other">%1$d lagu ditambahkan ke %2$s</item>
+    </plurals>
     <string name="yt_len_any">Durasi apa saja</string>
     <string name="yt_len_short">Kurang dari 4 mnt</string>
     <string name="yt_len_medium">4–20 mnt</string>

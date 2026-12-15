@@ -1074,6 +1074,14 @@
     <string name="yt_type_videos">வீடியோக்கள்</string>
     <string name="yt_type_channels">சேனல்கள்</string>
     <string name="yt_type_playlists">பிளேலிஸ்ட்கள்</string>
+    <string name="media_playlist_created">பிளேலிஸ்ட் உருவாக்கப்பட்டது</string>
+    <string name="media_playlist_renamed">பிளேலிஸ்ட் மறுபெயரிடப்பட்டது</string>
+    <string name="media_playlist_deleted">பிளேலிஸ்ட் நீக்கப்பட்டது</string>
+    <string name="media_playlists_shelf">பிளேலிஸ்ட்கள் · %1$d</string>
+    <plurals name="media_added_to_playlist_n">
+        <item quantity="one">%1$d பாடல் %2$s இல் சேர்க்கப்பட்டது</item>
+        <item quantity="other">%1$d பாடல்கள் %2$s இல் சேர்க்கப்பட்டன</item>
+    </plurals>
     <string name="yt_len_any">எந்த நீளமும்</string>
     <string name="yt_len_short">4 நிமிடத்திற்குள்</string>
     <string name="yt_len_medium">4–20 நிமிடம்</string>

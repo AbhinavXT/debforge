@@ -1074,6 +1074,14 @@
     <string name="yt_type_videos">व्हिडिओ</string>
     <string name="yt_type_channels">चॅनेल</string>
     <string name="yt_type_playlists">प्लेलिस्ट</string>
+    <string name="media_playlist_created">प्लेलिस्ट तयार केली</string>
+    <string name="media_playlist_renamed">प्लेलिस्टचे नाव बदलले</string>
+    <string name="media_playlist_deleted">प्लेलिस्ट हटवली</string>
+    <string name="media_playlists_shelf">प्लेलिस्ट · %1$d</string>
+    <plurals name="media_added_to_playlist_n">
+        <item quantity="one">%1$d ट्रॅक %2$s मध्ये जोडला</item>
+        <item quantity="other">%1$d ट्रॅक %2$s मध्ये जोडले</item>
+    </plurals>
     <string name="yt_len_any">कोणताही कालावधी</string>
     <string name="yt_len_short">४ मिनिटांपेक्षा कमी</string>
     <string name="yt_len_medium">४–२० मिनिटे</string>

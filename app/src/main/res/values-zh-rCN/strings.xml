@@ -1029,6 +1029,13 @@
     <string name="yt_type_videos">视频</string>
     <string name="yt_type_channels">频道</string>
     <string name="yt_type_playlists">播放列表</string>
+    <string name="media_playlist_created">已创建播放列表</string>
+    <string name="media_playlist_renamed">已重命名播放列表</string>
+    <string name="media_playlist_deleted">已删除播放列表</string>
+    <string name="media_playlists_shelf">播放列表 · %1$d</string>
+    <plurals name="media_added_to_playlist_n">
+        <item quantity="other">已将 %1$d 首曲目添加到 %2$s</item>
+    </plurals>
     <string name="yt_len_any">不限时长</string>
     <string name="yt_len_short">4 分钟以内</string>
     <string name="yt_len_medium">4–20 分钟</string>

@@ -1164,6 +1164,16 @@
     <string name="yt_type_videos">Видео</string>
     <string name="yt_type_channels">Каналы</string>
     <string name="yt_type_playlists">Плейлисты</string>
+    <string name="media_playlist_created">Плейлист создан</string>
+    <string name="media_playlist_renamed">Плейлист переименован</string>
+    <string name="media_playlist_deleted">Плейлист удалён</string>
+    <string name="media_playlists_shelf">Плейлисты · %1$d</string>
+    <plurals name="media_added_to_playlist_n">
+        <item quantity="one">%1$d трек добавлен в %2$s</item>
+        <item quantity="few">%1$d трека добавлено в %2$s</item>
+        <item quantity="many">%1$d треков добавлено в %2$s</item>
+        <item quantity="other">%1$d трека добавлено в %2$s</item>
+    </plurals>
     <string name="yt_len_any">Любая длительность</string>
     <string name="yt_len_short">До 4 мин</string>
     <string name="yt_len_medium">4–20 мин</string>

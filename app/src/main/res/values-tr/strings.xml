@@ -1074,6 +1074,14 @@
     <string name="yt_type_videos">Videolar</string>
     <string name="yt_type_channels">Kanallar</string>
     <string name="yt_type_playlists">Oynatma listeleri</string>
+    <string name="media_playlist_created">Çalma listesi oluşturuldu</string>
+    <string name="media_playlist_renamed">Çalma listesi yeniden adlandırıldı</string>
+    <string name="media_playlist_deleted">Çalma listesi silindi</string>
+    <string name="media_playlists_shelf">Çalma listeleri · %1$d</string>
+    <plurals name="media_added_to_playlist_n">
+        <item quantity="one">%1$d parça %2$s listesine eklendi</item>
+        <item quantity="other">%1$d parça %2$s listesine eklendi</item>
+    </plurals>
     <string name="yt_len_any">Herhangi bir süre</string>
     <string name="yt_len_short">4 dk altı</string>
     <string name="yt_len_medium">4–20 dk</string>

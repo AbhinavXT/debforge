@@ -1119,6 +1119,15 @@
     <string name="yt_type_videos">Vídeos</string>
     <string name="yt_type_channels">Canales</string>
     <string name="yt_type_playlists">Listas de reproducción</string>
+    <string name="media_playlist_created">Lista creada</string>
+    <string name="media_playlist_renamed">Lista renombrada</string>
+    <string name="media_playlist_deleted">Lista eliminada</string>
+    <string name="media_playlists_shelf">Listas de reproducción · %1$d</string>
+    <plurals name="media_added_to_playlist_n">
+        <item quantity="one">%1$d canción añadida a %2$s</item>
+        <item quantity="many">%1$d canciones añadidas a %2$s</item>
+        <item quantity="other">%1$d canciones añadidas a %2$s</item>
+    </plurals>
     <string name="yt_len_any">Cualquier duración</string>
     <string name="yt_len_short">Menos de 4 min</string>
     <string name="yt_len_medium">4–20 min</string>

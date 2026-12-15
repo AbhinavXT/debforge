@@ -1074,6 +1074,14 @@
     <string name="yt_type_videos">Videos</string>
     <string name="yt_type_channels">Kanäle</string>
     <string name="yt_type_playlists">Playlists</string>
+    <string name="media_playlist_created">Playlist erstellt</string>
+    <string name="media_playlist_renamed">Playlist umbenannt</string>
+    <string name="media_playlist_deleted">Playlist gelöscht</string>
+    <string name="media_playlists_shelf">Playlists · %1$d</string>
+    <plurals name="media_added_to_playlist_n">
+        <item quantity="one">%1$d Titel zu %2$s hinzugefügt</item>
+        <item quantity="other">%1$d Titel zu %2$s hinzugefügt</item>
+    </plurals>
     <string name="yt_len_any">Beliebige Länge</string>
     <string name="yt_len_short">Unter 4 Min.</string>
     <string name="yt_len_medium">4–20 Min.</string>

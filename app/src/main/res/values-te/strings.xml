@@ -1074,6 +1074,14 @@
     <string name="yt_type_videos">వీడియోలు</string>
     <string name="yt_type_channels">ఛానెల్‌లు</string>
     <string name="yt_type_playlists">ప్లేలిస్ట్‌లు</string>
+    <string name="media_playlist_created">ప్లేలిస్ట్ సృష్టించబడింది</string>
+    <string name="media_playlist_renamed">ప్లేలిస్ట్ పేరు మార్చబడింది</string>
+    <string name="media_playlist_deleted">ప్లేలిస్ట్ తొలగించబడింది</string>
+    <string name="media_playlists_shelf">ప్లేలిస్ట్‌లు · %1$d</string>
+    <plurals name="media_added_to_playlist_n">
+        <item quantity="one">%1$d ట్రాక్ %2$sకి జోడించబడింది</item>
+        <item quantity="other">%1$d ట్రాక్‌లు %2$sకి జోడించబడ్డాయి</item>
+    </plurals>
     <string name="yt_len_any">ఏ నిడివైనా</string>
     <string name="yt_len_short">4 నిమిషాల లోపు</string>
     <string name="yt_len_medium">4–20 నిమిషాలు</string>

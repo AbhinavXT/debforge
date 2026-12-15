@@ -66,6 +66,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlaylistAdd
@@ -342,6 +344,9 @@ internal fun MediaContent(
 ) {
     val cs = MaterialTheme.colorScheme
     val selecting = state.selected.isNotEmpty()
+    val msgCreated = stringResource(R.string.media_playlist_created)
+    val msgRenamed = stringResource(R.string.media_playlist_renamed)
+    val msgDeleted = stringResource(R.string.media_playlist_deleted)
     var confirm by remember { mutableStateOf<List<DownloadEntity>?>(null) }
     var confirmWatched by remember { mutableStateOf<WatchedConfirm?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -465,6 +470,12 @@ internal fun MediaContent(
                 }) else null)
             }
 
+            var showLists by remember { mutableStateOf(false) }
+            fun smartLabel(id: String) = when (id) {
+                SMART_MOST -> R.string.media_list_most_played
+                SMART_RECENT -> R.string.media_list_recently_added
+                else -> R.string.media_list_never_played
+            }
             if (state.kind == FileKind.Audio) {
                 // The options button stays outside the scrolling chips, so a long row cannot push it off screen.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -474,16 +485,6 @@ internal fun MediaContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilterChip(state.audioList == null, { lists.onPick(null) }, { Text(stringResource(R.string.search_kind_all)) })
-                    FilterChip(state.audioList == BROWSE_FOLDERS, { lists.onPick(BROWSE_FOLDERS) }, { Text(stringResource(R.string.media_browse_folders)) })
-                    FilterChip(state.audioList == BROWSE_ARTISTS, { lists.onPick(BROWSE_ARTISTS) }, { Text(stringResource(R.string.media_browse_artists)) })
-                    FilterChip(state.audioList == BROWSE_ALBUMS, { lists.onPick(BROWSE_ALBUMS) }, { Text(stringResource(R.string.media_browse_albums)) })
-                    FilterChip(state.audioList == "fav", { lists.onPick("fav") }, { Text(stringResource(R.string.media_list_favourites)) })
-                    var showLists by remember { mutableStateOf(false) }
-                    fun smartLabel(id: String) = when (id) {
-                        SMART_MOST -> R.string.media_list_most_played
-                        SMART_RECENT -> R.string.media_list_recently_added
-                        else -> R.string.media_list_never_played
-                    }
                     val smartPick = state.audioList?.takeIf { it in state.smartLists }
                     FilterChip(
                         smartPick != null || pickedList != null, { showLists = true },
@@ -494,6 +495,10 @@ internal fun MediaContent(
                             )
                         }
                     )
+                    FilterChip(state.audioList == BROWSE_FOLDERS, { lists.onPick(BROWSE_FOLDERS) }, { Text(stringResource(R.string.media_browse_folders)) })
+                    FilterChip(state.audioList == BROWSE_ARTISTS, { lists.onPick(BROWSE_ARTISTS) }, { Text(stringResource(R.string.media_browse_artists)) })
+                    FilterChip(state.audioList == BROWSE_ALBUMS, { lists.onPick(BROWSE_ALBUMS) }, { Text(stringResource(R.string.media_browse_albums)) })
+                    FilterChip(state.audioList == "fav", { lists.onPick("fav") }, { Text(stringResource(R.string.media_list_favourites)) })
                     if (showLists) ModalBottomSheet(onDismissRequest = { showLists = false }) {
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                             state.smartLists.forEach { id ->
@@ -536,6 +541,19 @@ internal fun MediaContent(
                         }
                     }
                 }
+            }
+
+            if (state.kind == FileKind.Audio && state.audioList == null && state.openGroup == null && state.query.isBlank()) {
+                val count = state.smartLists.size + state.lists.playlists.size
+                val source = remember { MutableInteractionSource() }
+                ListItem(
+                    headlineContent = { Text(if (count > 0) stringResource(R.string.media_playlists_shelf, count) else stringResource(R.string.media_new_playlist)) },
+                    leadingContent = { Icon(if (count > 0) Icons.Rounded.QueueMusic else Icons.Rounded.Add, null) },
+                    trailingContent = if (count > 0) ({ Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }) else null,
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.padding(horizontal = 8.dp).focusRing(source, RoundedCornerShape(12.dp))
+                        .clickable(source, null) { if (count > 0) showLists = true else nameFor = null to emptyList() }
+                )
             }
 
             val items = state.current
@@ -691,7 +709,7 @@ internal fun MediaContent(
     addTo?.let { ids ->
         AddToPlaylistDialog(
             state.lists.playlists,
-            onPick = { lists.onAddTo(it.id, ids); onClearSelection() },
+            onPick = { lists.onAddTo(it.id, ids); onClearSelection(); tell(context.resources.getQuantityString(R.plurals.media_added_to_playlist_n, ids.size, ids.size, it.name)) },
             onNew = { nameFor = null to ids },
             onDismiss = { addTo = null }
         )
@@ -700,7 +718,10 @@ internal fun MediaContent(
         PlaylistNameDialog(
             title = stringResource(if (renaming == null) R.string.media_new_playlist else R.string.media_playlist_rename),
             initial = state.lists.playlists.firstOrNull { it.id == renaming }?.name.orEmpty(),
-            onSave = { n -> if (renaming == null) { lists.onCreate(n, ids); if (ids.isNotEmpty()) onClearSelection() } else lists.onRename(renaming, n) },
+            onSave = { n ->
+                if (renaming == null) { lists.onCreate(n, ids); if (ids.isNotEmpty()) onClearSelection(); tell(msgCreated) }
+                else { lists.onRename(renaming, n); tell(msgRenamed) }
+            },
             onDismiss = { nameFor = null }
         )
     }
@@ -718,7 +739,7 @@ internal fun MediaContent(
             title = { Text(stringResource(R.string.media_playlist_delete)) },
             text = { Text(stringResource(R.string.media_playlist_delete_body, p.name)) },
             confirmButton = {
-                TextButton(onClick = { deleteList = null; lists.onDelete(p.id) }) { Text(stringResource(R.string.media_delete), color = cs.error) }
+                TextButton(onClick = { deleteList = null; lists.onDelete(p.id); tell(msgDeleted) }) { Text(stringResource(R.string.media_delete), color = cs.error) }
             },
             dismissButton = { TextButton(onClick = { deleteList = null }) { Text(stringResource(R.string.action_cancel)) } }
         )
