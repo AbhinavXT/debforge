@@ -164,9 +164,9 @@ fun TitlePage(
             .filter { it.size >= 2 }
             .mapNotNull { fs -> zipFor(fs.first().item, fs.size) }
     }
-    val linksOk = files.none { it.item.provider == ProviderId.LOCAL }
-    val copyLinks = onCopyLinks.takeIf { linksOk }
-    val shareLink = onShareLink.takeIf { linksOk }
+    val remoteFiles = files.filter { it.item.provider != ProviderId.LOCAL }
+    val copyLinks = onCopyLinks.takeIf { remoteFiles.isNotEmpty() }
+    val shareLink = onShareLink
     var titleMenu by remember { mutableStateOf(false) }
     val pending = files.filter { downloadStates[it.item.id] == null }.map { it.item }
     val target = remember(files, playback, traktWatched) { playTarget(files, playback, traktWatched) }
@@ -272,7 +272,7 @@ fun TitlePage(
                                             text = { Text(stringResource(R.string.action_copy_all_links)) },
                                             leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                                             enabled = !linkBusy,
-                                            onClick = { titleMenu = false; copyLinks(files.map { it.item }) }
+                                            onClick = { titleMenu = false; copyLinks(remoteFiles.map { it.item }) }
                                         )
                                     }
                                 }
@@ -392,8 +392,8 @@ fun TitlePage(
                         onPlay = { onPlay(f) },
                         playback = playback[f.item.id],
                         watchedOnTrakt = traktWatched.isNotEmpty() && TraktMatch.keyOf(f.info) in traktWatched,
-                        onCopyLink = copyLinks?.let { c -> { c(listOf(f.item)) } },
-                        onShareLink = shareLink?.let { sh -> { sh(f.item) } },
+                        onCopyLink = if (f.item.provider == ProviderId.LOCAL) null else onCopyLinks?.let { c -> { c(listOf(f.item)) } },
+                        onShareLink = if (f.item.provider == ProviderId.LOCAL) null else shareLink?.let { sh -> { sh(f.item) } },
                         linkBusy = linkBusy
                     )
                 }
