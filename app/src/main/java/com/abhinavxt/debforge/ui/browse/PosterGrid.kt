@@ -344,6 +344,7 @@ internal fun Overview(text: String) {
     )
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun FileRow(
     file: ParsedItem,
@@ -358,17 +359,33 @@ internal fun FileRow(
     onCopyLink: (() -> Unit)? = null,
     /** Null hides it (TV, local files). */
     onShareLink: (() -> Unit)? = null,
-    linkBusy: Boolean = false
+    linkBusy: Boolean = false,
+    /** Null: the row can't be selected. Long-press (TV: hold OK) starts selecting. */
+    onLongPress: (() -> Unit)? = null,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    /** A tap while selecting. */
+    onToggle: () -> Unit = {}
 ) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 3.dp)
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(
+                if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+            .then(
+                if (onLongPress != null) {
+                    Modifier.combinedClickable(onClick = { if (selectionMode) onToggle() }, onLongClick = onLongPress)
+                } else Modifier
+            )
             .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (selectionMode) {
+            androidx.compose.material3.Checkbox(checked = selected, onCheckedChange = { onToggle() })
+        }
         Column(Modifier.weight(1f)) {
             val label = file.info.episodeLabel
             if (label != null) {
@@ -407,6 +424,8 @@ internal fun FileRow(
             }
         }
         val what = file.info.episodeLabel ?: file.info.title
+        // No per-row buttons while selecting.
+        if (selectionMode) return@Row
         if (file.info.isVideo) {
             // Stream straight from the service — no download needed.
             FilledTonalIconButton(onClick = onPlay, modifier = Modifier.size(48.dp)) {

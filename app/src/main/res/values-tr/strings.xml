@@ -12,7 +12,7 @@
     <string name="action_share">Paylaş</string>
     <string name="action_copy_link">Bağlantıyı kopyala</string>
     <string name="action_share_link">Bağlantıyı paylaş</string>
-    <string name="action_copy_all_links">Tüm bağlantıları kopyala</string>
+    <string name="action_copy_all_links">Bağlantıları kopyala</string>
     <string name="link_copied">Bağlantı kopyalandı</string>
     <string name="links_copied">Bağlantılar kopyalandı</string>
     <string name="links_copied_partial">%2$d bağlantıdan %1$d tanesi kopyalandı</string>

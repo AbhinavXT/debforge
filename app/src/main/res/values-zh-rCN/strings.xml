@@ -12,7 +12,7 @@
     <string name="action_share">分享</string>
     <string name="action_copy_link">复制链接</string>
     <string name="action_share_link">分享链接</string>
-    <string name="action_copy_all_links">复制所有链接</string>
+    <string name="action_copy_all_links">复制链接</string>
     <string name="link_copied">链接已复制</string>
     <string name="links_copied">链接已复制</string>
     <string name="links_copied_partial">已复制 %1$d/%2$d 个链接</string>

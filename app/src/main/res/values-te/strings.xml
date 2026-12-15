@@ -12,7 +12,7 @@
     <string name="action_share">షేర్ చేయి</string>
     <string name="action_copy_link">లింక్ కాపీ చేయండి</string>
     <string name="action_share_link">లింక్ షేర్ చేయండి</string>
-    <string name="action_copy_all_links">అన్ని లింక్‌లను కాపీ చేయండి</string>
+    <string name="action_copy_all_links">లింక్‌లను కాపీ చేయండి</string>
     <string name="link_copied">లింక్ కాపీ అయింది</string>
     <string name="links_copied">లింక్‌లు కాపీ అయ్యాయి</string>
     <string name="links_copied_partial">%2$d లో %1$d లింక్‌లు కాపీ అయ్యాయి</string>

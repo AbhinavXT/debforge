@@ -80,4 +80,14 @@ class TitlePageTest {
         assertFalse(isWatched(e1.info, pos(e1, 600_000), setOf(key)))
         assertFalse(isWatched(e2.info, null, setOf(key)))
     }
+
+    @Test fun copyableSelectionKeepsListOrderAndPickedOnly() {
+        assertEquals(listOf(e1.item, e3.item), copyableSelection(shows, setOf(e3.item.id, e1.item.id)))
+        assertTrue(copyableSelection(shows, emptySet()).isEmpty())
+    }
+
+    @Test fun copyableSelectionSkipsDeviceFiles() {
+        val local = ParsedItem(e2.item.copy(provider = ProviderId.LOCAL), e2.info)
+        assertEquals(listOf(e1.item), copyableSelection(listOf(e1, local), setOf(e1.item.id, local.item.id)))
+    }
 }

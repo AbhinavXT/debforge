@@ -1,5 +1,6 @@
 package com.abhinavxt.debforge.ui.browse
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -67,6 +70,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -119,6 +124,10 @@ internal fun playTarget(files: List<ParsedItem>, playback: Map<String, PlaybackE
     return PlayTarget(next, false)
 }
 
+/** The files whose ids are in [picked] that have a link to copy (not on the device), in list order. */
+internal fun copyableSelection(files: List<ParsedItem>, picked: Set<String>): List<DownloadItem> =
+    files.filter { it.item.id in picked && it.item.provider != ProviderId.LOCAL }.map { it.item }
+
 /**
  * Full page for one title (replaces the old bottom sheet): backdrop, overview, Play / Resume,
  * "Download all", Follow, season chips and every file with its own actions.
@@ -167,7 +176,10 @@ fun TitlePage(
     val remoteFiles = files.filter { it.item.provider != ProviderId.LOCAL }
     val copyLinks = onCopyLinks.takeIf { remoteFiles.isNotEmpty() }
     val shareLink = onShareLink
-    var titleMenu by remember { mutableStateOf(false) }
+    // Selecting files to copy their links (long-press a row).
+    var picked by remember(group.key) { mutableStateOf(emptySet<String>()) }
+    val selecting = picked.isNotEmpty()
+    BackHandler(enabled = selecting) { picked = emptySet() }
     val pending = files.filter { downloadStates[it.item.id] == null }.map { it.item }
     val target = remember(files, playback, traktWatched) { playTarget(files, playback, traktWatched) }
 
@@ -257,25 +269,6 @@ fun TitlePage(
                                     modifier = downloadModifier.focusRequester(primaryFocus),
                                     content = downloadContent
                                 )
-                            }
-                            if (copyLinks != null) {
-                                Box {
-                                    OutlinedIconButton(onClick = { titleMenu = true }, modifier = Modifier.size(48.dp)) {
-                                        if (linkBusy) {
-                                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                        } else {
-                                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.browse_more_actions))
-                                        }
-                                    }
-                                    DropdownMenu(expanded = titleMenu, onDismissRequest = { titleMenu = false }) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.action_copy_all_links)) },
-                                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
-                                            enabled = !linkBusy,
-                                            onClick = { titleMenu = false; copyLinks(remoteFiles.map { it.item }) }
-                                        )
-                                    }
-                                }
                             }
                             if (following != null) {
                                 val followCd = stringResource(if (following) R.string.follow_following else R.string.follow_action)
@@ -392,9 +385,15 @@ fun TitlePage(
                         onPlay = { onPlay(f) },
                         playback = playback[f.item.id],
                         watchedOnTrakt = traktWatched.isNotEmpty() && TraktMatch.keyOf(f.info) in traktWatched,
-                        onCopyLink = if (f.item.provider == ProviderId.LOCAL) null else onCopyLinks?.let { c -> { c(listOf(f.item)) } },
-                        onShareLink = if (f.item.provider == ProviderId.LOCAL) null else shareLink?.let { sh -> { sh(f.item) } },
-                        linkBusy = linkBusy
+                        onCopyLink = if (f.item.provider == ProviderId.LOCAL || selecting) null else onCopyLinks?.let { c -> { c(listOf(f.item)) } },
+                        onShareLink = if (f.item.provider == ProviderId.LOCAL || selecting) null else shareLink?.let { sh -> { sh(f.item) } },
+                        linkBusy = linkBusy,
+                        onLongPress = if (copyLinks != null && f.item.provider != ProviderId.LOCAL) {
+                            { picked = picked + f.item.id }
+                        } else null,
+                        selectionMode = selecting,
+                        selected = f.item.id in picked,
+                        onToggle = { picked = if (f.item.id in picked) picked - f.item.id else picked + f.item.id }
                     )
                 }
                 if (onRemove != null) {
@@ -421,7 +420,41 @@ fun TitlePage(
             }
             // Once the backdrop has scrolled away a plain bar keeps the arrow readable over the list.
             val barShown by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-            if (barShown) {
+            if (selecting) {
+                val cs = MaterialTheme.colorScheme
+                val full = stringResource(R.string.browse_selected, picked.size)
+                Surface(Modifier.fillMaxWidth().align(Alignment.TopStart), color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer) {
+                    Row(Modifier.statusBarsPadding().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { picked = emptySet() }) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.browse_cancel_selection))
+                        }
+                        Text(
+                            picked.size.toString(),
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f).semantics { contentDescription = full }
+                        )
+                        val selectable = listed.filter { it.item.provider != ProviderId.LOCAL }.map { it.item.id }
+                        if (selectable.any { it !in picked }) {
+                            IconButton(onClick = { picked = picked + selectable }) {
+                                Icon(Icons.Rounded.SelectAll, contentDescription = stringResource(R.string.browse_select_all))
+                            }
+                        }
+                        TextButton(
+                            onClick = {
+                                copyLinks?.invoke(copyableSelection(files, picked))
+                                picked = emptySet()
+                            },
+                            enabled = !linkBusy && copyableSelection(files, picked).isNotEmpty()
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.action_copy_all_links))
+                        }
+                        Spacer(Modifier.width(4.dp))
+                    }
+                }
+            } else if (barShown) {
                 Surface(Modifier.fillMaxWidth().align(Alignment.TopStart), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 3.dp) {
                     Row(Modifier.statusBarsPadding().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onClose) {

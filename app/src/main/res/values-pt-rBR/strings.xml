@@ -12,7 +12,7 @@
     <string name="action_share">Compartilhar</string>
     <string name="action_copy_link">Copiar link</string>
     <string name="action_share_link">Compartilhar link</string>
-    <string name="action_copy_all_links">Copiar todos os links</string>
+    <string name="action_copy_all_links">Copiar links</string>
     <string name="link_copied">Link copiado</string>
     <string name="links_copied">Links copiados</string>
     <string name="links_copied_partial">%1$d de %2$d links copiados</string>
