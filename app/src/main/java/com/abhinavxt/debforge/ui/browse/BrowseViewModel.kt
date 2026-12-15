@@ -735,6 +735,66 @@ class BrowseViewModel @Inject constructor(
         }
     }
 
+    // --- copy / share download links -------------------------------------------------
+
+    private val _linkBusy = MutableStateFlow(false)
+    /** A link is being asked of the service (the buttons wait). */
+    val linkBusy: StateFlow<Boolean> = _linkBusy
+
+    /** Resolves [items] one by one (kept off the service's rate limits) into links; the first failure's message is reported when none resolve. */
+    private suspend fun resolveUrls(items: List<DownloadItem>): Pair<List<String>, String?> {
+        val urls = mutableListOf<String>()
+        var firstError: String? = null
+        for (item in items) {
+            val direct = item.downloadUrl
+            if (direct != null) { urls += direct; continue }
+            when (val r = downloadsRepository.resolveLink(item.provider, item.sourceRef)) {
+                is DataResult.Success -> urls += r.data.url
+                is DataResult.Error -> if (firstError == null) firstError = r.message
+            }
+        }
+        return urls to firstError
+    }
+
+    /** Copies the download link of each of [items] (one per line); says how many failed when some did. */
+    fun copyLinks(items: List<DownloadItem>) {
+        if (items.isEmpty() || _linkBusy.value) return
+        viewModelScope.launch {
+            _linkBusy.value = true
+            try {
+                val (urls, error) = resolveUrls(items)
+                when (com.abhinavxt.debforge.domain.LinkExport.outcome(items.size, urls.size)) {
+                    com.abhinavxt.debforge.domain.LinkExport.Outcome.NONE -> error?.let { _events.emit(it) }
+                    com.abhinavxt.debforge.domain.LinkExport.Outcome.ALL -> {
+                        val done = appContext.getString(if (items.size == 1) R.string.link_copied else R.string.links_copied)
+                        com.abhinavxt.debforge.ui.copyText(appContext, com.abhinavxt.debforge.domain.LinkExport.join(urls), done)
+                    }
+                    com.abhinavxt.debforge.domain.LinkExport.Outcome.PARTIAL -> {
+                        com.abhinavxt.debforge.ui.copyText(appContext, com.abhinavxt.debforge.domain.LinkExport.join(urls), null)
+                        _events.emit(appContext.getString(R.string.links_copied_partial, urls.size, items.size))
+                    }
+                }
+            } finally {
+                _linkBusy.value = false
+            }
+        }
+    }
+
+    /** Opens the share sheet with the download link of [item]. */
+    fun shareLink(item: DownloadItem) {
+        if (_linkBusy.value) return
+        viewModelScope.launch {
+            _linkBusy.value = true
+            try {
+                val (urls, error) = resolveUrls(listOf(item))
+                if (urls.isEmpty()) error?.let { _events.emit(it) }
+                else com.abhinavxt.debforge.ui.shareText(appContext, urls.first())
+            } finally {
+                _linkBusy.value = false
+            }
+        }
+    }
+
     // --- continue watching -------------------------------------------------------
 
     /** Every saved position by item id (progress bars, "Watched"). */

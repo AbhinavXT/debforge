@@ -10,6 +10,12 @@
     <string name="action_play">प्ले करा</string>
     <string name="action_open">उघडा</string>
     <string name="action_share">शेअर करा</string>
+    <string name="action_copy_link">लिंक कॉपी करा</string>
+    <string name="action_share_link">लिंक शेअर करा</string>
+    <string name="action_copy_all_links">सर्व लिंक कॉपी करा</string>
+    <string name="link_copied">लिंक कॉपी केली</string>
+    <string name="links_copied">लिंक कॉपी केल्या</string>
+    <string name="links_copied_partial">%2$d पैकी %1$d लिंक कॉपी केल्या</string>
     <string name="action_remove">काढून टाका</string>
     <string name="action_retry">पुन्हा प्रयत्न करा</string>
     <string name="action_save">सेव्ह करा</string>

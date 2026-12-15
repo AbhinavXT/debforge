@@ -10,6 +10,12 @@
     <string name="action_play">Reproducir</string>
     <string name="action_open">Abrir</string>
     <string name="action_share">Compartir</string>
+    <string name="action_copy_link">Copiar enlace</string>
+    <string name="action_share_link">Compartir enlace</string>
+    <string name="action_copy_all_links">Copiar todos los enlaces</string>
+    <string name="link_copied">Enlace copiado</string>
+    <string name="links_copied">Enlaces copiados</string>
+    <string name="links_copied_partial">Se copiaron %1$d de %2$d enlaces</string>
     <string name="action_remove">Quitar</string>
     <string name="action_retry">Reintentar</string>
     <string name="action_save">Guardar</string>

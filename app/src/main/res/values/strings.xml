@@ -11,6 +11,12 @@
     <string name="action_play">Play</string>
     <string name="action_open">Open</string>
     <string name="action_share">Share</string>
+    <string name="action_copy_link">Copy link</string>
+    <string name="action_share_link">Share link</string>
+    <string name="action_copy_all_links">Copy all links</string>
+    <string name="link_copied">Link copied</string>
+    <string name="links_copied">Links copied</string>
+    <string name="links_copied_partial">Copied %1$d of %2$d links</string>
     <string name="action_remove">Remove</string>
     <string name="action_retry">Retry</string>
     <string name="action_save">Save</string>

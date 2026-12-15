@@ -160,6 +160,8 @@ interface ControlsActions {
     fun setStats(on: Boolean)
     /** The public link to share for what plays now (null = nothing safe to share; More hides Share). */
     fun shareLink(): String? = null
+    /** Whether More offers Share: a public link now, or one the service is asked for when it is tapped. */
+    fun canShare(): Boolean = shareLink() != null
     fun share() {}
     /** Video on the CPU instead of the chip (reloads at the same second). */
     fun setSoftwareDecoding(on: Boolean)
@@ -1184,7 +1186,7 @@ private fun MorePanel(state: ControlsState, actions: ControlsActions) {
                 MoreRow(Icons.Rounded.ScreenRotation, stringResource(R.string.player_rotate)) { state.panel = null; actions.rotateScreen() }
             }
         }
-        if (actions.shareLink() != null) {
+        if (actions.canShare()) {
             item {
                 MoreRow(Icons.Rounded.Share, stringResource(R.string.action_share)) { actions.share() }
             }

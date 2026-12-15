@@ -41,11 +41,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import com.abhinavxt.debforge.domain.ProviderId
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
@@ -186,6 +189,7 @@ fun BrowseScreen(
     var selectionMenu by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val linkBusy by viewModel.linkBusy.collectAsStateWithLifecycle()
     val isTv = remember(context) {
         (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
             android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
@@ -486,6 +490,18 @@ fun BrowseScreen(
                                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.browse_more_actions))
                             }
                             DropdownMenu(expanded = selectionMenu, onDismissRequest = { selectionMenu = false }) {
+                                if (pickedItems.none { it.provider == ProviderId.LOCAL }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_copy_all_links)) },
+                                        leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                                        enabled = !linkBusy,
+                                        onClick = {
+                                            viewModel.copyLinks(pickedItems)
+                                            selectionMenu = false
+                                            selected = emptySet()
+                                        }
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.browse_mark_watched)) },
                                     leadingIcon = { Icon(Icons.Rounded.DoneAll, contentDescription = null) },
@@ -825,6 +841,9 @@ fun BrowseScreen(
             state = downloadStates[f.item.id],
             onDownload = { handleEnqueue(listOf(f.item)); openFile = null },
             onPlay = { viewModel.play(f.item, f.info.displayTitle); openFile = null },
+            onCopyLink = if (f.item.provider == ProviderId.LOCAL) null else { { viewModel.copyLinks(listOf(f.item)) } },
+            onShareLink = if (f.item.provider == ProviderId.LOCAL) null else { { viewModel.shareLink(f.item) } },
+            linkBusy = linkBusy,
             onDismiss = { openFile = null },
             onRemove = removeAction(listOf(f.item), f.info.displayTitle) { confirmRemove = it; openFile = null },
             removeLabel = stringResource(if (state.local) R.string.action_delete_device else R.string.action_remove)
@@ -1144,6 +1163,9 @@ private fun FileInfoDialog(
     state: DownloadState?,
     onDownload: () -> Unit,
     onPlay: () -> Unit,
+    onCopyLink: (() -> Unit)?,
+    onShareLink: (() -> Unit)?,
+    linkBusy: Boolean,
     onDismiss: () -> Unit,
     onRemove: (() -> Unit)? = null,
     removeLabel: String = ""
@@ -1170,6 +1192,28 @@ private fun FileInfoDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (onCopyLink != null || onShareLink != null) {
+                    Spacer(Modifier.height(4.dp))
+                    Row {
+                        if (onCopyLink != null) {
+                            TextButton(onClick = onCopyLink, enabled = !linkBusy) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.action_copy_link))
+                            }
+                        }
+                        if (onShareLink != null) {
+                            TextButton(onClick = onShareLink, enabled = !linkBusy) {
+                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.action_share_link))
+                            }
+                        }
+                        if (linkBusy) {
+                            CircularProgressIndicator(Modifier.padding(start = 8.dp).size(20.dp).align(Alignment.CenterVertically), strokeWidth = 2.dp)
+                        }
+                    }
+                }
             }
         },
         confirmButton = {

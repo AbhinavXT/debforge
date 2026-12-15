@@ -118,8 +118,22 @@ class VideoActions internal constructor(private val s: VideoSession) : ControlsA
         return com.abhinavxt.debforge.domain.ShareLinks.original(id.provider, id.sourceRef, player?.currentPosition ?: 0L)
     }
 
+    private fun resolvableIdentity() = s.identity?.takeIf {
+        s.youtube == null && com.abhinavxt.debforge.domain.LinkExport.canResolve(it.provider, it.sourceRef)
+    }
+
+    override fun canShare() = shareLink() != null || resolvableIdentity() != null
+
     override fun share() {
-        shareLink()?.let { com.abhinavxt.debforge.ui.shareText(s.context, it) }
+        shareLink()?.let { com.abhinavxt.debforge.ui.shareText(s.context, it); return }
+        // A debrid file: its download link is asked of the service now (it is private, so the user picks who gets it).
+        val id = resolvableIdentity() ?: return
+        s.scope.launch {
+            when (val r = s.repository.resolveLink(id.provider, id.sourceRef)) {
+                is com.abhinavxt.debforge.domain.DataResult.Success -> com.abhinavxt.debforge.ui.shareText(s.context, r.data.url)
+                is com.abhinavxt.debforge.domain.DataResult.Error -> s.showMessage(r.message)
+            }
+        }
     }
 
     override fun qualityValue() = s.youtube?.let { "${it.height}p" } ?: s.streamQualityLabel()

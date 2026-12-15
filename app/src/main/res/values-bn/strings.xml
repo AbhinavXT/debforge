@@ -10,6 +10,12 @@
     <string name="action_play">চালান</string>
     <string name="action_open">খুলুন</string>
     <string name="action_share">শেয়ার করুন</string>
+    <string name="action_copy_link">লিঙ্ক কপি করুন</string>
+    <string name="action_share_link">লিঙ্ক শেয়ার করুন</string>
+    <string name="action_copy_all_links">সব লিঙ্ক কপি করুন</string>
+    <string name="link_copied">লিঙ্ক কপি হয়েছে</string>
+    <string name="links_copied">লিঙ্কগুলো কপি হয়েছে</string>
+    <string name="links_copied_partial">%2$d-এর মধ্যে %1$d টি লিঙ্ক কপি হয়েছে</string>
     <string name="action_remove">সরান</string>
     <string name="action_retry">আবার চেষ্টা করুন</string>
     <string name="action_save">সেভ করুন</string>
