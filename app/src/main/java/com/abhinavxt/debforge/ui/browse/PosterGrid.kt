@@ -34,6 +34,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -350,7 +353,12 @@ internal fun FileRow(
     onDownload: () -> Unit,
     onPlay: () -> Unit,
     playback: com.abhinavxt.debforge.data.playback.PlaybackEntity? = null,
-    watchedOnTrakt: Boolean = false
+    watchedOnTrakt: Boolean = false,
+    /** Null hides the "more" menu entry (local files). */
+    onCopyLink: (() -> Unit)? = null,
+    /** Null hides it (TV, local files). */
+    onShareLink: (() -> Unit)? = null,
+    linkBusy: Boolean = false
 ) {
     Row(
         Modifier
@@ -410,6 +418,36 @@ internal fun FileRow(
         } else {
             FilledIconButton(onClick = onDownload, modifier = Modifier.padding(start = 4.dp).size(48.dp)) {
                 Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.sheet_download_cd, what))
+            }
+        }
+        if (onCopyLink != null || onShareLink != null) {
+            var menu by remember { mutableStateOf(false) }
+            Box {
+                androidx.compose.material3.IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
+                    if (linkBusy) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.browse_more_actions))
+                    }
+                }
+                androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    if (onCopyLink != null) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_copy_link)) },
+                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                            enabled = !linkBusy,
+                            onClick = { menu = false; onCopyLink() }
+                        )
+                    }
+                    if (onShareLink != null) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_share_link)) },
+                            leadingIcon = { Icon(Icons.Rounded.Share, contentDescription = null) },
+                            enabled = !linkBusy,
+                            onClick = { menu = false; onShareLink() }
+                        )
+                    }
+                }
             }
         }
     }

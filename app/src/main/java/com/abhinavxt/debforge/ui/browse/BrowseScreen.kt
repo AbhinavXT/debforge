@@ -408,7 +408,10 @@ fun BrowseScreen(
                         ?.let { "${it.item.provider.name}|${group.info.groupKey}" in followed },
                     onToggleFollow = { viewModel.toggleFollow(group) },
                     playback = playback,
-                    traktWatched = traktWatched
+                    traktWatched = traktWatched,
+                    onCopyLinks = viewModel::copyLinks,
+                    onShareLink = if (isTv) null else viewModel::shareLink,
+                    linkBusy = linkBusy
                 )
             }
         } else if (openGroupKey != null) {

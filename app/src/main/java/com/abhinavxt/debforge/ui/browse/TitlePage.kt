@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderZip
@@ -31,6 +33,9 @@ import androidx.compose.material.icons.rounded.NotificationAdd
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -47,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +77,7 @@ import com.abhinavxt.debforge.data.playback.PlaybackEntity
 import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.MediaKind
+import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.ReleaseInfo
 import com.abhinavxt.debforge.domain.Resume
 import com.abhinavxt.debforge.domain.TraktMatch
@@ -139,7 +146,12 @@ fun TitlePage(
     /** Saved positions by item id: progress bars and "Watched". */
     playback: Map<String, PlaybackEntity> = emptyMap(),
     /** Watched on Trakt ([TraktMatch] keys). */
-    traktWatched: Set<String> = emptySet()
+    traktWatched: Set<String> = emptySet(),
+    /** Null hides copy-link actions (also hidden when any file is on the device). */
+    onCopyLinks: ((List<DownloadItem>) -> Unit)? = null,
+    /** Null hides share (TV). */
+    onShareLink: ((DownloadItem) -> Unit)? = null,
+    linkBusy: Boolean = false
 ) {
     val files = remember(group) { group.sortedFiles }
     // One "whole torrent as .zip" option per multi-file torrent in this title
@@ -152,6 +164,10 @@ fun TitlePage(
             .filter { it.size >= 2 }
             .mapNotNull { fs -> zipFor(fs.first().item, fs.size) }
     }
+    val linksOk = files.none { it.item.provider == ProviderId.LOCAL }
+    val copyLinks = onCopyLinks.takeIf { linksOk }
+    val shareLink = onShareLink.takeIf { linksOk }
+    var titleMenu by remember { mutableStateOf(false) }
     val pending = files.filter { downloadStates[it.item.id] == null }.map { it.item }
     val target = remember(files, playback, traktWatched) { playTarget(files, playback, traktWatched) }
 
@@ -241,6 +257,25 @@ fun TitlePage(
                                     modifier = downloadModifier.focusRequester(primaryFocus),
                                     content = downloadContent
                                 )
+                            }
+                            if (copyLinks != null) {
+                                Box {
+                                    OutlinedIconButton(onClick = { titleMenu = true }, modifier = Modifier.size(48.dp)) {
+                                        if (linkBusy) {
+                                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        } else {
+                                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.browse_more_actions))
+                                        }
+                                    }
+                                    DropdownMenu(expanded = titleMenu, onDismissRequest = { titleMenu = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.action_copy_all_links)) },
+                                            leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
+                                            enabled = !linkBusy,
+                                            onClick = { titleMenu = false; copyLinks(files.map { it.item }) }
+                                        )
+                                    }
+                                }
                             }
                             if (following != null) {
                                 val followCd = stringResource(if (following) R.string.follow_following else R.string.follow_action)
@@ -356,7 +391,10 @@ fun TitlePage(
                         onDownload = { onDownload(listOf(f.item)) },
                         onPlay = { onPlay(f) },
                         playback = playback[f.item.id],
-                        watchedOnTrakt = traktWatched.isNotEmpty() && TraktMatch.keyOf(f.info) in traktWatched
+                        watchedOnTrakt = traktWatched.isNotEmpty() && TraktMatch.keyOf(f.info) in traktWatched,
+                        onCopyLink = copyLinks?.let { c -> { c(listOf(f.item)) } },
+                        onShareLink = shareLink?.let { sh -> { sh(f.item) } },
+                        linkBusy = linkBusy
                     )
                 }
                 if (onRemove != null) {
