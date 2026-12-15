@@ -268,8 +268,10 @@ class YouTubeViewModel @Inject constructor(
     fun openNew(item: com.abhinavxt.debforge.data.subscriptions.NewFeedItem) {
         // The item key is the video id, so a tile without a stored url still opens.
         val url = item.mediaUrl ?: "https://www.youtube.com/watch?v=${item.itemKey}"
-        viewModelScope.launch { subscriptions.markSeen(item.subId, item.itemKey) }
-        pick(YouTubeSearchResult(url, item.title, item.subTitle, item.durationSec ?: 0, item.thumbUrl))
+        // Marked seen only once the video resolved: a failed tap must not make the tile vanish.
+        pick(YouTubeSearchResult(url, item.title, item.subTitle, item.durationSec ?: 0, item.thumbUrl)) {
+            viewModelScope.launch { subscriptions.markSeen(item.subId, item.itemKey) }
+        }
     }
 
     fun markAllSeen() { viewModelScope.launch { subscriptions.markAllSeen() } }
@@ -523,7 +525,7 @@ class YouTubeViewModel @Inject constructor(
      * A tapped search, channel or trending result. A phone or tablet plays it straight away on the watch page at the
      * default quality ("ask every time": the quality sheet first); a TV opens the preview, as does a pasted link.
      */
-    fun pick(result: YouTubeSearchResult) {
+    fun pick(result: YouTubeSearchResult, onResolved: (() -> Unit)? = null) {
         val results = _ui.value as? YouTubeUi.Results
         if (results == null && _ui.value !is YouTubeUi.Empty) return
         when (result.kind) { // a channel or a playlist opens its own page
@@ -531,14 +533,14 @@ class YouTubeViewModel @Inject constructor(
             ResultKind.PLAYLIST -> { openPlaylist(result.url, results); return }
             ResultKind.VIDEO -> {}
         }
-        startResult(result, viaPlayIcon = false)
+        startResult(result, viaPlayIcon = false, onResolved = onResolved)
     }
 
     /**
      * Starts a tapped result: resolves it, then plays it (or asks for its quality, or opens the preview). A newer tap
      * replaces one still resolving, as do Back and leaving the tab ([cancelStart]).
      */
-    private fun startResult(result: YouTubeSearchResult, viaPlayIcon: Boolean) {
+    private fun startResult(result: YouTubeSearchResult, viaPlayIcon: Boolean, onResolved: (() -> Unit)? = null) {
         streamJob?.cancel()
         _streamingUrl.value = result.url
         val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
@@ -546,10 +548,11 @@ class YouTubeViewModel @Inject constructor(
                 val tap = resultTap(settings.youTubeQualityFlow.first(), isTv, viaPlayIcon)
                 if (tap == ResultTap.PREVIEW) {
                     _streamingUrl.value = null
-                    openPreview(result)
+                    openPreview(result, onResolved)
                     return@launch
                 }
                 val video = resolver.resolve(result.url)
+                onResolved?.invoke()
                 val choices = YouTubeFormats.choices(video.streams, Build.VERSION.SDK_INT, video.durationSec)
                 if (tap == ResultTap.ASK) {
                     val first = pickDefaultChoice(choices, DefaultQuality.BEST) ?: choices.firstOrNull()
@@ -605,14 +608,14 @@ class YouTubeViewModel @Inject constructor(
         if (!startStream(a.video, a.selected, emptyList())) viewModelScope.launch { _events.send(YouTubeEvent.StreamFailed(YouTubeErrorKind.UNAVAILABLE)) }
     }
 
-    private fun openPreview(result: YouTubeSearchResult) {
+    private fun openPreview(result: YouTubeSearchResult, onResolved: (() -> Unit)? = null) {
         val results = _ui.value as? YouTubeUi.Results
         if (results == null && _ui.value !is YouTubeUi.Empty) return
         job?.cancel()
         moreJob?.cancel()
         _input.value = result.url
         saved[LINK_KEY] = result.url
-        resolve(result.url)
+        resolve(result.url, onResolved)
         previewBack.clear()
         fromResults = results?.copy(loadingMore = false) // a cancelled page load must not leave the spinner on
     }
@@ -638,11 +641,12 @@ class YouTubeViewModel @Inject constructor(
         resolve(result.url)
     }
 
-    private fun resolve(text: String) {
+    private fun resolve(text: String, onResolved: (() -> Unit)? = null) {
         _ui.value = YouTubeUi.Resolving
         job = viewModelScope.launch {
             _ui.value = try {
                 val video = resolver.resolve(text)
+                onResolved?.invoke()
                 val choices = YouTubeFormats.choices(video.streams, Build.VERSION.SDK_INT, video.durationSec)
                 val pick = pickDefaultChoice(choices, settings.youTubeQualityFlow.first())
                 if (pick == null) YouTubeUi.Error(YouTubeErrorKind.UNAVAILABLE) else YouTubeUi.Preview(video, choices, pick)

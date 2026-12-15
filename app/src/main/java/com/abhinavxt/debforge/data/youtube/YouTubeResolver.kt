@@ -17,6 +17,7 @@ import com.abhinavxt.debforge.domain.withVttFormat
 import com.abhinavxt.debforge.domain.YouTubeVideo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.InfoItem
@@ -108,23 +109,33 @@ sealed class YouTubeException(message: String, cause: Throwable? = null) : Excep
 class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkHttpClient) {
     private val init by lazy { NewPipe.init(NewPipeDownloader(client), Localization("en", "US")) }
 
-    suspend fun resolve(url: String): YouTubeVideo = BlockingCalls.run {
+    suspend fun resolve(url: String): YouTubeVideo {
         val id = YouTubeLinks.videoId(url)
             ?: throw if (YouTubeLinks.isPlaylistOnly(url)) YouTubeException.PlaylistOnly()
             else YouTubeException.NotAVideoLink()
         val info = try {
-            init
-            StreamInfo.getInfo("https://www.youtube.com/watch?v=$id")
+            fetchWithNetworkRetry(onRetry = { Log.w("DebForgeYT", "retrying after " + describeYouTubeFailure(it)) }) {
+                BlockingCalls.run {
+                    init
+                    StreamInfo.getInfo("https://www.youtube.com/watch?v=$id")
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             throw map(e)
         }
+        return BlockingCalls.run { build(id, info) }
+    }
+
+    private fun build(id: String, info: StreamInfo): YouTubeVideo {
         val description = descriptionText(info.description?.content(), info.description?.type() == Description.Type.HTML)
         val segments = info.streamSegments.orEmpty().sortedBy { it.startTimeSeconds }
         val chapters = if (segments.isNotEmpty()) segments.mapIndexed { i, s ->
             val end = segments.getOrNull(i + 1)?.startTimeSeconds ?: info.duration.takeIf { it > 0 }?.toInt()
             MkvChapters.Chapter(s.startTimeSeconds * 1000L, end?.let { it * 1000L }, s.title.decoded().ifBlank { null })
         } else descriptionChapters(description, info.duration)
-        YouTubeVideo(
+        return YouTubeVideo(
             id = id,
             title = info.name.decoded(),
             uploader = info.uploaderName.orEmpty(),
@@ -394,4 +405,20 @@ internal fun describeYouTubeFailure(e: Throwable): String {
     val msg = e.message.orEmpty().replace(Regex("https?://\\S+"), "<url>").replace(Regex("\\s+"), " ").take(200)
     val chain = generateSequence(e.cause) { it.cause }.take(5).joinToString(" <- ") { it.javaClass.name }
     return "${e.javaClass.name}: $msg" + if (chain.isEmpty()) "" else " [cause: $chain]"
+}
+
+/** The first request on a cold connection often fails with an IOException; one quiet retry hides that. Only a network failure is retried. */
+internal suspend fun <T> fetchWithNetworkRetry(
+    retryDelayMs: Long = 700,
+    onRetry: (Exception) -> Unit = {},
+    fetch: suspend () -> T,
+): T = try {
+    fetch()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    if (mapYouTubeFailure(e) !is YouTubeException.Network) throw e
+    onRetry(e)
+    delay(retryDelayMs)
+    fetch()
 }
