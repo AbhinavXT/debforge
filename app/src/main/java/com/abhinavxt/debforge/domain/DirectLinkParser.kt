@@ -14,6 +14,18 @@ import java.security.MessageDigest
  */
 object DirectLinkParser {
 
+    /**
+     * The Origin a browser sends when the page at [referer] fetches [url] from another site;
+     * null for the same site or bad URLs. Some stream hosts (lightspeed.st) answer 404 without it.
+     */
+    fun crossOrigin(referer: String?, url: String): String? = runCatching {
+        val from = URI(referer ?: return null)
+        val to = URI(url)
+        if (from.scheme == null || from.host == null) return null
+        val origin = from.scheme + "://" + from.host + (if (from.port != -1) ":" + from.port else "")
+        if (from.scheme == to.scheme && from.host.equals(to.host, ignoreCase = true) && from.port == to.port) null else origin
+    }.getOrNull()
+
     sealed interface Target {
         data class PixeldrainFile(val id: String) : Target
         data class PixeldrainList(val id: String) : Target

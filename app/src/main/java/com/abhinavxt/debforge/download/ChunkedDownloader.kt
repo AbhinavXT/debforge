@@ -751,5 +751,6 @@ internal suspend fun <T> cancellableCall(call: Call, block: suspend () -> T): T 
 internal fun DownloadEntity.request(url: String): Request.Builder =
     Request.Builder().url(url).get().apply {
         referer?.let { header("Referer", it) }
+        com.abhinavxt.debforge.domain.DirectLinkParser.crossOrigin(referer, url)?.let { header("Origin", it) }
         userAgent?.let { header("User-Agent", it) }
     }

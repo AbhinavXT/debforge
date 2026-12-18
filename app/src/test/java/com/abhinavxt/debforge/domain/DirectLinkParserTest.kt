@@ -99,4 +99,12 @@ class DirectLinkParserTest {
         assertEquals("https://duckduckgo.com/?q=big+buck+bunny", DirectLinkParser.addressToUrl("big buck bunny"))
         assertEquals("https://duckduckgo.com/?q=bunny", DirectLinkParser.addressToUrl("bunny"))
     }
+
+    @Test fun crossOriginOnlyForAnotherSite() {
+        assertEquals("https://cinejoy.pk", DirectLinkParser.crossOrigin("https://cinejoy.pk/watch/movie/1", "https://lightspeed.st/hls/a/master.m3u8"))
+        assertEquals("http://a.com:8080", DirectLinkParser.crossOrigin("http://a.com:8080/x", "http://a.com/v.mp4"))
+        assertNull(DirectLinkParser.crossOrigin("https://a.com/page", "https://A.com/v.mp4"))
+        assertNull(DirectLinkParser.crossOrigin(null, "https://a.com/v.mp4"))
+        assertNull(DirectLinkParser.crossOrigin("not a url", "https://a.com/v.mp4"))
+    }
 }
