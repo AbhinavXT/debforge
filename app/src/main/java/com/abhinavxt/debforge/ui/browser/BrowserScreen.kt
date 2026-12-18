@@ -153,6 +153,19 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
     var webView by remember { mutableStateOf<WebView?>(null) }
     var fullscreen by remember { mutableStateOf<Pair<View, WebChromeClient.CustomViewCallback>?>(null) }
     val activity = LocalContext.current as Activity
+    // Every subresource the page (or its service worker) asks for; runs off the main thread.
+    fun intercept(request: WebResourceRequest): WebResourceResponse? {
+        if (request.isForMainFrame) return null
+        val url = request.url.toString()
+        val headers = request.requestHeaders
+        val referer = headers["Referer"]
+        // An empty answer: the ad (and its video) never loads.
+        if (viewModel.blocksRequest(url, referer, headers["Accept"], headers["X-Requested-With"])) {
+            return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+        }
+        viewModel.onRequest(url, referer)
+        return null
+    }
     // Under Discover's header the address bar slides away with it (the page feeds it through nested scroll).
     val topBar = if (embedded) LocalDiscoverTopBar.current else null
     DisposableEffect(topBar) { onDispose { topBar?.let { it.extraHeightReset() } } }
@@ -175,15 +188,50 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
         val decor = activity.window.decorView as ViewGroup
         val bars = WindowInsetsControllerCompat(activity.window, decor)
         val orientation = activity.requestedOrientation
-        decor.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // The page's view covers the Scaffold's buttons, so the found-videos button is drawn again on top of it.
+        // It hides after a few seconds and comes back on any touch (touches still go to the page).
+        val touched = mutableIntStateOf(0)
+        val box = object : android.widget.FrameLayout(activity) {
+            override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
+                if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) touched.intValue++
+                return false
+            }
+        }
+        box.addView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        box.addView(androidx.compose.ui.platform.ComposeView(activity).apply {
+            setContent {
+                com.abhinavxt.debforge.ui.theme.DebforgeTheme(darkTheme = true) {
+                    val found by viewModel.videos.collectAsStateWithLifecycle()
+                    var shown by remember { mutableStateOf(true) }
+                    LaunchedEffect(touched.intValue) { shown = true; kotlinx.coroutines.delay(4000); shown = false }
+                    androidx.compose.animation.AnimatedVisibility(found.isNotEmpty() && shown, Modifier.padding(16.dp)) {
+                        ExtendedFloatingActionButton(
+                            onClick = { showVideos = true },
+                            icon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                            text = { Text(pluralStringResource(R.plurals.browser_videos_n, found.size, found.size)) }
+                        )
+                    }
+                }
+            }
+        }, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.END))
+        decor.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars.hide(WindowInsetsCompat.Type.systemBars())
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         onDispose {
-            decor.removeView(view)
+            box.removeView(view)
+            decor.removeView(box)
             bars.show(WindowInsetsCompat.Type.systemBars())
             activity.requestedOrientation = orientation
         }
+    }
+    // Pages that play through a service worker (cinejoy) fetch their stream there, which the WebViewClient never sees.
+    DisposableEffect(Unit) {
+        val workers = android.webkit.ServiceWorkerController.getInstance()
+        workers.setServiceWorkerClient(object : android.webkit.ServiceWorkerClient() {
+            override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? = intercept(request)
+        })
+        onDispose { workers.setServiceWorkerClient(null) }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -320,18 +368,8 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                     return request.isForMainFrame && viewModel.blocksNavigation(url)
                                 }
 
-                                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                                    if (request.isForMainFrame) return null
-                                    val url = request.url.toString()
-                                    val headers = request.requestHeaders
-                                    val referer = headers["Referer"]
-                                    // An empty answer: the ad (and its video) never loads.
-                                    if (viewModel.blocksRequest(url, referer, headers["Accept"], headers["X-Requested-With"])) {
-                                        return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
-                                    }
-                                    viewModel.onRequest(url, referer)
-                                    return null
-                                }
+                                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                                    intercept(request)
 
                                 override fun onPageCommitVisible(view: WebView, url: String) {
                                     adHiding.onPageVisible(view)
