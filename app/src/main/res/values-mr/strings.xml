@@ -1549,4 +1549,14 @@
     <string name="pod_skip_sec">%1$d से.</string>
     <string name="set_voice_boost">व्हॉइस बूस्ट</string>
     <string name="set_voice_boost_detail">आवाजाची रेंज वाढवून बोलणे अधिक स्पष्ट करते. इक्वेलायझरसह काम करते.</string>
+    <string name="set_app_lock">अ‍ॅप लॉक</string>
+    <string name="set_app_lock_detail">DebForge उघडण्यासाठी फिंगरप्रिंट, चेहरा किंवा डिव्हाइस PIN विचारला जाईल.</string>
+    <string name="set_app_lock_none">आधी या डिव्हाइसवर स्क्रीन लॉक (PIN, पॅटर्न किंवा पासवर्ड) सेट करा.</string>
+    <string name="set_app_lock_timeout">सोडल्यानंतर लॉक</string>
+    <string name="set_app_lock_now">लगेच</string>
+    <string name="set_app_lock_1m">1 मिनिटानंतर</string>
+    <string name="set_app_lock_5m">5 मिनिटांनंतर</string>
+    <string name="lock_title">DebForge लॉक आहे</string>
+    <string name="lock_unlock">अनलॉक करा</string>
+    <string name="lock_prompt_title">DebForge अनलॉक करा</string>
 </resources>

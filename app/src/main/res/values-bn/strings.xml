@@ -1549,4 +1549,14 @@
     <string name="pod_skip_sec">%1$d সে</string>
     <string name="set_voice_boost">ভয়েস বুস্ট</string>
     <string name="set_voice_boost_detail">কণ্ঠস্বরের পরিসর বাড়িয়ে কথা আরও স্পষ্ট করে। ইকুয়ালাইজারের সাথে কাজ করে।</string>
+    <string name="set_app_lock">অ্যাপ লক</string>
+    <string name="set_app_lock_detail">DebForge খুলতে ফিঙ্গারপ্রিন্ট, ফেস বা ডিভাইস PIN চাওয়া হবে।</string>
+    <string name="set_app_lock_none">আগে এই ডিভাইসে স্ক্রিন লক (PIN, প্যাটার্ন বা পাসওয়ার্ড) সেট করুন।</string>
+    <string name="set_app_lock_timeout">ছাড়ার পরে লক</string>
+    <string name="set_app_lock_now">সঙ্গে সঙ্গে</string>
+    <string name="set_app_lock_1m">১ মিনিট পরে</string>
+    <string name="set_app_lock_5m">৫ মিনিট পরে</string>
+    <string name="lock_title">DebForge লক করা আছে</string>
+    <string name="lock_unlock">আনলক করুন</string>
+    <string name="lock_prompt_title">DebForge আনলক করুন</string>
 </resources>

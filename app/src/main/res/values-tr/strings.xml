@@ -1549,4 +1549,14 @@
     <string name="pod_skip_sec">%1$d sn</string>
     <string name="set_voice_boost">Ses güçlendirme</string>
     <string name="set_voice_boost_detail">Konuşma aralığını yükselterek sesleri daha anlaşılır yapar. Ekolayzırla birlikte çalışır.</string>
+    <string name="set_app_lock">Uygulama kilidi</string>
+    <string name="set_app_lock_detail">DebForge’u açmak için parmak izi, yüz veya cihaz PIN’i istenir.</string>
+    <string name="set_app_lock_none">Önce bu cihazda bir ekran kilidi (PIN, desen veya parola) ayarlayın.</string>
+    <string name="set_app_lock_timeout">Ayrıldıktan sonra kilitle</string>
+    <string name="set_app_lock_now">Hemen</string>
+    <string name="set_app_lock_1m">1 dakika sonra</string>
+    <string name="set_app_lock_5m">5 dakika sonra</string>
+    <string name="lock_title">DebForge kilitli</string>
+    <string name="lock_unlock">Kilidi aç</string>
+    <string name="lock_prompt_title">DebForge kilidini aç</string>
 </resources>

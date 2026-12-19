@@ -1549,4 +1549,14 @@
     <string name="pod_skip_sec">%1$d s</string>
     <string name="set_voice_boost">Stimmverstärkung</string>
     <string name="set_voice_boost_detail">Hebt den Sprachbereich an, damit Stimmen klarer klingen. Funktioniert zusammen mit dem Equalizer.</string>
+    <string name="set_app_lock">App-Sperre</string>
+    <string name="set_app_lock_detail">Zum Öffnen von DebForge Fingerabdruck, Gesicht oder Geräte-PIN verlangen.</string>
+    <string name="set_app_lock_none">Richte zuerst eine Bildschirmsperre (PIN, Muster oder Passwort) auf diesem Gerät ein.</string>
+    <string name="set_app_lock_timeout">Nach dem Verlassen sperren</string>
+    <string name="set_app_lock_now">Sofort</string>
+    <string name="set_app_lock_1m">Nach 1 Minute</string>
+    <string name="set_app_lock_5m">Nach 5 Minuten</string>
+    <string name="lock_title">DebForge ist gesperrt</string>
+    <string name="lock_unlock">Entsperren</string>
+    <string name="lock_prompt_title">DebForge entsperren</string>
 </resources>

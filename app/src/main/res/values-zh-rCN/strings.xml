@@ -1481,4 +1481,14 @@
     <string name="pod_skip_sec">%1$d 秒</string>
     <string name="set_voice_boost">人声增强</string>
     <string name="set_voice_boost_detail">提升人声频段，让说话更清晰。可与均衡器同时使用。</string>
+    <string name="set_app_lock">应用锁</string>
+    <string name="set_app_lock_detail">打开 DebForge 时需要指纹、面部或设备 PIN。</string>
+    <string name="set_app_lock_none">请先在此设备上设置屏幕锁（PIN、图案或密码）。</string>
+    <string name="set_app_lock_timeout">离开后锁定</string>
+    <string name="set_app_lock_now">立即</string>
+    <string name="set_app_lock_1m">1 分钟后</string>
+    <string name="set_app_lock_5m">5 分钟后</string>
+    <string name="lock_title">DebForge 已锁定</string>
+    <string name="lock_unlock">解锁</string>
+    <string name="lock_prompt_title">解锁 DebForge</string>
 </resources>

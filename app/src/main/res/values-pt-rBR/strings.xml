@@ -1618,4 +1618,14 @@
     <string name="pod_skip_sec">%1$d s</string>
     <string name="set_voice_boost">Realce de voz</string>
     <string name="set_voice_boost_detail">Realça a faixa da voz para a fala ficar mais clara. Funciona junto com o equalizador.</string>
+    <string name="set_app_lock">Bloqueio do app</string>
+    <string name="set_app_lock_detail">Pedir impressão digital, rosto ou PIN do dispositivo para abrir o DebForge.</string>
+    <string name="set_app_lock_none">Primeiro configure um bloqueio de tela (PIN, padrão ou senha) neste dispositivo.</string>
+    <string name="set_app_lock_timeout">Bloquear após sair</string>
+    <string name="set_app_lock_now">Imediatamente</string>
+    <string name="set_app_lock_1m">Após 1 minuto</string>
+    <string name="set_app_lock_5m">Após 5 minutos</string>
+    <string name="lock_title">O DebForge está bloqueado</string>
+    <string name="lock_unlock">Desbloquear</string>
+    <string name="lock_prompt_title">Desbloquear o DebForge</string>
 </resources>

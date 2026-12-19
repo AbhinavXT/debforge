@@ -1618,4 +1618,14 @@
     <string name="pod_skip_sec">%1$d s</string>
     <string name="set_voice_boost">Renforcement de la voix</string>
     <string name="set_voice_boost_detail">Accentue la plage de la voix pour mieux comprendre la parole. Fonctionne avec l\'égaliseur.</string>
+    <string name="set_app_lock">Verrouillage de l’appli</string>
+    <string name="set_app_lock_detail">Demander l’empreinte, le visage ou le code de l’appareil pour ouvrir DebForge.</string>
+    <string name="set_app_lock_none">Configurez d’abord un verrouillage d’écran (code, schéma ou mot de passe) sur cet appareil.</string>
+    <string name="set_app_lock_timeout">Verrouiller après avoir quitté</string>
+    <string name="set_app_lock_now">Immédiatement</string>
+    <string name="set_app_lock_1m">Après 1 minute</string>
+    <string name="set_app_lock_5m">Après 5 minutes</string>
+    <string name="lock_title">DebForge est verrouillé</string>
+    <string name="lock_unlock">Déverrouiller</string>
+    <string name="lock_prompt_title">Déverrouiller DebForge</string>
 </resources>

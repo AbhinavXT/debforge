@@ -1549,4 +1549,14 @@
     <string name="pod_skip_sec">%1$d வி</string>
     <string name="set_voice_boost">குரல் பூஸ்ட்</string>
     <string name="set_voice_boost_detail">குரலின் அலைவரிசையை உயர்த்தி பேச்சை தெளிவாக்குகிறது. ஈக்வலைசருடன் செயல்படும்.</string>
+    <string name="set_app_lock">ஆப் பூட்டு</string>
+    <string name="set_app_lock_detail">DebForge ஐத் திறக்க கைரேகை, முகம் அல்லது சாதன PIN கேட்கும்.</string>
+    <string name="set_app_lock_none">முதலில் இந்தச் சாதனத்தில் திரைப் பூட்டை (PIN, வடிவம் அல்லது கடவுச்சொல்) அமைக்கவும்.</string>
+    <string name="set_app_lock_timeout">வெளியேறிய பின் பூட்டு</string>
+    <string name="set_app_lock_now">உடனடியாக</string>
+    <string name="set_app_lock_1m">1 நிமிடத்திற்குப் பிறகு</string>
+    <string name="set_app_lock_5m">5 நிமிடங்களுக்குப் பிறகு</string>
+    <string name="lock_title">DebForge பூட்டப்பட்டுள்ளது</string>
+    <string name="lock_unlock">திற</string>
+    <string name="lock_prompt_title">DebForge ஐத் திற</string>
 </resources>

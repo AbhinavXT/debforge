@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
@@ -92,6 +93,7 @@ internal fun LazyListScope.settingsPage(category: SettingsCategory, viewModel: S
             item(key = "search_sources") { SearchSourcesSection() }
         }
         SettingsCategory.DATA -> {
+            item(key = "app_lock") { AppLockRows(viewModel) }
             item(key = "usage") { DataUsageSection() }
             item(key = "backup") { BackupSection() }
         }
@@ -676,6 +678,43 @@ private fun LazyListScope.youTubeItems(viewModel: SettingsViewModel) {
                 title = stringResource(R.string.pod_opml_export),
                 subtitle = stringResource(R.string.pod_opml_export_hint),
                 onClick = { saveOpml.launch("podcasts.opml") }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppLockRows(viewModel: SettingsViewModel) {
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    val on by viewModel.appLock.collectAsStateWithLifecycle()
+    val timeout by viewModel.appLockTimeout.collectAsStateWithLifecycle()
+    val available = activity != null && com.abhinavxt.debforge.ui.appLockAvailable(activity)
+    SectionCard(modifier = Modifier.padding(top = 8.dp)) {
+        SwitchSettingRow(
+            icon = Icons.Rounded.Lock,
+            title = stringResource(R.string.set_app_lock),
+            subtitle = stringResource(if (available || on) R.string.set_app_lock_detail else R.string.set_app_lock_none),
+            checked = on,
+            enabled = available || on,
+            onChange = { want ->
+                if (!want) viewModel.setAppLock(false)
+                else if (activity != null) com.abhinavxt.debforge.ui.authenticateAppLock(activity) { ok ->
+                    if (ok) {
+                        com.abhinavxt.debforge.ui.AppLockState.unlocked = true // just proved it is the owner
+                        viewModel.setAppLock(true)
+                    }
+                }
+            }
+        )
+        if (on) {
+            RowDivider()
+            ChoiceRow(
+                icon = Icons.Rounded.Schedule,
+                title = stringResource(R.string.set_app_lock_timeout),
+                current = timeout,
+                options = com.abhinavxt.debforge.domain.AppLockRule.TIMEOUTS_SECONDS,
+                label = { stringResource(when (it) { 0 -> R.string.set_app_lock_now; 60 -> R.string.set_app_lock_1m; else -> R.string.set_app_lock_5m }) },
+                onPick = viewModel::setAppLockTimeout
             )
         }
     }

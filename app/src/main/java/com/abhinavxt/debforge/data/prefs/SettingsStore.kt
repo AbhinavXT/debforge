@@ -55,6 +55,8 @@ class SettingsStore @Inject constructor(
     private val keyRemoveAfter = booleanPreferencesKey("remove_after_download")
     private val keyAppTheme = stringPreferencesKey("app_theme")
     private val keyPureBlack = booleanPreferencesKey("pure_black")
+    private val keyAppLock = booleanPreferencesKey("app_lock")
+    private val keyAppLockTimeout = androidx.datastore.preferences.core.intPreferencesKey("app_lock_timeout_s")
     private val keyShowExtras = booleanPreferencesKey("show_extra_files")
     private val keyNotifyCloudReady = booleanPreferencesKey("notify_cloud_ready")
     private val keyAutoDeleteDays = intPreferencesKey("auto_delete_days")
@@ -446,6 +448,15 @@ class SettingsStore @Inject constructor(
     /** Dark mode on true black (#000) for OLED screens. Off by default. */
     val pureBlackFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyPureBlack] ?: false }
     suspend fun setPureBlack(v: Boolean) = context.settingsDataStore.edit { it[keyPureBlack] = v }
+
+    // Not in backups: it is per device and depends on that device having a screen lock.
+    /** Ask for fingerprint/face or the device PIN to open the app. Off by default. */
+    val appLockFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyAppLock] ?: false }
+    suspend fun setAppLock(v: Boolean) = context.settingsDataStore.edit { it[keyAppLock] = v }
+    /** Seconds in the background before the app locks again. */
+    val appLockTimeoutFlow: Flow<Int> = context.settingsDataStore.data
+        .map { it[keyAppLockTimeout] ?: com.abhinavxt.debforge.domain.AppLockRule.DEFAULT_TIMEOUT_SECONDS }
+    suspend fun setAppLockTimeout(v: Int) = context.settingsDataStore.edit { it[keyAppLockTimeout] = v }
 
     /** Delete a torrent from the service once all of its files are downloaded. Off by default. */
     val removeAfterDownloadFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyRemoveAfter] ?: false }

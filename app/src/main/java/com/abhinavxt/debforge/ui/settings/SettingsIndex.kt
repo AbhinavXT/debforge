@@ -77,7 +77,7 @@ val SETTINGS_INDEX: List<SettingEntry> = run {
         e(CONNECTIONS, R.string.os_title), e(CONNECTIONS, R.string.os_fetch_on_download, R.string.os_fetch_on_download_detail),
         e(CONNECTIONS, R.string.sources_title, R.string.sources_detail),
         e(CONNECTIONS, R.string.release_avoid), e(CONNECTIONS, R.string.release_prefer),
-        e(DATA, R.string.usage_title), e(DATA, R.string.backup_title, R.string.backup_detail),
+        e(DATA, R.string.set_app_lock, R.string.set_app_lock_detail), e(DATA, R.string.usage_title), e(DATA, R.string.backup_title, R.string.backup_detail),
         e(ABOUT, R.string.about_auto_update, R.string.about_auto_update_detail),
         e(ABOUT, R.string.about_source), e(ABOUT, R.string.about_whats_new, R.string.about_whats_new_detail),
         e(ABOUT, R.string.about_licences),

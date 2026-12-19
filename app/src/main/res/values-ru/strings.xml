@@ -1687,4 +1687,14 @@
     <string name="pod_skip_sec">%1$d с</string>
     <string name="set_voice_boost">Усиление голоса</string>
     <string name="set_voice_boost_detail">Усиливает диапазон голоса, чтобы речь была разборчивее. Работает вместе с эквалайзером.</string>
+    <string name="set_app_lock">Блокировка приложения</string>
+    <string name="set_app_lock_detail">Запрашивать отпечаток, лицо или PIN устройства при открытии DebForge.</string>
+    <string name="set_app_lock_none">Сначала настройте блокировку экрана (PIN, графический ключ или пароль) на этом устройстве.</string>
+    <string name="set_app_lock_timeout">Блокировать после выхода</string>
+    <string name="set_app_lock_now">Сразу</string>
+    <string name="set_app_lock_1m">Через 1 минуту</string>
+    <string name="set_app_lock_5m">Через 5 минут</string>
+    <string name="lock_title">DebForge заблокирован</string>
+    <string name="lock_unlock">Разблокировать</string>
+    <string name="lock_prompt_title">Разблокировать DebForge</string>
 </resources>

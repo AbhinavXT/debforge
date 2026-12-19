@@ -1481,4 +1481,14 @@
     <string name="pod_skip_sec">%1$d dtk</string>
     <string name="set_voice_boost">Penguat suara</string>
     <string name="set_voice_boost_detail">Menonjolkan rentang suara agar ucapan lebih jelas. Bekerja bersama ekualiser.</string>
+    <string name="set_app_lock">Kunci aplikasi</string>
+    <string name="set_app_lock_detail">Minta sidik jari, wajah, atau PIN perangkat untuk membuka DebForge.</string>
+    <string name="set_app_lock_none">Atur kunci layar (PIN, pola, atau sandi) di perangkat ini terlebih dahulu.</string>
+    <string name="set_app_lock_timeout">Kunci setelah ditinggalkan</string>
+    <string name="set_app_lock_now">Segera</string>
+    <string name="set_app_lock_1m">Setelah 1 menit</string>
+    <string name="set_app_lock_5m">Setelah 5 menit</string>
+    <string name="lock_title">DebForge terkunci</string>
+    <string name="lock_unlock">Buka kunci</string>
+    <string name="lock_prompt_title">Buka kunci DebForge</string>
 </resources>

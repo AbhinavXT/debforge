@@ -75,6 +75,12 @@ class SettingsViewModel @Inject constructor(
         settingsStore.setAppTheme(theme.name)
         settingsStore.setDynamicColor(false)
     }
+    val appLock: StateFlow<Boolean> = settingsStore.appLockFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val appLockTimeout: StateFlow<Int> = settingsStore.appLockTimeoutFlow.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), com.abhinavxt.debforge.domain.AppLockRule.DEFAULT_TIMEOUT_SECONDS
+    )
+    fun setAppLock(v: Boolean) = viewModelScope.launch { settingsStore.setAppLock(v) }
+    fun setAppLockTimeout(v: Int) = viewModelScope.launch { settingsStore.setAppLockTimeout(v) }
     fun setPureBlack(v: Boolean) = viewModelScope.launch { settingsStore.setPureBlack(v) }
     val tmdbKey: StateFlow<String> = settingsStore.tmdbKeyFlow.stateIn(
         viewModelScope, SharingStarted.WhileSubscribed(5_000), ""

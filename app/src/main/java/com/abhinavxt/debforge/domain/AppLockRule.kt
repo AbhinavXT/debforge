@@ -1,0 +1,18 @@
+package com.abhinavxt.debforge.domain
+
+/** Pure "should the app lock now" rule, so it can be tested without Android. */
+object AppLockRule {
+    /** Seconds in background before the app locks again; the persisted values of the setting. */
+    val TIMEOUTS_SECONDS = listOf(0, 60, 300)
+    const val DEFAULT_TIMEOUT_SECONDS = 60
+
+    /**
+     * [unlocked]: the user has authenticated in this process. [leftAtMs]: when the app went to the
+     * background (null = it has not since the last check). Times are on the same clock.
+     */
+    fun shouldLock(enabled: Boolean, unlocked: Boolean, leftAtMs: Long?, nowMs: Long, timeoutSeconds: Int): Boolean {
+        if (!enabled) return false
+        if (!unlocked) return true
+        return leftAtMs != null && nowMs - leftAtMs >= timeoutSeconds * 1000L
+    }
+}

@@ -1551,4 +1551,14 @@
     <string name="pod_skip_sec">%1$d s</string>
     <string name="set_voice_boost">Voice boost</string>
     <string name="set_voice_boost_detail">Lifts the voice range so speech is clearer. Works together with the equalizer.</string>
+    <string name="set_app_lock">Lock the app</string>
+    <string name="set_app_lock_detail">Ask for your fingerprint, face or device PIN to open DebForge.</string>
+    <string name="set_app_lock_none">Set a screen lock (PIN, pattern or password) on this device first.</string>
+    <string name="set_app_lock_timeout">Lock after leaving</string>
+    <string name="set_app_lock_now">Immediately</string>
+    <string name="set_app_lock_1m">After 1 minute</string>
+    <string name="set_app_lock_5m">After 5 minutes</string>
+    <string name="lock_title">DebForge is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt_title">Unlock DebForge</string>
 </resources>
