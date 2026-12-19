@@ -483,7 +483,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        com.abhinavxt.debforge.ui.AppLockState.pipChanged(isInPictureInPictureMode)
+        com.abhinavxt.debforge.ui.AppLockState.pipChanged(this, isInPictureInPictureMode)
         if (!session.isCurrent(token)) return // a replaced video's window: it is closing
         // Just the video in the small window: no controls, title or cards.
         surface.setPictureInPicture(isInPictureInPictureMode)

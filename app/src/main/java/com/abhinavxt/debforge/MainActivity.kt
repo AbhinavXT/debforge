@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        AppLockState.pipChanged(isInPictureInPictureMode)
+        AppLockState.pipChanged(this, isInPictureInPictureMode)
         videoPip.modeChanged(isInPictureInPictureMode)
     }
 

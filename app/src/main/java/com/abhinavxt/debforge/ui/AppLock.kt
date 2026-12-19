@@ -93,8 +93,11 @@ object AppLockState {
     }
 
     /** The floating window counts as leaving the app: the timer starts when it opens. */
-    fun pipChanged(inPip: Boolean) {
-        if (inPip && leftAtMs == null) leftAtMs = android.os.SystemClock.elapsedRealtime()
+    fun pipChanged(a: androidx.activity.ComponentActivity, inPip: Boolean) {
+        // Only when no other app screen came up under the window (the order of these callbacks isn't guaranteed).
+        if (inPip && leftAtMs == null && startedCount <= 1) leftAtMs = android.os.SystemClock.elapsedRealtime()
+        // Expanded: onResume may have run while the window flag was still set, so check here too.
+        if (!inPip && leftAtMs != null && a.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) check(a)
     }
 
     /** Expanded from the floating window (no onStart then): lock first if the timeout has passed. */
