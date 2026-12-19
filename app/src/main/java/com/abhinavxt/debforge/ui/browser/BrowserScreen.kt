@@ -731,7 +731,13 @@ private fun AddressPill(committed: String, onReload: () -> Unit, modifier: Modif
     TextField(
         value = if (focused) field else TextFieldValue(""),
         onValueChange = { field = it },
-        modifier = Modifier.weight(1f).dpadEscape(field),
+        // A hardware Enter (keyboard, TV remote) goes on key up and is eaten whole: otherwise the field submits on
+        // key down, drops focus, and the key up clicks whatever got focus next (the Downloads button).
+        modifier = Modifier.weight(1f).dpadEscape(field).onPreviewKeyEvent { e ->
+            if (e.key != Key.Enter && e.key != Key.NumPadEnter) return@onPreviewKeyEvent false
+            if (e.type == KeyEventType.KeyUp) onGo(field.text)
+            true
+        },
         interactionSource = source,
         singleLine = true,
         shape = CircleShape,
