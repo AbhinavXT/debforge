@@ -35,7 +35,7 @@ class BrowserTab(val id: Long, val private: Boolean, url: String) {
 }
 
 /** The open tabs and which one shows. Immutable: every change returns a new list. */
-class TabList private constructor(val tabs: List<BrowserTab>, val currentId: Long, private val nextId: Long) {
+class TabList private constructor(val tabs: List<BrowserTab>, val currentId: Long, val nextId: Long) {
     val privateCount: Int get() = tabs.count { it.private }
     val current: BrowserTab get() = tabs.first { it.id == currentId }
 
@@ -66,6 +66,20 @@ class TabList private constructor(val tabs: List<BrowserTab>, val currentId: Lon
     companion object {
         /** The private profile is wiped exactly when the last private tab goes. */
         fun lastPrivateClosed(before: TabList, after: TabList) = before.privateCount > 0 && after.privateCount == 0
+
+        /**
+         * The saved tabs plus tabs opened before they were read. The new ones are kept at the cap (the oldest saved go);
+         * [currentExtraId] stays current when set, else the saved current tab does.
+         */
+        fun merge(saved: TabList, extras: List<BrowserTab>, currentExtraId: Long?): TabList {
+            if (extras.isEmpty()) return saved
+            val kept = saved.tabs.takeLast((MAX_TABS - extras.size).coerceAtLeast(0))
+            val added = extras.take(MAX_TABS).mapIndexed { i, t -> BrowserTab(saved.nextId + i, t.private, t.url) }
+            val newCurrent = currentExtraId?.let { id -> added.getOrNull(extras.indexOfFirst { it.id == id }) }
+            val tabs = kept + added
+            val current = newCurrent?.id ?: kept.firstOrNull { it.id == saved.currentId }?.id ?: tabs.last().id
+            return TabList(tabs, current, saved.nextId + added.size)
+        }
 
         fun single(url: String = BROWSER_HOME) = TabList(listOf(BrowserTab(1, false, url)), 1, 2)
 

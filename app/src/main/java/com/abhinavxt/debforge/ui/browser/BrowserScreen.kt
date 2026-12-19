@@ -159,19 +159,21 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
     // Each tab gets a fresh page (and WebView) state; the one leaving saves its history first.
     // The browser opened with no private tab: delete what a crash left behind.
     LaunchedEffect(Unit) { if (viewModel.tabs.value.none { it.private }) PrivateProfile.sweep() }
-    key(tab) { BrowserPage(tab, onMagnet, onOpenDownloads, onOpenSettings, activeDownloads, embedded, viewModel) }
+    // Above the key: a message sent as a tab goes away (a private tab that cannot open) must still show.
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
+    key(tab) { BrowserPage(tab, snackbar, onMagnet, onOpenDownloads, onOpenSettings, activeDownloads, embedded, viewModel) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit, activeDownloads: Int, embedded: Boolean, viewModel: BrowserViewModel) {
+private fun BrowserPage(tab: BrowserTab, snackbar: SnackbarHostState, onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit, activeDownloads: Int, embedded: Boolean, viewModel: BrowserViewModel) {
     val videos by viewModel.videos.collectAsStateWithLifecycle()
     val adBlock by viewModel.adBlock.collectAsStateWithLifecycle()
     val ytBusy by viewModel.ytBusy.collectAsStateWithLifecycle()
     var showAdBlock by remember { mutableStateOf(false) }
     val adHiding = remember { AdHiding { viewModel.hidingCss(tab, it) } }
-    val snackbar = remember { SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -206,7 +208,6 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
     val topBar = if (embedded) LocalDiscoverTopBar.current else null
     DisposableEffect(topBar) { onDispose { topBar?.let { it.extraHeightReset() } } }
 
-    LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(Unit) {
         viewModel.redirects.collect { target ->
             snackbar.currentSnackbarData?.dismiss()

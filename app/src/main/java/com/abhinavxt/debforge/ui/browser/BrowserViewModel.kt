@@ -113,10 +113,10 @@ class BrowserViewModel @Inject constructor(
         viewModelScope.launch {
             val initial = _list.value
             val (urls, index) = settings.browserTabs()
-            var restored = TabList.decode(urls, index)
-            // Tabs opened before the read finished go after the saved ones.
-            _list.value.tabs.filter { it.id != initial.tabs[0].id }.forEach { t -> restored = restored.open(t.private, t.url) ?: restored }
-            _list.value = restored
+            // Tabs the user opened before the read finished stay, current one included.
+            val now = _list.value
+            val extras = now.tabs.filter { it.id != initial.tabs[0].id }
+            _list.value = TabList.merge(TabList.decode(urls, index), extras, now.currentId.takeIf { id -> extras.any { it.id == id } })
             persist()
             _restored.value = true
         }
@@ -138,8 +138,9 @@ class BrowserViewModel @Inject constructor(
     /** A private tab's WebView could not get the private profile: it is closed rather than load in the normal one. */
     fun privateUnavailable(id: Long) {
         privateBroken = true
-        close(id)
         _messages.trySend(context.getString(R.string.browser_private_unavailable))
+        // Called while the screen is being composed: change the tab list after it.
+        main.post { close(id) }
     }
 
     /** Opens a tab and shows it; false at the cap. */

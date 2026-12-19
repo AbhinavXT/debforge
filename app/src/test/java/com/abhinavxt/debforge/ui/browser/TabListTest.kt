@@ -67,6 +67,30 @@ class TabListTest {
         assertFalse(TabList.lastPrivateClosed(TabList.single(), TabList.single().open(false)!!))
     }
 
+    @Test fun mergeKeepsEarlyTabsAndTheirCurrentOne() {
+        val saved = TabList.decode("a\nb", 0)
+        val early = TabList.single("home").open(true, "p")!!
+        val extras = early.tabs.drop(1)
+        val m = TabList.merge(saved, extras, early.currentId)
+        assertEquals(listOf("a", "b", "p"), m.tabs.map { it.url })
+        assertEquals("p", m.current.url)
+        assertTrue(m.current.private)
+        assertEquals(m.tabs.size, m.tabs.map { it.id }.toSet().size)
+        // no early current: the saved one stays
+        assertEquals("a", TabList.merge(saved, extras, null).current.url)
+        assertSame(saved, TabList.merge(saved, emptyList(), null))
+    }
+
+    @Test fun mergeOverTheCapDropsTheOldestSavedTabs() {
+        val saved = TabList.decode((1..MAX_TABS).joinToString("\n") { "s$it" }, MAX_TABS - 1)
+        val extras = TabList.single("x").open(false, "y")!!.tabs.drop(1) + TabList.single("z").tabs
+        val m = TabList.merge(saved, extras, null)
+        assertEquals(MAX_TABS, m.tabs.size)
+        assertEquals(listOf("y", "z"), m.tabs.takeLast(2).map { it.url })
+        assertEquals("s3", m.tabs.first().url)
+        assertEquals("s10", m.current.url)
+    }
+
     @Test fun idsAreNotReused() {
         val l = three().close(three().tabs[2].id)
         val ids = l.open(false)!!.tabs.map { it.id }
