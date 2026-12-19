@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         videoPip.resumed()
+        AppLockState.resumed(this)
         // Back from the lock screen.
         drainIfUnlocked()
     }
@@ -141,6 +142,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        AppLockState.pipChanged(isInPictureInPictureMode)
         videoPip.modeChanged(isInPictureInPictureMode)
     }
 

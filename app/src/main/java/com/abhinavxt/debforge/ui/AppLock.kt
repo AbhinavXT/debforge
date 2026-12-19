@@ -23,7 +23,11 @@ object AppLockState {
     private var startedCount = 0 // activities of the app on screen; moving between them is not leaving
     private var current: java.lang.ref.WeakReference<Activity>? = null
     private var lock: java.lang.ref.WeakReference<Activity>? = null // the LockActivity, while it exists
-    var prompting = false
+    private var promptSignal: CancellationSignal? = null // the system prompt showing, if any
+    val prompting get() = promptSignal != null
+    fun promptStarted(s: CancellationSignal) { promptSignal = s }
+    /** Only the prompt that is current: a late callback or onDestroy of an older one must not clear a newer one. */
+    fun promptEnded(s: CancellationSignal) { if (promptSignal === s) promptSignal = null }
 
     /**
      * Follows the setting for the life of the process. The enabled flag is mirrored in a small SharedPreferences
@@ -66,7 +70,7 @@ object AppLockState {
             current = null
             // Not while the system prompt or a rotation has us stopped.
             if (!prompting && !a.isChangingConfigurations) {
-                leftAtMs = android.os.SystemClock.elapsedRealtime()
+                leftAtMs = leftAtMs ?: android.os.SystemClock.elapsedRealtime() // kept if the floating window started it
                 if (enabled == true && timeoutSeconds == 0) unlocked = false // nothing to flash when coming back
             }
         }
@@ -81,7 +85,22 @@ object AppLockState {
         if (android.os.Build.VERSION.SDK_INT >= 33) a.setRecentsScreenshotEnabled(enabled != true)
     }
 
-    fun isUnlocked() = unlocked || enabled == false
+    /** Also applies an elapsed background timeout, so an intent delivered before onStart (singleTop) waits for the lock. */
+    fun isUnlocked(): Boolean {
+        if (enabled == false) return true
+        if (unlocked && AppLockRule.shouldLock(true, true, true, leftAtMs, android.os.SystemClock.elapsedRealtime(), timeoutSeconds)) unlocked = false
+        return unlocked
+    }
+
+    /** The floating window counts as leaving the app: the timer starts when it opens. */
+    fun pipChanged(inPip: Boolean) {
+        if (inPip && leftAtMs == null) leftAtMs = android.os.SystemClock.elapsedRealtime()
+    }
+
+    /** Expanded from the floating window (no onStart then): lock first if the timeout has passed. */
+    fun resumed(a: Activity) {
+        if (leftAtMs != null && !a.isInPictureInPictureMode) check(a)
+    }
 
     private fun check(a: Activity) {
         recents(a)
@@ -107,18 +126,18 @@ fun appLockAvailable(activity: Context): Boolean =
 /** Shows the system prompt (biometric, or the device PIN/pattern); [onResult] gets true only on success. */
 fun authenticateAppLock(activity: Activity, onResult: (Boolean) -> Unit): CancellationSignal {
     val signal = CancellationSignal()
-    AppLockState.prompting = true
+    AppLockState.promptStarted(signal)
     val prompt = BiometricPrompt.Builder(activity)
         .setTitle(activity.getString(R.string.lock_prompt_title))
         .setAllowedAuthenticators(AUTHENTICATORS)
         .build()
     prompt.authenticate(signal, activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-            AppLockState.prompting = false
+            AppLockState.promptEnded(signal)
             onResult(true)
         }
         override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
-            AppLockState.prompting = false
+            AppLockState.promptEnded(signal)
             onResult(false)
         }
     })

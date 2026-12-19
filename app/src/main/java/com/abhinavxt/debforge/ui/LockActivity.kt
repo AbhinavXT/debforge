@@ -71,7 +71,7 @@ class LockActivity : ComponentActivity() {
 
     override fun onDestroy() {
         signal?.cancel()
-        AppLockState.prompting = false
+        signal?.let(AppLockState::promptEnded)
         AppLockState.lockDestroyed(this)
         super.onDestroy()
     }
