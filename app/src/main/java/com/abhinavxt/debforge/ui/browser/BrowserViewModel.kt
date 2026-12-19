@@ -155,8 +155,6 @@ class BrowserViewModel @Inject constructor(
 
     private class Tap(val href: String, val at: Long)
     @Volatile private var lastTap: Tap? = null
-    /** Whether the page reports link taps; without that every cross-site tap would look like a script's jump, so nothing is guarded. */
-    @Volatile var tapsReported = false
     private val _redirects = Channel<String>(Channel.CONFLATED)
     /** Pages the browser refused to be sent to: the screen offers to open them anyway. */
     val redirects = _redirects.receiveAsFlow()
@@ -168,7 +166,6 @@ class BrowserViewModel @Inject constructor(
 
     /** A script (not a tapped link or the server) is taking the tab to [target]: true to stay put. */
     fun blocksRedirect(target: String, isServerRedirect: Boolean): Boolean {
-        if (!tapsReported) return false
         val tap = lastTap
         val age = if (tap == null) -1 else android.os.SystemClock.elapsedRealtime() - tap.at
         val blocked = RedirectGuard.blocks(blockingHere, target, url, isServerRedirect, tap?.href, age)
@@ -180,9 +177,11 @@ class BrowserViewModel @Inject constructor(
     fun allowsPopup(url: String, userGesture: Boolean): Boolean {
         if (!blockingHere) return true
         if (blocksNavigation(url)) return false
-        if (!tapsReported) return true
-        if (!userGesture) { _redirects.trySend(url); return false }
-        return !blocksRedirect(url, false)
+        val tap = lastTap
+        val age = if (tap == null) -1 else android.os.SystemClock.elapsedRealtime() - tap.at
+        val ok = userGesture && RedirectGuard.allowsPopup(true, url, tap?.href, age)
+        if (!ok) _redirects.trySend(url)
+        return ok
     }
 
     /** The ad-hiding stylesheet for a page or frame at [frameUrl]. Called off the main thread. */

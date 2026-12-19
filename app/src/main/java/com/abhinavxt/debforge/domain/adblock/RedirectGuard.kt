@@ -24,4 +24,9 @@ object RedirectGuard {
         if (to.isEmpty() || from.isEmpty() || Hosts.site(to) == Hosts.site(from)) return false
         return !(clickedHref != null && clickAgeMs in 0..CLICK_WINDOW_MS && Hosts.site(Hosts.of(clickedHref)) == Hosts.site(to))
     }
+
+    /** A pop-up is only for a link the user tapped: a gesture alone is not enough, ad scripts open windows on any tap. */
+    fun allowsPopup(enabled: Boolean, target: String, clickedHref: String?, clickAgeMs: Long): Boolean =
+        !enabled || (clickedHref != null && clickAgeMs in 0..CLICK_WINDOW_MS &&
+            Hosts.site(Hosts.of(clickedHref)) == Hosts.site(Hosts.of(target)))
 }

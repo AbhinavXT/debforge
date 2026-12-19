@@ -140,8 +140,8 @@ import com.abhinavxt.debforge.ui.browse.formatSize
 
 /** Tells the page-tap listener's Kotlin side which link was tapped, so a script's own jump elsewhere can be told apart. */
 private const val LINK_TAP_JS =
-    "document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');" +
-        "if(a&&e.isTrusted)DebForgeTap.tapped(a.href)},true);"
+    "if(!window.__dfTap){window.__dfTap=1;document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');" +
+        "if(a&&e.isTrusted)DebForgeTap.tapped(a.href)},true)}"
 
 /**
  * A plain browser whose downloads land in DebForge's queue. Magnet links
@@ -379,7 +379,6 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                             }, "DebForgeTap")
                             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                                 WebViewCompat.addDocumentStartJavaScript(this, LINK_TAP_JS, setOf("*"))
-                                viewModel.tapsReported = true
                             }
                             viewModel.userAgent = settings.userAgentString
                             // Logins that go through another site (Google, a CDN) need these.
@@ -419,6 +418,8 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
 
                                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                                     viewModel.onPageStarted(url)
+                                    // Without document-start scripts the listener goes in as the page starts (the script installs once).
+                                    if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) view.evaluateJavascript(LINK_TAP_JS, null)
                                 }
 
                                 override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -440,10 +441,11 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                     val popup = WebView(view.context)
                                     var done = false
                                     fun first(url: String) {
-                                        if (done) return
+                                        // about:blank first, the real address after: wait for it.
+                                        if (done || !url.startsWith("http", ignoreCase = true)) return
                                         done = true
                                         popup.post { popup.stopLoading(); popup.destroy() }
-                                        if (url.startsWith("http", ignoreCase = true) && viewModel.allowsPopup(url, isUserGesture)) view.loadUrl(url)
+                                        if (viewModel.allowsPopup(url, isUserGesture)) view.loadUrl(url)
                                     }
                                     popup.webViewClient = object : WebViewClient() {
                                         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {

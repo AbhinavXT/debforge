@@ -18,4 +18,9 @@ class RedirectGuardTest {
     @Test fun scriptRedirectBlocked() = assertTrue(blocks("https://s8ey.com/x"))
     @Test fun serverRedirectAllowed() = assertFalse(blocks("https://s8ey.com/x", redirect = true))
     @Test fun adBlockOffAllowed() = assertFalse(blocks("https://s8ey.com/x", enabled = false))
+
+    @Test fun popupWithoutLinkTapBlocked() = assertFalse(RedirectGuard.allowsPopup(true, "https://ul.ads.cyou/x", null, 0))
+    @Test fun popupForOtherLinkBlocked() = assertFalse(RedirectGuard.allowsPopup(true, "https://ul.ads.cyou/x", "https://other.com/a", 100))
+    @Test fun popupForTappedBlankLinkAllowed() = assertTrue(RedirectGuard.allowsPopup(true, "https://other.com/a", "https://www.other.com/a", 100))
+    @Test fun popupBlockerOffAllowed() = assertTrue(RedirectGuard.allowsPopup(false, "https://ul.ads.cyou/x", null, 0))
 }
