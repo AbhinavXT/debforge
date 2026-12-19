@@ -421,7 +421,7 @@ private fun ActiveVideoHost(
         if (state.kind == VideoKind.YOUTUBE) details.copy(ask = ask) else details.copy(
             canDownload = state.kind == VideoKind.DEBRID && request.item != null && request.item?.provider != com.abhinavxt.debforge.domain.ProviderId.LOCAL,
             canCast = session.controls.castAvailable,
-            canOpenExternal = session.youtube == null,
+            canOpenExternal = session.youtube == null && session.web == null,
         )
     }
     val detailsNow by rememberUpdatedState(pageDetails)
