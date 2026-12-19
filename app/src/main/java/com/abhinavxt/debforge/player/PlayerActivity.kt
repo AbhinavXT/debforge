@@ -138,7 +138,7 @@ class PlayerActivity : ComponentActivity() {
             // Handed over by the audio player: its position and speed, not the saved ones.
             val start = if (savedInstanceState == null) VideoStartExtras.from(intent) else null
             token = session.open(
-                VideoTarget(uri, intent.getStringExtra(EXTRA_TITLE).orEmpty(), identityFrom(intent), subtitlesFrom(intent), ytStreamFrom(intent)),
+                VideoTarget(uri, intent.getStringExtra(EXTRA_TITLE).orEmpty(), identityFrom(intent), subtitlesFrom(intent), ytStreamFrom(intent), webStreamFrom(intent)),
                 start = start,
                 // Fresh start (not a recreate after the process died): pick up where the user left off.
                 restoreSaved = savedInstanceState == null && restoresSavedPosition(start),
@@ -609,6 +609,9 @@ class PlayerActivity : ComponentActivity() {
         private const val EXTRA_SUB_PROVIDERS = "subProviders"
         private const val EXTRA_SUB_REFS = "subRefs"
 
+        private const val EXTRA_WEB_HEADERS = "webHeaders"
+        private const val EXTRA_WEB_HLS = "webHls"
+        private const val EXTRA_WEB_AUDIO = "webAudio"
         private const val EXTRA_YT_REF = "ytRef"
         private const val EXTRA_YT_ID = "ytId"
         private const val EXTRA_YT_AUDIO = "ytAudio"
@@ -629,6 +632,10 @@ class PlayerActivity : ComponentActivity() {
                 parentRef = intent.getStringExtra(EXTRA_PARENT_REF)
             )
         }
+
+        private fun webStreamFrom(intent: Intent): WebStream? =
+            if (!intent.hasExtra(EXTRA_WEB_HEADERS)) null
+            else WebStream.fromPairs(intent.getStringArrayExtra(EXTRA_WEB_HEADERS), intent.getBooleanExtra(EXTRA_WEB_HLS, false), intent.getStringExtra(EXTRA_WEB_AUDIO))
 
         private fun ytStreamFrom(intent: Intent): com.abhinavxt.debforge.ui.browse.YtStream? {
             val ref = intent.getStringExtra(EXTRA_YT_REF) ?: return null
@@ -682,6 +689,11 @@ class PlayerActivity : ComponentActivity() {
                         putExtra(EXTRA_FILENAME, item.filename)
                         putExtra(EXTRA_SHOW_KEY, request.showKey)
                         putExtra(EXTRA_PARENT_REF, item.parentRef)
+                    }
+                    request.web?.let {
+                        putExtra(EXTRA_WEB_HEADERS, it.headerPairs())
+                        putExtra(EXTRA_WEB_HLS, it.hls)
+                        putExtra(EXTRA_WEB_AUDIO, it.audioUrl)
                     }
                     request.youtube?.let {
                         putExtra(EXTRA_YT_REF, it.ref)

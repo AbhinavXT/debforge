@@ -905,14 +905,8 @@ class VideoSession @Inject constructor(
             .setMediaSourceFactory(
                 // Video-only + audio merged, read in byte windows; other items go to the default factory.
                 if (youtube != null) com.abhinavxt.debforge.player.youtube.YouTubeMediaSourceFactory(context, parsers = retimingParsers)
-                else androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context).setSubtitleParserFactory(retimingParsers).apply {
-                    web?.let { w ->
-                        val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
-                            .setAllowCrossProtocolRedirects(true)
-                            .setDefaultRequestProperties(w.headers)
-                        w.headers["User-Agent"]?.let { http.setUserAgent(it) }
-                        setDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))
-                    }
+                else androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context).setSubtitleParserFactory(retimingParsers).let { base ->
+                    web?.let { com.abhinavxt.debforge.player.webMediaSourceFactory(context, base, it) } ?: base
                 }
             )
             // Pause for calls / other apps' audio, and when headphones come out.

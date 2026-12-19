@@ -482,9 +482,10 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                         trailingContent = {
                             Row {
                                 IconButton(onClick = {
+                                    val url = v.downloadUrl ?: v.sourceRef.removePrefix(DirectLinkParser.HLS_PREFIX)
                                     launcher.open(
                                         activity,
-                                        PlayRequest(Uri.parse(v.downloadUrl ?: v.sourceRef.removePrefix(DirectLinkParser.HLS_PREFIX)), v.filename, item = v, web = WebStream.of(v))
+                                        PlayRequest(Uri.parse(url), v.filename, item = v, web = WebStream.of(v, url))
                                     )
                                     showVideos = false
                                 }) {

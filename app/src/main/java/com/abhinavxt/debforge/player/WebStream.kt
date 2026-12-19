@@ -1,24 +1,27 @@
 package com.abhinavxt.debforge.player
 
-import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.domain.DirectLinkParser
+import com.abhinavxt.debforge.domain.DownloadItem
 
-/** How to fetch a video found on a web page: the headers the host wants, and whether it is an HLS playlist. */
-data class WebStream(val headers: Map<String, String>, val hls: Boolean) {
+/**
+ * How to fetch a video found on a web page: the headers its host wants, whether it is an HLS playlist, and
+ * the separate audio playlist some HLS qualities have (merged in by the player, else the video is silent).
+ */
+data class WebStream(val headers: Map<String, String>, val hls: Boolean, val audioUrl: String? = null) {
+    /** Flat key/value list for an intent extra. */
+    fun headerPairs(): Array<String> = headers.flatMap { listOf(it.key, it.value) }.toTypedArray()
+
     companion object {
-        /** Referer, User-Agent and Origin (some hosts 404 without it) of the page [item] was found on. */
-        fun of(item: DownloadItem): WebStream {
+        fun of(item: DownloadItem, url: String): WebStream {
             val headers = LinkedHashMap<String, String>()
-            item.referer?.takeIf { it.isNotBlank() }?.let { ref ->
-                headers["Referer"] = ref
-                originOf(ref)?.let { headers["Origin"] = it }
-            }
+            item.referer?.takeIf { it.isNotBlank() }?.let { headers["Referer"] = it }
+            DirectLinkParser.crossOrigin(item.referer, url)?.let { headers["Origin"] = it }
             item.userAgent?.takeIf { it.isNotBlank() }?.let { headers["User-Agent"] = it }
-            return WebStream(headers, item.sourceRef.startsWith(DirectLinkParser.HLS_PREFIX))
+            val hls = item.sourceRef.startsWith(DirectLinkParser.HLS_PREFIX)
+            return WebStream(headers, hls, item.audioUrl?.takeIf { hls && it.isNotBlank() })
         }
 
-        /** "https://host[:port]" of [url]; null when it is not an http(s) URL. */
-        fun originOf(url: String): String? =
-            Regex("^(https?://[^/?#]+)", RegexOption.IGNORE_CASE).find(url.trim())?.groupValues?.get(1)
+        fun fromPairs(pairs: Array<String>?, hls: Boolean, audioUrl: String?) =
+            WebStream((pairs ?: emptyArray()).toList().chunked(2).filter { it.size == 2 }.associate { it[0] to it[1] }, hls, audioUrl)
     }
 }
