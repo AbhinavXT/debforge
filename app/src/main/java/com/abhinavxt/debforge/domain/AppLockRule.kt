@@ -7,11 +7,13 @@ object AppLockRule {
     const val DEFAULT_TIMEOUT_SECONDS = 60
 
     /**
+     * [available]: the device still has a screen lock or biometric to ask for; without one the app must never lock
+     * (the setting can outlive the screen lock, e.g. after a restore onto another phone).
      * [unlocked]: the user has authenticated in this process. [leftAtMs]: when the app went to the
      * background (null = it has not since the last check). Times are on the same clock.
      */
-    fun shouldLock(enabled: Boolean, unlocked: Boolean, leftAtMs: Long?, nowMs: Long, timeoutSeconds: Int): Boolean {
-        if (!enabled) return false
+    fun shouldLock(enabled: Boolean, available: Boolean, unlocked: Boolean, leftAtMs: Long?, nowMs: Long, timeoutSeconds: Int): Boolean {
+        if (!enabled || !available) return false
         if (!unlocked) return true
         return leftAtMs != null && nowMs - leftAtMs >= timeoutSeconds * 1000L
     }

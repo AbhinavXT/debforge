@@ -513,6 +513,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        com.abhinavxt.debforge.ui.AppLockState.started(this)
         // Another video replaced this one in the engine meanwhile: nothing to show here any more.
         if (!session.hostStarted(token)) {
             finish()
@@ -539,6 +540,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         session.hostStopped(token, isFinishing)
         playerView.onPause()
+        com.abhinavxt.debforge.ui.AppLockState.stopped(this)
         super.onStop()
     }
 

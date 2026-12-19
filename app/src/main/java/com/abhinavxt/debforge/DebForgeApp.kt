@@ -14,6 +14,7 @@ import javax.inject.Inject
 class DebForgeApp : Application() {
 
     @Inject lateinit var tokenStore: TokenStore
+    @Inject lateinit var settingsStore: com.abhinavxt.debforge.data.prefs.SettingsStore
     @Inject lateinit var widgetSync: com.abhinavxt.debforge.widget.WidgetSync
     @Inject lateinit var playerWidgetSync: com.abhinavxt.debforge.widget.PlayerWidgetSync
     @Inject lateinit var followStore: com.abhinavxt.debforge.data.follow.FollowStore
@@ -28,6 +29,7 @@ class DebForgeApp : Application() {
             android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())
         }
         CrashReporter.install(this)
+        com.abhinavxt.debforge.ui.AppLockState.follow(this, settingsStore)
         com.abhinavxt.debforge.download.DownloadFiles.init(this)
         com.abhinavxt.debforge.data.provider.ProviderCalls.init(this)
         // Upgrade tokens saved in plaintext by older versions to encrypted

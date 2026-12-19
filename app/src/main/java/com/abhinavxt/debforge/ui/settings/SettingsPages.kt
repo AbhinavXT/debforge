@@ -700,7 +700,7 @@ private fun AppLockRows(viewModel: SettingsViewModel) {
                 if (!want) viewModel.setAppLock(false)
                 else if (activity != null) com.abhinavxt.debforge.ui.authenticateAppLock(activity) { ok ->
                     if (ok) {
-                        com.abhinavxt.debforge.ui.AppLockState.unlocked = true // just proved it is the owner
+                        com.abhinavxt.debforge.ui.AppLockState.unlock() // just proved it is the owner
                         viewModel.setAppLock(true)
                     }
                 }

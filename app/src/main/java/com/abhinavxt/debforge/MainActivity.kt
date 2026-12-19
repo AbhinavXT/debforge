@@ -14,11 +14,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import com.abhinavxt.debforge.domain.AppLockRule
 import com.abhinavxt.debforge.domain.ThemeMode
 import com.abhinavxt.debforge.ui.AppLockState
-import com.abhinavxt.debforge.ui.LockScreen
-import com.abhinavxt.debforge.ui.authenticateAppLock
 import com.abhinavxt.debforge.download.DownloadController
 import com.abhinavxt.debforge.download.DownloadNotifications
 import com.abhinavxt.debforge.download.DownloadScheduler
@@ -65,22 +62,18 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh launch — after rotation the same intent would be
         // re-delivered and re-open the Add dialog.
         if (savedInstanceState == null) {
-            pendingAdds.offerFromIntent(intent)
-            handleAppAction(intent)
-            takeCloudReady(intent)
+            val first = intent
+            AppLockState.whenUnlocked {
+            pendingAdds.offerFromIntent(first)
+            handleAppAction(first)
+            takeCloudReady(first)
+            }
             // Reopened from recents (even after the process died), the launch intent comes back with the
             // widget's request in it: only a real tap plays.
-            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) takePlayRestored(intent)
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) AppLockState.whenUnlocked { takePlayRestored(first) }
         }
         takeExpandRequest(intent)
-        takeOpenVideo(intent)
-        lifecycleScope.launch {
-            kotlinx.coroutines.flow.combine(settingsStore.appLockFlow, settingsStore.appLockTimeoutFlow) { e, t -> e to t }.collect { (e, t) ->
-                AppLockState.timeoutSeconds = t
-                AppLockState.enabled = e
-                promptIfLocked()
-            }
-        }
+        intent.let { i -> AppLockState.whenUnlocked { takeOpenVideo(i) } }
         setContent {
             val appVm: AppViewModel = hiltViewModel()
             val mode by appVm.themeMode.collectAsStateWithLifecycle()
@@ -103,12 +96,8 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             DebforgeTheme(darkTheme = dark, dynamicColor = dynamicColor, appTheme = appTheme, pureBlack = pureBlack) {
-                if (AppLockState.gated) {
-                    LockScreen(onUnlock = { promptIfLocked() })
-                } else {
-                    DebForgeRoot()
-                    CrashReportPrompt()
-                }
+                DebForgeRoot()
+                CrashReportPrompt()
             }
         }
     }
@@ -155,8 +144,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        lockSignal?.cancel()
-        AppLockState.prompting = false
         videoPip.stop()
         // Leaving for good (Back out of the app, swiped from recents): the video ends with it.
         if (isFinishing) videoLauncher.close()
@@ -173,12 +160,14 @@ class MainActivity : ComponentActivity() {
             removeExtra(com.abhinavxt.debforge.player.VideoLauncher.EXTRA_OPEN_VIDEO)
             removeExtra(DownloadNotifications.EXTRA_JOB_REF)
         })
-        pendingAdds.offerFromIntent(intent)
-        handleAppAction(intent)
-        takeCloudReady(intent)
         takeExpandRequest(intent)
-        takeOpenVideo(intent)
-        takePlayRestored(intent)
+        AppLockState.whenUnlocked {
+            pendingAdds.offerFromIntent(intent)
+            handleAppAction(intent)
+            takeCloudReady(intent)
+            takeOpenVideo(intent)
+            takePlayRestored(intent)
+        }
     }
 
     /** "Finished on the service" notification: switch to that service and show its Library (not the exact title: the job's ref is not a title key). */
@@ -248,28 +237,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private var lockSignal: android.os.CancellationSignal? = null
-
-    private fun promptIfLocked() {
-        if (AppLockState.enabled != true || AppLockState.unlocked || AppLockState.prompting) return
-        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
-        lockSignal = authenticateAppLock(this) { ok -> if (ok) AppLockState.unlocked = true }
-    }
-
     override fun onStop() {
         super.onStop()
-        // Not while the system prompt, a rotation or the floating video window has us stopped.
-        if (!AppLockState.prompting && !isChangingConfigurations && !isInPictureInPictureMode) {
-            AppLockState.leftAtMs = android.os.SystemClock.elapsedRealtime()
-        }
+        AppLockState.stopped(this)
     }
 
     override fun onStart() {
         super.onStart()
-        if (AppLockRule.shouldLock(AppLockState.enabled == true, AppLockState.unlocked, AppLockState.leftAtMs,
-                android.os.SystemClock.elapsedRealtime(), AppLockState.timeoutSeconds)) AppLockState.unlocked = false
-        AppLockState.leftAtMs = null
-        promptIfLocked()
+        AppLockState.started(this)
         // The user is back in the app: the "tap to resume" notification is done.
         DownloadNotifications.cancelStoppedBySystem(this)
         // The app is visible, so this is the moment Android allows starting a

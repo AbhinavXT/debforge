@@ -449,7 +449,7 @@ class SettingsStore @Inject constructor(
     val pureBlackFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyPureBlack] ?: false }
     suspend fun setPureBlack(v: Boolean) = context.settingsDataStore.edit { it[keyPureBlack] = v }
 
-    // Not in backups: it is per device and depends on that device having a screen lock.
+    // Not in DebForge's own backup file. Android's backup may still restore it onto a phone without a screen lock; the lock then stays off (AppLockRule's `available`).
     /** Ask for fingerprint/face or the device PIN to open the app. Off by default. */
     val appLockFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyAppLock] ?: false }
     suspend fun setAppLock(v: Boolean) = context.settingsDataStore.edit { it[keyAppLock] = v }

@@ -171,6 +171,12 @@
         <!-- In-app video player. Handles rotation itself so playback isn't
              interrupted; Android TV's D-pad works through PlayerView. -->
         <activity
+            android:name=".ui.LockActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:theme="@style/Theme.Debforge" />
+
+        <activity
             android:name=".player.PlayerActivity"
             android:exported="false"
             android:supportsPictureInPicture="true"
