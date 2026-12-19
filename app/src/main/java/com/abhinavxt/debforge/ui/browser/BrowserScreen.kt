@@ -52,10 +52,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import android.net.Uri
+import com.abhinavxt.debforge.player.WebStream
+import com.abhinavxt.debforge.ui.browse.PlayRequest
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DropdownMenu
@@ -148,6 +152,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
     var progress by remember { mutableIntStateOf(100) }
     var canGoBack by remember { mutableStateOf(false) }
     var showVideos by remember { mutableStateOf(false) }
+    val launcher = com.abhinavxt.debforge.player.rememberVideoLauncher()
     var showYouTube by remember { mutableStateOf(false) }
     // YouTube changes the URL without loading a page; `committed` follows it (doUpdateVisitedHistory).
     val onYouTubeVideo = remember(committed) { YouTubeLinks.isVideoPage(committed) }
@@ -476,6 +481,15 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                         },
                         trailingContent = {
                             Row {
+                                IconButton(onClick = {
+                                    launcher.open(
+                                        activity,
+                                        PlayRequest(Uri.parse(v.downloadUrl ?: v.sourceRef.removePrefix(DirectLinkParser.HLS_PREFIX)), v.filename, item = v, web = WebStream.of(v))
+                                    )
+                                    showVideos = false
+                                }) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.browser_video_play_cd))
+                                }
                                 // Audio is only extracted from MP4-family files (not HLS, webm, mkv, unknown).
                                 if (AudioExtract.canExtract(v.sourceRef) || AudioExtract.canExtract(v.filename)) {
                                     IconButton(onClick = {

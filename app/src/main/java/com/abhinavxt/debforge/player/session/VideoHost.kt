@@ -22,7 +22,8 @@ data class VideoTarget(
     val title: String,
     val identity: VideoIdentity?,
     val subtitles: List<SubtitleLink> = emptyList(),
-    val youtube: YtStream? = null
+    val youtube: YtStream? = null,
+    val web: com.abhinavxt.debforge.player.WebStream? = null
 ) {
     companion object {
         fun from(request: PlayRequest) = VideoTarget(
@@ -32,7 +33,8 @@ data class VideoTarget(
                 VideoIdentity(it.id, it.provider, it.sourceRef, it.filename, request.showKey, it.parentRef)
             },
             subtitles = request.subtitles,
-            youtube = request.youtube
+            youtube = request.youtube,
+            web = request.web
         )
     }
 }

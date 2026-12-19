@@ -986,6 +986,7 @@
     <string name="browser_yt_video">Descargar vídeo</string>
     <string name="browser_video_download_cd">Descargar vídeo</string>
     <string name="browser_video_audio_cd">Descargar solo el audio</string>
+    <string name="browser_video_play_cd">Reproducir en DebForge</string>
     <plurals name="browser_videos_n">
         <item quantity="one">%d vídeo</item>
         <item quantity="many">%d vídeos</item>

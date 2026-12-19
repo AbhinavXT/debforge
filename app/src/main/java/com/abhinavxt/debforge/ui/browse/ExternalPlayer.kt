@@ -19,7 +19,9 @@ data class PlayRequest(
     /** Subtitle files from the same torrent, with fresh links. */
     val subtitles: List<com.abhinavxt.debforge.domain.SubtitleLink> = emptyList(),
     /** Set for a YouTube stream: [uri] is then the video-only URL and this holds the rest. */
-    val youtube: YtStream? = null
+    val youtube: YtStream? = null,
+    /** Set for a video found in the in-app browser: the headers its host wants. */
+    val web: com.abhinavxt.debforge.player.WebStream? = null
 )
 
 /**

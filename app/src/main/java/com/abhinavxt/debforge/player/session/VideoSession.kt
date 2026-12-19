@@ -163,6 +163,9 @@ class VideoSession @Inject constructor(
     /** Set when streaming a YouTube video (video-only URL in [uri], audio merged in); null for everything else. */
     var youtube: YtStream? = null
         internal set
+    /** Set for a video found in the in-app browser: its headers are sent and an HLS playlist plays as HLS. */
+    internal var web: com.abhinavxt.debforge.player.WebStream? = null
+
     var uri: Uri = Uri.EMPTY
         internal set
     /** The transcoded HLS quality of a debrid file in [uri]; null = the direct (Original) link. Identity, resume and history never see it. */
@@ -267,6 +270,7 @@ class VideoSession @Inject constructor(
         streamQuality = null
         title = target.title
         youtube = target.youtube
+        web = target.web
         // A stream is saved under DIRECT with no filename: Trakt (which needs a name) skips it.
         identity = target.identity ?: youtube?.let {
             VideoIdentity(
@@ -441,6 +445,7 @@ class VideoSession @Inject constructor(
         offeredFallback = false
         identity = null
         youtube = null
+        web = null
         uri = Uri.EMPTY
         title = ""
         subtitles = emptyList()
@@ -900,7 +905,15 @@ class VideoSession @Inject constructor(
             .setMediaSourceFactory(
                 // Video-only + audio merged, read in byte windows; other items go to the default factory.
                 if (youtube != null) com.abhinavxt.debforge.player.youtube.YouTubeMediaSourceFactory(context, parsers = retimingParsers)
-                else androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context).setSubtitleParserFactory(retimingParsers)
+                else androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context).setSubtitleParserFactory(retimingParsers).apply {
+                    web?.let { w ->
+                        val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                            .setAllowCrossProtocolRedirects(true)
+                            .setDefaultRequestProperties(w.headers)
+                        w.headers["User-Agent"]?.let { http.setUserAgent(it) }
+                        setDataSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))
+                    }
+                }
             )
             // Pause for calls / other apps' audio, and when headphones come out.
             .setAudioAttributes(
@@ -999,7 +1012,7 @@ class VideoSession @Inject constructor(
     internal fun buildMediaItem(): MediaItem =
         MediaItem.Builder()
             .setUri(uri)
-            .apply { if (streamQuality != null) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8) }
+            .apply { if (streamQuality != null || web?.hls == true) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8) }
             .apply { youtube?.let { setTag(com.abhinavxt.debforge.player.youtube.YouTubeStreamTag(it.audioUrl)) } }
             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
             .setSubtitleConfigurations(subtitles.map { sub ->

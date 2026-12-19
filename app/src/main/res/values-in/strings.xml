@@ -902,6 +902,7 @@
     <string name="browser_yt_video">Unduh video</string>
     <string name="browser_video_download_cd">Unduh video</string>
     <string name="browser_video_audio_cd">Unduh audio saja</string>
+    <string name="browser_video_play_cd">Putar di DebForge</string>
     <plurals name="browser_videos_n">
         <item quantity="other">%d video</item>
     </plurals>
