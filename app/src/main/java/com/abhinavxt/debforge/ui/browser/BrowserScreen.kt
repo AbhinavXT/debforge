@@ -444,7 +444,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                         // about:blank first, the real address after: wait for it.
                                         if (done || !url.startsWith("http", ignoreCase = true)) return
                                         done = true
-                                        popup.post { popup.stopLoading(); popup.destroy() }
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post { popup.stopLoading(); popup.destroy() }
                                         if (viewModel.allowsPopup(url, isUserGesture)) view.loadUrl(url)
                                     }
                                     popup.webViewClient = object : WebViewClient() {
