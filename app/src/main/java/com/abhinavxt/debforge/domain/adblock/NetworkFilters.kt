@@ -50,7 +50,8 @@ object RequestType {
             ext in IMAGES -> IMAGE
             ext in FONTS -> FONT
             ext in MEDIAS -> MEDIA
-            else -> SUBRESOURCE and (IMAGE or STYLESHEET or SUBDOCUMENT).inv()
+            // Not PING: a fetch is not a beacon, and "*$ping,third-party" must not hit every API call.
+            else -> SUBRESOURCE and (IMAGE or STYLESHEET or SUBDOCUMENT or PING).inv()
         }
     }
 }

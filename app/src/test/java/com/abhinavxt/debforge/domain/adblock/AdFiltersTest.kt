@@ -146,4 +146,14 @@ class AdFiltersTest {
         val unsure = RequestType.infer("https://a.com/pagead", "*/*", null)
         assertTrue((unsure and RequestType.SCRIPT) != 0 && (unsure and RequestType.IMAGE) == 0)
     }
+
+    @Test fun `a plain fetch is not a ping`() {
+        val f = filters("*\$ping,third-party", "||a.wing.st/api/event")
+        val api = "https://api.themoviedb.org/3/movie/1417487?append_to_response=images%2Cwatch%2Fproviders&api_key=k"
+        val type = RequestType.infer(api, "*/*", null)
+        assertFalse(f.blocks(api, "https://cinejoy.pk/watch/movie/1", type))
+        assertFalse(f.blocks("https://server2.wing.st/api/bulletin", "https://cinejoy.pk/", type))
+        assertTrue(f.blocks("https://a.wing.st/api/event", "https://cinejoy.pk/", type))
+        assertTrue(f.blocks(api, "https://cinejoy.pk/", RequestType.PING))
+    }
 }
