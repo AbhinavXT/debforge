@@ -65,6 +65,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -188,7 +189,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
         val decor = activity.window.decorView as ViewGroup
         val bars = WindowInsetsControllerCompat(activity.window, decor)
         val orientation = activity.requestedOrientation
-        // The page's view covers the Scaffold's buttons, so the found-videos button is drawn again on top of it.
+        // The page's view covers the bar, so the found-videos button is drawn on top of it, centred: players keep their icons in the corners.
         // It hides after a few seconds and comes back on any touch (touches still go to the page).
         val touched = mutableIntStateOf(0)
         val box = object : android.widget.FrameLayout(activity) {
@@ -213,7 +214,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                     }
                 }
             }
-        }, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.END))
+        }, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL))
         decor.addView(box, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         bars.hide(WindowInsetsCompat.Type.systemBars())
@@ -257,13 +258,6 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                         text = { Text(stringResource(R.string.browser_yt_download)) }
                     )
                 }
-                if (videos.isNotEmpty()) {
-                    ExtendedFloatingActionButton(
-                        onClick = { showVideos = true },
-                        icon = { Icon(Icons.Filled.Download, contentDescription = null) },
-                        text = { Text(pluralStringResource(R.plurals.browser_videos_n, videos.size, videos.size)) }
-                    )
-                }
             }
         }
     ) { padding ->
@@ -296,6 +290,14 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                         focus.clearFocus()
                     }
                 )
+                // Found videos live in the bar, not a floating button: that covered the page player's own controls.
+                if (videos.isNotEmpty()) {
+                    BadgedBox(badge = { Badge(Modifier.offset(x = (-8).dp, y = 8.dp)) { Text("${videos.size}") } }) {
+                        FilledTonalIconButton(onClick = { showVideos = true }) {
+                            Icon(Icons.Filled.Download, contentDescription = pluralStringResource(R.plurals.browser_videos_n, videos.size, videos.size))
+                        }
+                    }
+                }
                 val adBlockOn = adBlock.enabled && adBlock.onHere
                 // The badge sits on the button, outside its round clip.
                 BadgedBox(badge = {
