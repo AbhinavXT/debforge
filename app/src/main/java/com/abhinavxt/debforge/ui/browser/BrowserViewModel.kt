@@ -32,7 +32,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -50,7 +55,7 @@ import javax.inject.Inject
  * Ads and trackers are blocked with uBlock Origin's lists ([FilterLists]);
  * until those are on the phone, with the short built-in [AdHosts].
  *
- * Kept across tab switches; the WebView itself is not, it comes back from [webState] (page and back history).
+ * Kept across screen switches; the WebView itself is not (only the current tab has one), it comes back from the tab's webState (page and back history).
  */
 @HiltViewModel
 class BrowserViewModel @Inject constructor(
@@ -62,28 +67,20 @@ class BrowserViewModel @Inject constructor(
     private val filterLists: FilterLists
 ) : ViewModel() {
 
-    var url: String = HOME
-        private set
-
-    /** The WebView's page and back history, saved when it leaves the screen and restored when it returns. */
-    var webState: android.os.Bundle? = null
+    private val _list = MutableStateFlow<TabList?>(null)
+    /** The open tabs; empty until the saved ones are read. */
+    val tabs: StateFlow<List<BrowserTab>> = _list.map { it?.tabs.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** The tab showing; null only until the saved tabs are read. */
+    val current: StateFlow<BrowserTab?> = _list.map { it?.current }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** The WebView's own, sent with this tab's downloads: some hosts refuse other clients. */
     var userAgent: String? = null
 
-    /** The page's title, to name stream downloads by. */
-    @Volatile var title: String? = null
+    /** Videos the current tab's page loaded, looked up (name, size), largest first: the main video before ad clips. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val videos: StateFlow<List<DownloadItem>> = current.flatMapLatest { it?.videos ?: flowOf(emptyList()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    private val _videos = MutableStateFlow<List<DownloadItem>>(emptyList())
-    /** Videos the current page loaded, looked up (name, size), largest first: the main video before ad clips. */
-    val videos: StateFlow<List<DownloadItem>> = _videos.asStateFlow()
-
-    /** URLs already looked up on this page; guarded by itself (requests arrive on WebView threads). */
-    private val seen = HashSet<String>()
-    /** URLs that belong to a stream on this page (its audio, its pieces' files): never listed on their own. Guarded by [seen]. */
-    private val partOfStream = HashSet<String>()
-    /** Bumped per page, so a lookup finishing after navigating away is dropped. */
-    private var page = 0
     private val lookups = Semaphore(LOOKUPS_PARALLEL)
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -101,83 +98,106 @@ class BrowserViewModel @Inject constructor(
 
     @Volatile private var adBlockOn = true
     @Volatile private var offSites: Set<String> = emptySet()
-    /** Whether anything is blocked on the page showing now: set as each page starts. */
-    @Volatile private var blockingHere = true
-    private val _site = MutableStateFlow("")
-    private val _blocked = MutableStateFlow(0)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     val adBlock: StateFlow<AdBlock> = combine(
-        settings.adBlockFlow, settings.adBlockOffSitesFlow, _site, _blocked, filterLists.status
+        settings.adBlockFlow, settings.adBlockOffSitesFlow,
+        current.flatMapLatest { it?.site ?: flowOf("") }, current.flatMapLatest { it?.blocked ?: flowOf(0) }, filterLists.status
     ) { on, off, site, blocked, lists ->
         AdBlock(on, site, site.isEmpty() || !isOff(site, off), blocked, lists)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AdBlock())
 
     init {
         viewModelScope.launch {
+            val (urls, index) = settings.browserTabs()
+            _list.value = TabList.decode(urls, index)
+        }
+        viewModelScope.launch {
             combine(settings.adBlockFlow, settings.adBlockOffSitesFlow) { on, off -> on to off }.collect { (on, off) ->
                 adBlockOn = on
                 offSites = off
                 if (on) filterLists.prepare()
-                updateBlockingHere()
+                _list.value?.tabs?.forEach { updateBlockingHere(it) }
             }
         }
+    }
+
+    /** Opens a tab and shows it; false at the cap. */
+    fun newTab(private: Boolean, url: String = BROWSER_HOME): Boolean {
+        val next = _list.value?.open(private, url) ?: return false
+        _list.value = next
+        persist()
+        return true
+    }
+
+    fun select(id: Long) {
+        _list.update { it?.select(id) }
+        persist()
+    }
+
+    fun close(id: Long) {
+        _list.update { it?.close(id) }
+        persist()
+    }
+
+    private fun persist() {
+        val (urls, index) = _list.value?.encode() ?: return
+        viewModelScope.launch { settings.setBrowserTabs(urls, index) }
     }
 
     fun setAdBlock(on: Boolean) = viewModelScope.launch { settings.setAdBlock(on) }
 
     fun setAdBlockHere(on: Boolean) {
-        val site = _site.value.ifEmpty { return }
+        val site = current.value?.site?.value.orEmpty().ifEmpty { return }
         viewModelScope.launch { settings.setAdBlockOnSite(site, on) }
     }
 
     fun updateFilterLists() = filterLists.refresh()
 
     /** A request the page makes: true when it must not load. Called off the main thread. */
-    fun blocksRequest(url: String, referer: String?, accept: String?, requestedWith: String?): Boolean {
-        if (!blockingHere) return false
+    fun blocksRequest(tab: BrowserTab, url: String, referer: String?, accept: String?, requestedWith: String?): Boolean {
+        if (!tab.blockingHere) return false
         val blocked = AdHosts.blocks(Uri.parse(url).host) ||
-            filterLists.filters.value?.blocks(url, referer ?: this.url, RequestType.infer(url, accept, requestedWith)) == true
-        if (blocked) _blocked.update { it + 1 }
+            filterLists.filters.value?.blocks(url, referer ?: tab.url, RequestType.infer(url, accept, requestedWith)) == true
+        if (blocked) tab.blocked.update { it + 1 }
         return blocked
     }
 
     /** The page is taking the browser to [url] (a link, a redirect, a pop-up): true to stay put. */
-    fun blocksNavigation(url: String): Boolean {
-        if (!blockingHere) return false
+    fun blocksNavigation(tab: BrowserTab, url: String): Boolean {
+        if (!tab.blockingHere) return false
         val host = Uri.parse(url).host
-        val blocked = AdHosts.blocks(host) || filterLists.filters.value?.blocks(url, this.url, RequestType.NAVIGATION) == true
+        val blocked = AdHosts.blocks(host) || filterLists.filters.value?.blocks(url, tab.url, RequestType.NAVIGATION) == true
         if (blocked) {
-            _blocked.update { it + 1 }
+            tab.blocked.update { it + 1 }
             _messages.trySend(context.getString(R.string.browser_adblock_stopped, host.orEmpty()))
         }
         return blocked
     }
 
-    private class Tap(val href: String, val at: Long)
-    @Volatile private var lastTap: Tap? = null
     private val _redirects = Channel<String>(Channel.CONFLATED)
     /** Pages the browser refused to be sent to: the screen offers to open them anyway. */
     val redirects = _redirects.receiveAsFlow()
 
     /** The page script saw a tap on a link to [href]. */
-    fun onLinkTapped(href: String) {
-        lastTap = Tap(href, android.os.SystemClock.elapsedRealtime())
+    fun onLinkTapped(tab: BrowserTab, href: String) {
+        tab.lastTap = BrowserTab.Tap(href, android.os.SystemClock.elapsedRealtime())
     }
 
     /** A script (not a tapped link or the server) is taking the tab to [target]: true to stay put. */
-    fun blocksRedirect(target: String, isServerRedirect: Boolean): Boolean {
-        val tap = lastTap
+    fun blocksRedirect(tab: BrowserTab, target: String, isServerRedirect: Boolean): Boolean {
+        val tap = tab.lastTap
         val age = if (tap == null) -1 else android.os.SystemClock.elapsedRealtime() - tap.at
-        val blocked = RedirectGuard.blocks(blockingHere, target, url, isServerRedirect, tap?.href, age)
+        val blocked = RedirectGuard.blocks(tab.blockingHere, target, tab.url, isServerRedirect, tap?.href, age)
         if (blocked) _redirects.trySend(target)
         return blocked
     }
 
     /** A pop-up wants [url]: true to open it in this tab, false when it was dropped. */
-    fun allowsPopup(url: String, userGesture: Boolean): Boolean {
-        if (!blockingHere) return true
-        if (blocksNavigation(url)) return false
-        val tap = lastTap
+    fun allowsPopup(tab: BrowserTab, url: String, userGesture: Boolean): Boolean {
+        if (!tab.blockingHere) return true
+        if (blocksNavigation(tab, url)) return false
+        val tap = tab.lastTap
         val age = if (tap == null) -1 else android.os.SystemClock.elapsedRealtime() - tap.at
         val ok = userGesture && RedirectGuard.allowsPopup(true, url, tap?.href, age)
         if (!ok) _redirects.trySend(url)
@@ -185,55 +205,57 @@ class BrowserViewModel @Inject constructor(
     }
 
     /** The ad-hiding stylesheet for a page or frame at [frameUrl]. Called off the main thread. */
-    fun hidingCss(frameUrl: String): String =
-        if (!blockingHere) "" else filterLists.filters.value?.css(frameUrl).orEmpty()
+    fun hidingCss(tab: BrowserTab, frameUrl: String): String =
+        if (!tab.blockingHere) "" else filterLists.filters.value?.css(frameUrl).orEmpty()
 
-    private fun updateBlockingHere() {
-        val site = _site.value
-        blockingHere = adBlockOn && (site.isEmpty() || !isOff(site, offSites)) &&
-            ((filterLists.filters.value?.pageFlags(url) ?: 0) and PageFlags.NETWORK) == 0
+    private fun updateBlockingHere(tab: BrowserTab) {
+        val site = tab.site.value
+        tab.blockingHere = adBlockOn && (site.isEmpty() || !isOff(site, offSites)) &&
+            ((filterLists.filters.value?.pageFlags(tab.url) ?: 0) and PageFlags.NETWORK) == 0
     }
 
     private fun isOff(site: String, off: Set<String>): Boolean =
         off.any { site == it || site.endsWith(".$it") }
 
-    fun onPageStarted(url: String) {
-        this.url = url
-        title = null
-        _site.value = Uri.parse(url).host?.lowercase()?.removePrefix("www.").orEmpty()
-        _blocked.value = 0
-        updateBlockingHere()
-        synchronized(seen) {
-            seen.clear()
-            partOfStream.clear()
-            page++
+    fun onPageStarted(tab: BrowserTab, url: String) {
+        tab.url = url
+        tab.title = null
+        tab.site.value = Uri.parse(url).host?.lowercase()?.removePrefix("www.").orEmpty()
+        tab.blocked.value = 0
+        updateBlockingHere(tab)
+        synchronized(tab.seen) {
+            tab.seen.clear()
+            tab.partOfStream.clear()
+            tab.page++
         }
-        _videos.value = emptyList()
+        tab.videos.value = emptyList()
+        if (!tab.private) persist()
     }
 
     /** Every request the page makes, with the page that made it; called off the main thread. */
-    fun onRequest(url: String, referer: String?) {
+    fun onRequest(tab: BrowserTab, url: String, referer: String?) {
         val stream = PageVideos.isHlsPlaylist(url)
         if (!stream && !PageVideos.isSniffable(url)) return
         val clean = url.substringBefore('#')
-        val forPage = synchronized(seen) {
-            if (seen.size >= MAX_VIDEOS || clean in partOfStream || !seen.add(clean)) return
-            page
+        val forPage = synchronized(tab.seen) {
+            if (tab.seen.size >= MAX_VIDEOS || clean in tab.partOfStream || !tab.seen.add(clean)) return
+            tab.page
         }
         viewModelScope.launch {
-            val from = referer ?: this@BrowserViewModel.url
+            val from = referer ?: tab.url
+            val title = tab.title
             val scan = lookups.withPermit {
                 if (stream) directLinks.lookUpStream(clean, title, from, userAgent)
                 else DirectLinks.StreamScan(listOfNotNull(directLinks.lookUpVideo(clean, referer = from, userAgent = userAgent)), emptySet())
             }
             // Lookups finish in any order: a stream's audio or piece file may already be listed.
-            val partOf = synchronized(seen) {
-                if (forPage != page) return@launch
-                partOfStream += scan.partOf
-                partOfStream.toSet()
+            val partOf = synchronized(tab.seen) {
+                if (forPage != tab.page) return@launch
+                tab.partOfStream += scan.partOf
+                tab.partOfStream.toSet()
             }
             // A quality seen both in its stream's list and on its own: keep the entry with the size estimate.
-            _videos.update { listed ->
+            tab.videos.update { listed ->
                 (listed + scan.items).filter { v -> v.downloadUrl !in partOf }
                     .sortedByDescending { v -> v.filesize }.distinctBy { v -> v.id }
             }
@@ -241,7 +263,7 @@ class BrowserViewModel @Inject constructor(
     }
 
     /** The page started a download (a link, a button, a redirect to a file). */
-    fun onDownload(url: String, contentDisposition: String?, mimeType: String?, contentLength: Long) {
+    fun onDownload(tab: BrowserTab, url: String, contentDisposition: String?, mimeType: String?, contentLength: Long) {
         // blob: / data: files exist only inside the page.
         if (!URLUtil.isNetworkUrl(url)) {
             _messages.trySend(context.getString(R.string.browser_err_blob))
@@ -249,7 +271,7 @@ class BrowserViewModel @Inject constructor(
         }
         val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
         // The page showing now is the one that started it.
-        val file = directLinks.browserFile(url, name, contentLength.coerceAtLeast(0), referer = this.url, userAgent = userAgent)
+        val file = directLinks.browserFile(url, name, contentLength.coerceAtLeast(0), referer = tab.url, userAgent = userAgent)
         viewModelScope.launch { queue(listOf(file)) }
     }
 
@@ -319,7 +341,6 @@ class BrowserViewModel @Inject constructor(
     }
 
     private companion object {
-        const val HOME = "https://duckduckgo.com/"
         /** A page streaming in .mp4 pieces would otherwise list hundreds. */
         const val MAX_VIDEOS = 50
         const val LOOKUPS_PARALLEL = 4

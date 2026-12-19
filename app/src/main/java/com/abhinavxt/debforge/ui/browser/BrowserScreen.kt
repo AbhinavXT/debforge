@@ -100,6 +100,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -152,15 +153,24 @@ private const val LINK_TAP_JS =
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit, activeDownloads: Int, embedded: Boolean = false, viewModel: BrowserViewModel = hiltViewModel()) {
+    val tab = viewModel.current.collectAsStateWithLifecycle().value ?: return
+    // Each tab gets a fresh page (and WebView) state; the one leaving saves its history first.
+    key(tab.id) { BrowserPage(tab, onMagnet, onOpenDownloads, onOpenSettings, activeDownloads, embedded, viewModel) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit, activeDownloads: Int, embedded: Boolean, viewModel: BrowserViewModel) {
     val videos by viewModel.videos.collectAsStateWithLifecycle()
     val adBlock by viewModel.adBlock.collectAsStateWithLifecycle()
     val ytBusy by viewModel.ytBusy.collectAsStateWithLifecycle()
     var showAdBlock by remember { mutableStateOf(false) }
-    val adHiding = remember { AdHiding(viewModel::hidingCss) }
+    val adHiding = remember { AdHiding { viewModel.hidingCss(tab, it) } }
     val snackbar = remember { SnackbarHostState() }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    var committed by remember { mutableStateOf(viewModel.url) }
+    var committed by remember { mutableStateOf(tab.url) }
     var progress by remember { mutableIntStateOf(100) }
     var canGoBack by remember { mutableStateOf(false) }
     var showVideos by remember { mutableStateOf(false) }
@@ -178,10 +188,10 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
         val headers = request.requestHeaders
         val referer = headers["Referer"]
         // An empty answer: the ad (and its video) never loads.
-        if (viewModel.blocksRequest(url, referer, headers["Accept"], headers["X-Requested-With"])) {
+        if (viewModel.blocksRequest(tab, url, referer, headers["Accept"], headers["X-Requested-With"])) {
             return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
         }
-        viewModel.onRequest(url, referer)
+        viewModel.onRequest(tab, url, referer)
         return null
     }
     // Under Discover's header the address bar slides away with it (the page feeds it through nested scroll).
@@ -264,7 +274,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
     }
     DisposableEffect(Unit) {
         onDispose {
-            webView?.let { w -> viewModel.webState = android.os.Bundle().also { w.saveState(it) } }
+            webView?.let { w -> tab.webState = android.os.Bundle().also { w.saveState(it) } }
             webView?.destroy()
         }
     }
@@ -374,7 +384,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                             settings.setSupportMultipleWindows(true)
                             settings.javaScriptCanOpenWindowsAutomatically = true
                             addJavascriptInterface(object {
-                                @JavascriptInterface fun tapped(href: String) = viewModel.onLinkTapped(href)
+                                @JavascriptInterface fun tapped(href: String) = viewModel.onLinkTapped(tab, href)
                             }, "DebForgeTap")
                             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                                 WebViewCompat.addDocumentStartJavaScript(this, LINK_TAP_JS, setOf("*"))
@@ -405,7 +415,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                     if (request.url.scheme !in setOf("http", "https")) return true
                                     // Pop-unders and redirects to ad and scam pages go nowhere.
                                     if (!request.isForMainFrame) return false
-                                    return viewModel.blocksNavigation(url) || viewModel.blocksRedirect(url, request.isRedirect)
+                                    return viewModel.blocksNavigation(tab, url) || viewModel.blocksRedirect(tab, url, request.isRedirect)
                                 }
 
                                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -416,7 +426,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                 }
 
                                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                                    viewModel.onPageStarted(url)
+                                    viewModel.onPageStarted(tab, url)
                                     // Without document-start scripts the listener goes in as the page starts (the script installs once).
                                     if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) view.evaluateJavascript(LINK_TAP_JS, null)
                                 }
@@ -432,7 +442,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                 }
 
                                 override fun onReceivedTitle(view: WebView, title: String?) {
-                                    viewModel.title = title
+                                    tab.title = title
                                 }
 
                                 override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
@@ -444,7 +454,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                         if (done || !url.startsWith("http", ignoreCase = true)) return
                                         done = true
                                         android.os.Handler(android.os.Looper.getMainLooper()).post { popup.stopLoading(); popup.destroy() }
-                                        if (viewModel.allowsPopup(url, isUserGesture)) view.loadUrl(url)
+                                        if (viewModel.allowsPopup(tab, url, isUserGesture)) view.loadUrl(url)
                                     }
                                     popup.webViewClient = object : WebViewClient() {
                                         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
@@ -469,13 +479,13 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                 // A load that turned into a download never finishes: the page stays as it was.
                                 progress = 100
                                 committed = this.url ?: committed
-                                viewModel.onDownload(url, contentDisposition, mimeType, contentLength)
+                                viewModel.onDownload(tab, url, contentDisposition, mimeType, contentLength)
                             }
-                            val saved = viewModel.webState
+                            val saved = tab.webState
                             if (saved != null && restoreState(saved) != null) {
                                 canGoBack = canGoBack()
                                 committed = url ?: committed
-                            } else loadUrl(viewModel.url)
+                            } else loadUrl(tab.url)
                             webView = this
                         }
                     }

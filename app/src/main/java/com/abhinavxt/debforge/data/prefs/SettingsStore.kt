@@ -221,6 +221,15 @@ class SettingsStore @Inject constructor(
         p[keyAdBlockOffSites] = sites.sorted().joinToString("\n")
     }
 
+    /** Browser tabs kept across restarts: the normal tabs' URLs joined by newlines, and which one was showing. */
+    suspend fun browserTabs(): Pair<String, Int> = context.settingsDataStore.data.first().let {
+        (it[stringPreferencesKey("browser_tabs")] ?: "") to (it[intPreferencesKey("browser_tab_current")] ?: 0)
+    }
+    suspend fun setBrowserTabs(urls: String, current: Int) = context.settingsDataStore.edit {
+        it[stringPreferencesKey("browser_tabs")] = urls
+        it[intPreferencesKey("browser_tab_current")] = current
+    }
+
     /** Timestamp of the last clip looked at, so each copy is offered once. Per device. */
     val clipboardSeenFlow: Flow<Long> = context.settingsDataStore.data.map { it[keyClipboardSeen] ?: 0L }
     suspend fun setClipboardSeen(at: Long) = context.settingsDataStore.edit { it[keyClipboardSeen] = at }
