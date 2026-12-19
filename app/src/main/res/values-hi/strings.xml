@@ -945,6 +945,7 @@
     <string name="browser_video_download_cd">वीडियो डाउनलोड करें</string>
     <string name="browser_video_audio_cd">सिर्फ़ ऑडियो डाउनलोड करें</string>
     <string name="browser_video_play_cd">DebForge में चलाएं</string>
+    <string name="player_web_expired">यह लिंक समाप्त हो गया। नया लिंक पाने के लिए पेज फिर से खोलें।</string>
     <plurals name="browser_videos_n">
         <item quantity="one">%d वीडियो</item>
         <item quantity="other">%d वीडियो</item>

@@ -612,6 +612,8 @@ class PlayerActivity : ComponentActivity() {
         private const val EXTRA_WEB_HEADERS = "webHeaders"
         private const val EXTRA_WEB_HLS = "webHls"
         private const val EXTRA_WEB_AUDIO = "webAudio"
+        private const val EXTRA_WEB_MASTER = "webMaster"
+        private const val EXTRA_WEB_HEIGHT = "webHeight"
         private const val EXTRA_YT_REF = "ytRef"
         private const val EXTRA_YT_ID = "ytId"
         private const val EXTRA_YT_AUDIO = "ytAudio"
@@ -635,7 +637,7 @@ class PlayerActivity : ComponentActivity() {
 
         private fun webStreamFrom(intent: Intent): WebStream? =
             if (!intent.hasExtra(EXTRA_WEB_HEADERS)) null
-            else WebStream.fromPairs(intent.getStringArrayExtra(EXTRA_WEB_HEADERS), intent.getBooleanExtra(EXTRA_WEB_HLS, false), intent.getStringExtra(EXTRA_WEB_AUDIO))
+            else WebStream.fromPairs(intent.getStringArrayExtra(EXTRA_WEB_HEADERS), intent.getBooleanExtra(EXTRA_WEB_HLS, false), intent.getStringExtra(EXTRA_WEB_AUDIO), intent.getStringExtra(EXTRA_WEB_MASTER), intent.getIntExtra(EXTRA_WEB_HEIGHT, 0))
 
         private fun ytStreamFrom(intent: Intent): com.abhinavxt.debforge.ui.browse.YtStream? {
             val ref = intent.getStringExtra(EXTRA_YT_REF) ?: return null
@@ -694,6 +696,8 @@ class PlayerActivity : ComponentActivity() {
                         putExtra(EXTRA_WEB_HEADERS, it.headerPairs())
                         putExtra(EXTRA_WEB_HLS, it.hls)
                         putExtra(EXTRA_WEB_AUDIO, it.audioUrl)
+                        putExtra(EXTRA_WEB_MASTER, it.masterUrl)
+                        putExtra(EXTRA_WEB_HEIGHT, it.height ?: 0)
                     }
                     request.youtube?.let {
                         putExtra(EXTRA_YT_REF, it.ref)

@@ -1,5 +1,6 @@
 package com.abhinavxt.debforge.ui.browser
 
+import com.abhinavxt.debforge.player.rememberVideoLauncher
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.ActivityInfo
@@ -152,7 +153,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
     var progress by remember { mutableIntStateOf(100) }
     var canGoBack by remember { mutableStateOf(false) }
     var showVideos by remember { mutableStateOf(false) }
-    val launcher = com.abhinavxt.debforge.player.rememberVideoLauncher()
+    val launcher = rememberVideoLauncher()
     var showYouTube by remember { mutableStateOf(false) }
     // YouTube changes the URL without loading a page; `committed` follows it (doUpdateVisitedHistory).
     val onYouTubeVideo = remember(committed) { YouTubeLinks.isVideoPage(committed) }
@@ -483,9 +484,11 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                             Row {
                                 IconButton(onClick = {
                                     val url = v.downloadUrl ?: v.sourceRef.removePrefix(DirectLinkParser.HLS_PREFIX)
+                                    val web = WebStream.of(v, url)
+                                    // No item: a page's link is not a library file (no saved position, history or scrobble).
                                     launcher.open(
                                         activity,
-                                        PlayRequest(Uri.parse(url), v.filename, item = v, web = WebStream.of(v, url))
+                                        PlayRequest(Uri.parse(web.playUrl(url)), v.filename, web = web)
                                     )
                                     showVideos = false
                                 }) {

@@ -1,5 +1,6 @@
 package com.abhinavxt.debforge.ui.browse
 
+import com.abhinavxt.debforge.player.WebStream
 import com.abhinavxt.debforge.R
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -21,7 +22,7 @@ data class PlayRequest(
     /** Set for a YouTube stream: [uri] is then the video-only URL and this holds the rest. */
     val youtube: YtStream? = null,
     /** Set for a video found in the in-app browser: the headers its host wants. */
-    val web: com.abhinavxt.debforge.player.WebStream? = null
+    val web: WebStream? = null
 )
 
 /**

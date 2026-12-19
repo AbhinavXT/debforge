@@ -1,5 +1,6 @@
 package com.abhinavxt.debforge.player.session
 
+import com.abhinavxt.debforge.player.WebStream
 import android.net.Uri
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.SubtitleLink
@@ -23,7 +24,7 @@ data class VideoTarget(
     val identity: VideoIdentity?,
     val subtitles: List<SubtitleLink> = emptyList(),
     val youtube: YtStream? = null,
-    val web: com.abhinavxt.debforge.player.WebStream? = null
+    val web: WebStream? = null
 ) {
     companion object {
         fun from(request: PlayRequest) = VideoTarget(

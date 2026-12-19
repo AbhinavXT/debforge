@@ -945,6 +945,7 @@
     <string name="browser_video_download_cd">వీడియోను డౌన్‌లోడ్ చేయండి</string>
     <string name="browser_video_audio_cd">ఆడియోను మాత్రమే డౌన్‌లోడ్ చేయండి</string>
     <string name="browser_video_play_cd">DebForge లో ప్లే చేయి</string>
+    <string name="player_web_expired">ఈ లింక్ గడువు ముగిసింది. కొత్తది పొందడానికి పేజీని మళ్లీ తెరవండి.</string>
     <plurals name="browser_videos_n">
         <item quantity="one">%d వీడియో</item>
         <item quantity="other">%d వీడియోలు</item>

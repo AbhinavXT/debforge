@@ -41,6 +41,10 @@ internal class VideoRefresh(private val s: VideoSession) {
      * dialog.
      */
     fun refreshLinkOrAsk(refused: Boolean = false) {
+        if (s.web != null) { // a page's link: it cannot be refreshed from here
+            if (!refreshing) s.showYouTubeProblem(s.string(R.string.player_web_expired))
+            return
+        }
         val id = s.identity
         val next = LinkRefresh.next(refreshState, android.os.SystemClock.elapsedRealtime())
         if (id == null || next == null || refreshing) {

@@ -945,6 +945,7 @@
     <string name="browser_video_download_cd">व्हिडिओ डाउनलोड करा</string>
     <string name="browser_video_audio_cd">फक्त ऑडिओ डाउनलोड करा</string>
     <string name="browser_video_play_cd">DebForge मध्ये प्ले करा</string>
+    <string name="player_web_expired">ही लिंक कालबाह्य झाली. नवीन लिंक मिळवण्यासाठी पेज पुन्हा उघडा.</string>
     <plurals name="browser_videos_n">
         <item quantity="one">%d व्हिडिओ</item>
         <item quantity="other">%d व्हिडिओ</item>

@@ -945,6 +945,7 @@
     <string name="browser_video_download_cd">ভিডিও ডাউনলোড করুন</string>
     <string name="browser_video_audio_cd">শুধু অডিও ডাউনলোড করুন</string>
     <string name="browser_video_play_cd">DebForge-এ চালান</string>
+    <string name="player_web_expired">এই লিংকের মেয়াদ শেষ। নতুন লিংক পেতে পেজটি আবার খুলুন।</string>
     <plurals name="browser_videos_n">
         <item quantity="one">%dটি ভিডিও</item>
         <item quantity="other">%dটি ভিডিও</item>

@@ -46,7 +46,10 @@ data class DownloadItem(
     val audioUrl: String? = null,
     /** Human title and artist (YouTube downloads); null falls back to [filename]. */
     val title: String? = null,
-    val artist: String? = null
+    val artist: String? = null,
+    /** A found stream quality: the master playlist it came from and its picture height (the player plays the master for the sound). */
+    val masterUrl: String? = null,
+    val videoHeight: Int? = null
 )
 
 /** One page of a provider listing. [hasMore] drives infinite scroll. */

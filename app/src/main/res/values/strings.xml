@@ -947,6 +947,7 @@
     <string name="browser_video_download_cd">Download video</string>
     <string name="browser_video_audio_cd">Download audio only</string>
     <string name="browser_video_play_cd">Play in DebForge</string>
+    <string name="player_web_expired">This link expired. Open the page again to get a fresh one.</string>
     <plurals name="browser_videos_n">
         <item quantity="one">%d video</item>
         <item quantity="other">%d videos</item>

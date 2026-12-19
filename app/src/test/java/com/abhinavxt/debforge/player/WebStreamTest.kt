@@ -31,4 +31,19 @@ class WebStreamTest {
         assertEquals(hls, WebStream.fromPairs(hls.headerPairs(), true, hls.audioUrl))
         assertNull(WebStream.of(item("https://cdn/v.mp4", null).copy(audioUrl = "x"), "https://cdn/v.mp4").audioUrl)
     }
+
+    @Test fun masterIsPlayedWhenTheQualityKnowsIt() {
+        val i = item("hls:https://cdn/720.m3u8", "https://site.tv/p").copy(audioUrl = "https://cdn/a.m3u8", masterUrl = "https://cdn/m.m3u8", videoHeight = 720)
+        val w = WebStream.of(i, "https://cdn/720.m3u8")
+        assertEquals("https://cdn/m.m3u8", w.playUrl("https://cdn/720.m3u8"))
+        assertEquals(720, w.height)
+        assertNull(w.audioUrl) // the player picks the audio group itself
+        assertEquals(w, WebStream.fromPairs(w.headerPairs(), true, null, w.masterUrl, 720))
+    }
+
+    @Test fun withoutAMasterTheVariantPlaysWithMergedAudio() {
+        val w = WebStream.of(item("hls:https://cdn/720.m3u8", null).copy(audioUrl = "https://cdn/a.m3u8", videoHeight = 720), "https://cdn/720.m3u8")
+        assertEquals("https://cdn/720.m3u8", w.playUrl("https://cdn/720.m3u8"))
+        assertEquals("https://cdn/a.m3u8", w.audioUrl)
+    }
 }

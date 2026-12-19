@@ -945,6 +945,7 @@
     <string name="browser_video_download_cd">Videoyu indir</string>
     <string name="browser_video_audio_cd">Yalnızca sesi indir</string>
     <string name="browser_video_play_cd">DebForge\'da oynat</string>
+    <string name="player_web_expired">Bu bağlantının süresi doldu. Yenisini almak için sayfayı yeniden açın.</string>
     <plurals name="browser_videos_n">
         <item quantity="one">%d video</item>
         <item quantity="other">%d video</item>

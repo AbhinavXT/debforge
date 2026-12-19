@@ -1,5 +1,7 @@
 package com.abhinavxt.debforge.player.session
 
+import com.abhinavxt.debforge.player.webMediaSourceFactory
+import com.abhinavxt.debforge.player.WebStream
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -164,7 +166,7 @@ class VideoSession @Inject constructor(
     var youtube: YtStream? = null
         internal set
     /** Set for a video found in the in-app browser: its headers are sent and an HLS playlist plays as HLS. */
-    internal var web: com.abhinavxt.debforge.player.WebStream? = null
+    internal var web: WebStream? = null
 
     var uri: Uri = Uri.EMPTY
         internal set
@@ -289,9 +291,9 @@ class VideoSession @Inject constructor(
         this.offeredFallback = offeredFallback
         identity?.let { episodes.load(upNext.take(it.itemId)) }
         controls.title = title
-        controls.castAvailable = !isTv && !isLocalFile() && youtube == null
+        controls.castAvailable = !isTv && !isLocalFile() && youtube == null && web == null
         controls.subtitleFileAvailable = subtitleFileAllowed()
-        controls.externalAvailable = youtube == null
+        controls.externalAvailable = youtube == null && web == null
         startFile()
         refreshAudioHandoff()
         scope.launch {
@@ -764,9 +766,9 @@ class VideoSession @Inject constructor(
         this.subtitles = subtitles
         host?.titleChanged(title)
         controls.title = title
-        controls.castAvailable = !isTv && !isLocalFile() && youtube == null
+        controls.castAvailable = !isTv && !isLocalFile() && youtube == null && web == null
         controls.subtitleFileAvailable = subtitleFileAllowed()
-        controls.externalAvailable = youtube == null
+        controls.externalAvailable = youtube == null && web == null
         handoffStart = null // a later episode is not the handed-over item
         startFile()
         refreshAudioHandoff()
@@ -850,7 +852,7 @@ class VideoSession @Inject constructor(
     private fun offerExternal(message: String, videoProblem: Boolean = true) {
         val host = host
         if (offeredFallback || host == null || host.isClosing) return
-        if (youtube != null) { // another player would only get the picture, without the audio stream
+        if (youtube != null || web != null) { // another player would get no audio stream / none of the page's headers
             offeredFallback = true
             showYouTubeProblem(message)
             return
@@ -906,7 +908,7 @@ class VideoSession @Inject constructor(
                 // Video-only + audio merged, read in byte windows; other items go to the default factory.
                 if (youtube != null) com.abhinavxt.debforge.player.youtube.YouTubeMediaSourceFactory(context, parsers = retimingParsers)
                 else androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context).setSubtitleParserFactory(retimingParsers).let { base ->
-                    web?.let { com.abhinavxt.debforge.player.webMediaSourceFactory(context, base, it) } ?: base
+                    web?.let { webMediaSourceFactory(context, base, it) } ?: base
                 }
             )
             // Pause for calls / other apps' audio, and when headphones come out.
@@ -922,6 +924,10 @@ class VideoSession @Inject constructor(
         exo.addListener(listener)
         // Back from the background: same tracks and speed as before.
         savedTrackParams?.let { exo.trackSelectionParameters = it }
+        // A quality picked from a master playlist: only that height.
+        web?.height?.let { h ->
+            exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon().setMinVideoSize(0, h).setMaxVideoSize(Int.MAX_VALUE, h).build()
+        }
         exo.setPlaybackSpeed(savedSpeed)
         exo.setMediaItem(buildMediaItem())
         exo.seekTo(resumePosition)

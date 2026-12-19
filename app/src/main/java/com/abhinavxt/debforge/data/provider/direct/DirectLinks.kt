@@ -275,7 +275,8 @@ class DirectLinks @Inject constructor(
     suspend fun lookUpStream(url: String, title: String?, referer: String?, userAgent: String?): StreamScan =
         withContext(Dispatchers.IO) {
             val partOf = HashSet<String>()
-            val streams = when (val top = runCatching { playlist(url, referer, userAgent) }.getOrNull()) {
+            val top = runCatching { playlist(url, referer, userAgent) }.getOrNull()
+            val streams = when (top) {
                 is HlsPlaylist.Master -> {
                     partOf += top.otherUrls
                     partOf += top.variants.drop(MAX_QUALITIES).map { it.url }
@@ -305,7 +306,11 @@ class DirectLinks @Inject constructor(
                     host = DirectLinkParser.hostOf(v.url),
                     referer = referer,
                     userAgent = userAgent
-                ).copy(audioUrl = v.audioUrl)
+                ).copy(
+                    audioUrl = v.audioUrl,
+                    masterUrl = url.takeIf { top is HlsPlaylist.Master },
+                    videoHeight = v.height
+                )
             }
             StreamScan(items, partOf)
         }
