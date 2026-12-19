@@ -69,6 +69,9 @@ class TabListTest {
         // current is private: falls back to the first
         val p = l.select(l.tabs[1].id)
         assertEquals("a\nb" to 0, p.encode())
+        // private after the second normal tab: that one
+        val q = l.open(true, "s2")!!
+        assertEquals("a\nb" to 1, q.encode())
     }
 
     @Test fun decodeRoundTripsAndFollowsUrlChanges() {

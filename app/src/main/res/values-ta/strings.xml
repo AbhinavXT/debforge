@@ -950,6 +950,14 @@
         <item quantity="one">%d வீடியோ</item>
         <item quantity="other">%d வீடியோக்கள்</item>
     </plurals>
+    <string name="browser_new_tab">புதிய தாவல்</string>
+    <string name="browser_new_private_tab">புதிய தனிப்பட்ட தாவல்</string>
+    <string name="browser_close_tab">தாவலை மூடு</string>
+    <string name="browser_tabs_full">அதிகபட்சம் 10 தாவல்களைத் திறக்கலாம்</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="one">%d தாவல்</item>
+        <item quantity="other">%d தாவல்கள்</item>
+    </plurals>
     <string name="browser_adblock">விளம்பரத் தடுப்பு</string>
     <string name="browser_adblock_block">விளம்பரங்களையும் டிராக்கர்களையும் தடு</string>
     <string name="browser_adblock_block_detail">uBlock Origin வடிகட்டிப் பட்டியல்களுடன்</string>

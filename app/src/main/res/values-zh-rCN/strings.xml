@@ -907,6 +907,13 @@
     <plurals name="browser_videos_n">
         <item quantity="other">%d 个视频</item>
     </plurals>
+    <string name="browser_new_tab">新标签页</string>
+    <string name="browser_new_private_tab">新无痕标签页</string>
+    <string name="browser_close_tab">关闭标签页</string>
+    <string name="browser_tabs_full">最多可打开 10 个标签页</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="other">%d 个标签页</item>
+    </plurals>
     <string name="browser_adblock">广告拦截</string>
     <string name="browser_adblock_block">拦截广告和跟踪器</string>
     <string name="browser_adblock_block_detail">使用 uBlock Origin 的过滤列表</string>

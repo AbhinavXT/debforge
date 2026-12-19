@@ -1036,6 +1036,16 @@
         <item quantity="many">%d видео</item>
         <item quantity="other">%d видео</item>
     </plurals>
+    <string name="browser_new_tab">Новая вкладка</string>
+    <string name="browser_new_private_tab">Новая приватная вкладка</string>
+    <string name="browser_close_tab">Закрыть вкладку</string>
+    <string name="browser_tabs_full">Можно открыть не более 10 вкладок</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="one">%d вкладка</item>
+        <item quantity="few">%d вкладки</item>
+        <item quantity="many">%d вкладок</item>
+        <item quantity="other">%d вкладки</item>
+    </plurals>
     <string name="browser_adblock">Блокировка рекламы</string>
     <string name="browser_adblock_block">Блокировать рекламу и трекеры</string>
     <string name="browser_adblock_block_detail">Со списками фильтров uBlock Origin</string>

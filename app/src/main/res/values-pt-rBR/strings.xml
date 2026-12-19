@@ -993,6 +993,15 @@
         <item quantity="many">%d vídeos</item>
         <item quantity="other">%d vídeos</item>
     </plurals>
+    <string name="browser_new_tab">Nova guia</string>
+    <string name="browser_new_private_tab">Nova guia privada</string>
+    <string name="browser_close_tab">Fechar guia</string>
+    <string name="browser_tabs_full">Você pode ter até 10 guias abertas</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="one">%d guia</item>
+        <item quantity="many">%d guias</item>
+        <item quantity="other">%d guias</item>
+    </plurals>
     <string name="browser_adblock">Bloqueio de anúncios</string>
     <string name="browser_adblock_block">Bloquear anúncios e rastreadores</string>
     <string name="browser_adblock_block_detail">Com as listas de filtros do uBlock Origin</string>

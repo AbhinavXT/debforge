@@ -993,6 +993,15 @@
         <item quantity="many">%d vídeos</item>
         <item quantity="other">%d vídeos</item>
     </plurals>
+    <string name="browser_new_tab">Nueva pestaña</string>
+    <string name="browser_new_private_tab">Nueva pestaña privada</string>
+    <string name="browser_close_tab">Cerrar pestaña</string>
+    <string name="browser_tabs_full">Puedes tener hasta 10 pestañas abiertas</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="one">%d pestaña</item>
+        <item quantity="many">%d pestañas</item>
+        <item quantity="other">%d pestañas</item>
+    </plurals>
     <string name="browser_adblock">Bloqueo de anuncios</string>
     <string name="browser_adblock_block">Bloquear anuncios y rastreadores</string>
     <string name="browser_adblock_block_detail">Con las listas de filtros de uBlock Origin</string>

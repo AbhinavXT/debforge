@@ -993,6 +993,15 @@
         <item quantity="many">%d vidéos</item>
         <item quantity="other">%d vidéos</item>
     </plurals>
+    <string name="browser_new_tab">Nouvel onglet</string>
+    <string name="browser_new_private_tab">Nouvel onglet privé</string>
+    <string name="browser_close_tab">Fermer l\'onglet</string>
+    <string name="browser_tabs_full">Vous pouvez ouvrir jusqu\'à 10 onglets</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="one">%d onglet</item>
+        <item quantity="many">%d onglets</item>
+        <item quantity="other">%d onglets</item>
+    </plurals>
     <string name="browser_adblock">Blocage des pubs</string>
     <string name="browser_adblock_block">Bloquer pubs et traqueurs</string>
     <string name="browser_adblock_block_detail">Avec les listes de filtres d’uBlock Origin</string>

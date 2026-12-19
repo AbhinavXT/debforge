@@ -67,18 +67,20 @@ class BrowserViewModel @Inject constructor(
     private val filterLists: FilterLists
 ) : ViewModel() {
 
-    private val _list = MutableStateFlow<TabList?>(null)
-    /** The open tabs; empty until the saved ones are read. */
-    val tabs: StateFlow<List<BrowserTab>> = _list.map { it?.tabs.orEmpty() }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-    /** The tab showing; null only until the saved tabs are read. */
-    val current: StateFlow<BrowserTab?> = _list.map { it?.current }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val _list = MutableStateFlow(TabList.single())
+    /** The open tabs: one home tab until the saved ones are read. */
+    val tabs: StateFlow<List<BrowserTab>> = _list.map { it.tabs }.stateIn(viewModelScope, SharingStarted.Eagerly, _list.value.tabs)
+    val current: StateFlow<BrowserTab> = _list.map { it.current }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.Eagerly, _list.value.current)
+    private val _restored = MutableStateFlow(false)
+    /** True once the saved tabs are read; the screen holds the WebView back until then, so no page loads twice. */
+    val restored: StateFlow<Boolean> = _restored
 
     /** The WebView's own, sent with this tab's downloads: some hosts refuse other clients. */
     var userAgent: String? = null
 
     /** Videos the current tab's page loaded, looked up (name, size), largest first: the main video before ad clips. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val videos: StateFlow<List<DownloadItem>> = current.flatMapLatest { it?.videos ?: flowOf(emptyList()) }
+    val videos: StateFlow<List<DownloadItem>> = current.flatMapLatest { it.videos }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val lookups = Semaphore(LOOKUPS_PARALLEL)
@@ -102,53 +104,59 @@ class BrowserViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val adBlock: StateFlow<AdBlock> = combine(
         settings.adBlockFlow, settings.adBlockOffSitesFlow,
-        current.flatMapLatest { it?.site ?: flowOf("") }, current.flatMapLatest { it?.blocked ?: flowOf(0) }, filterLists.status
+        current.flatMapLatest { it.site }, current.flatMapLatest { it.blocked }, filterLists.status
     ) { on, off, site, blocked, lists ->
         AdBlock(on, site, site.isEmpty() || !isOff(site, off), blocked, lists)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AdBlock())
 
     init {
         viewModelScope.launch {
+            val initial = _list.value
             val (urls, index) = settings.browserTabs()
-            _list.value = TabList.decode(urls, index)
+            // A tab opened or closed before the read finished wins over the saved list.
+            if (_list.value === initial) _list.value = TabList.decode(urls, index)
+            _restored.value = true
         }
         viewModelScope.launch {
             combine(settings.adBlockFlow, settings.adBlockOffSitesFlow) { on, off -> on to off }.collect { (on, off) ->
                 adBlockOn = on
                 offSites = off
                 if (on) filterLists.prepare()
-                _list.value?.tabs?.forEach { updateBlockingHere(it) }
+                _list.value.tabs.forEach { updateBlockingHere(it) }
             }
         }
     }
 
+    /** Whether private tabs can be offered (needs WebView profiles; not built yet). */
+    val privateTabsSupported = false
+
     /** Opens a tab and shows it; false at the cap. */
     fun newTab(private: Boolean, url: String = BROWSER_HOME): Boolean {
-        val next = _list.value?.open(private, url) ?: return false
+        val next = _list.value.open(private, url) ?: return false
         _list.value = next
         persist()
         return true
     }
 
     fun select(id: Long) {
-        _list.update { it?.select(id) }
+        _list.update { it.select(id) }
         persist()
     }
 
     fun close(id: Long) {
-        _list.update { it?.close(id) }
+        _list.update { it.close(id) }
         persist()
     }
 
     private fun persist() {
-        val (urls, index) = _list.value?.encode() ?: return
+        val (urls, index) = _list.value.encode()
         viewModelScope.launch { settings.setBrowserTabs(urls, index) }
     }
 
     fun setAdBlock(on: Boolean) = viewModelScope.launch { settings.setAdBlock(on) }
 
     fun setAdBlockHere(on: Boolean) {
-        val site = current.value?.site?.value.orEmpty().ifEmpty { return }
+        val site = current.value.site.value.ifEmpty { return }
         viewModelScope.launch { settings.setAdBlockOnSite(site, on) }
     }
 
@@ -218,6 +226,7 @@ class BrowserViewModel @Inject constructor(
         off.any { site == it || site.endsWith(".$it") }
 
     fun onPageStarted(tab: BrowserTab, url: String) {
+        val changed = url != tab.url
         tab.url = url
         tab.title = null
         tab.site.value = Uri.parse(url).host?.lowercase()?.removePrefix("www.").orEmpty()
@@ -229,7 +238,8 @@ class BrowserViewModel @Inject constructor(
             tab.page++
         }
         tab.videos.value = emptyList()
-        if (!tab.private) persist()
+        // Not a page to reopen: about:blank, data:, error pages.
+        if (changed && !tab.private && url.startsWith("http", ignoreCase = true)) persist()
     }
 
     /** Every request the page makes, with the page that made it; called off the main thread. */

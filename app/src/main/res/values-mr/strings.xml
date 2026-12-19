@@ -950,6 +950,14 @@
         <item quantity="one">%d व्हिडिओ</item>
         <item quantity="other">%d व्हिडिओ</item>
     </plurals>
+    <string name="browser_new_tab">नवीन टॅब</string>
+    <string name="browser_new_private_tab">नवीन खाजगी टॅब</string>
+    <string name="browser_close_tab">टॅब बंद करा</string>
+    <string name="browser_tabs_full">जास्तीत जास्त १० टॅब उघडता येतात</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="one">%d टॅब</item>
+        <item quantity="other">%d टॅब</item>
+    </plurals>
     <string name="browser_adblock">जाहिरात ब्लॉकिंग</string>
     <string name="browser_adblock_block">जाहिराती आणि ट्रॅकर ब्लॉक करा</string>
     <string name="browser_adblock_block_detail">uBlock Origin च्या फिल्टर याद्यांसह</string>

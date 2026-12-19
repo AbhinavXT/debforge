@@ -950,6 +950,14 @@
         <item quantity="one">%d Video</item>
         <item quantity="other">%d Videos</item>
     </plurals>
+    <string name="browser_new_tab">Neuer Tab</string>
+    <string name="browser_new_private_tab">Neuer privater Tab</string>
+    <string name="browser_close_tab">Tab schließen</string>
+    <string name="browser_tabs_full">Es sind höchstens 10 Tabs möglich</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="one">%d Tab</item>
+        <item quantity="other">%d Tabs</item>
+    </plurals>
     <string name="browser_adblock">Werbeblocker</string>
     <string name="browser_adblock_block">Werbung und Tracker blockieren</string>
     <string name="browser_adblock_block_detail">Mit den Filterlisten von uBlock Origin</string>

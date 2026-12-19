@@ -56,7 +56,10 @@ class TabList private constructor(val tabs: List<BrowserTab>, val currentId: Lon
     /** What survives a restart: the normal tabs' URLs (newline-joined) and the showing one's index among them. Private tabs never. */
     fun encode(): Pair<String, Int> {
         val normal = tabs.filter { !it.private }
-        return normal.joinToString("\n") { it.url } to normal.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+        // A private current tab is not stored: the nearest normal one before it (else after) shows on restart.
+        val at = tabs.indexOfFirst { it.id == currentId }
+        val shown = tabs.take(at + 1).lastOrNull { !it.private } ?: normal.firstOrNull()
+        return normal.joinToString("\n") { it.url } to normal.indexOf(shown).coerceAtLeast(0)
     }
 
     companion object {

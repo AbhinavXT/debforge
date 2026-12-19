@@ -950,6 +950,14 @@
         <item quantity="one">%d video</item>
         <item quantity="other">%d video</item>
     </plurals>
+    <string name="browser_new_tab">Yeni sekme</string>
+    <string name="browser_new_private_tab">Yeni gizli sekme</string>
+    <string name="browser_close_tab">Sekmeyi kapat</string>
+    <string name="browser_tabs_full">En fazla 10 sekme açabilirsiniz</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="one">%d sekme</item>
+        <item quantity="other">%d sekme</item>
+    </plurals>
     <string name="browser_adblock">Reklam engelleme</string>
     <string name="browser_adblock_block">Reklamları ve izleyicileri engelle</string>
     <string name="browser_adblock_block_detail">uBlock Origin filtre listeleriyle</string>

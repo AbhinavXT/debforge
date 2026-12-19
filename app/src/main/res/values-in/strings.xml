@@ -907,6 +907,13 @@
     <plurals name="browser_videos_n">
         <item quantity="other">%d video</item>
     </plurals>
+    <string name="browser_new_tab">Tab baru</string>
+    <string name="browser_new_private_tab">Tab pribadi baru</string>
+    <string name="browser_close_tab">Tutup tab</string>
+    <string name="browser_tabs_full">Anda dapat membuka hingga 10 tab</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="other">%d tab</item>
+    </plurals>
     <string name="browser_adblock">Pemblokir iklan</string>
     <string name="browser_adblock_block">Blokir iklan dan pelacak</string>
     <string name="browser_adblock_block_detail">Dengan daftar filter uBlock Origin</string>

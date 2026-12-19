@@ -950,6 +950,14 @@
         <item quantity="one">%d వీడియో</item>
         <item quantity="other">%d వీడియోలు</item>
     </plurals>
+    <string name="browser_new_tab">కొత్త ట్యాబ్</string>
+    <string name="browser_new_private_tab">కొత్త ప్రైవేట్ ట్యాబ్</string>
+    <string name="browser_close_tab">ట్యాబ్‌ను మూసివేయి</string>
+    <string name="browser_tabs_full">గరిష్టంగా 10 ట్యాబ్‌లు తెరవవచ్చు</string>
+    <plurals name="browser_tabs_n">
+        <item quantity="one">%d ట్యాబ్</item>
+        <item quantity="other">%d ట్యాబ్‌లు</item>
+    </plurals>
     <string name="browser_adblock">ప్రకటనల బ్లాకింగ్</string>
     <string name="browser_adblock_block">ప్రకటనలు, ట్రాకర్‌లను బ్లాక్ చేయండి</string>
     <string name="browser_adblock_block_detail">uBlock Origin ఫిల్టర్ జాబితాలతో</string>

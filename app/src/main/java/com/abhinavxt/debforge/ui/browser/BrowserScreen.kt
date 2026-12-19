@@ -100,6 +100,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -153,9 +154,9 @@ private const val LINK_TAP_JS =
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit, activeDownloads: Int, embedded: Boolean = false, viewModel: BrowserViewModel = hiltViewModel()) {
-    val tab = viewModel.current.collectAsStateWithLifecycle().value ?: return
+    val tab = viewModel.current.collectAsStateWithLifecycle().value
     // Each tab gets a fresh page (and WebView) state; the one leaving saves its history first.
-    key(tab.id) { BrowserPage(tab, onMagnet, onOpenDownloads, onOpenSettings, activeDownloads, embedded, viewModel) }
+    key(tab) { BrowserPage(tab, onMagnet, onOpenDownloads, onOpenSettings, activeDownloads, embedded, viewModel) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -168,11 +169,15 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
     var showAdBlock by remember { mutableStateOf(false) }
     val adHiding = remember { AdHiding { viewModel.hidingCss(tab, it) } }
     val snackbar = remember { SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     var committed by remember { mutableStateOf(tab.url) }
     var progress by remember { mutableIntStateOf(100) }
     var canGoBack by remember { mutableStateOf(false) }
+    var showTabs by remember { mutableStateOf(false) }
+    val restored by viewModel.restored.collectAsStateWithLifecycle()
+    val tabs by viewModel.tabs.collectAsStateWithLifecycle()
     var showVideos by remember { mutableStateOf(false) }
     val launcher = rememberVideoLauncher()
     var showYouTube by remember { mutableStateOf(false) }
@@ -320,7 +325,6 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
                 }
                 AddressPill(
                     committed = committed,
-                    onReload = { webView?.reload() },
                     modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     onGo = { typed ->
                         if (typed.isNotBlank()) webView?.loadUrl(DirectLinkParser.addressToUrl(typed))
@@ -336,6 +340,7 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
                         }
                     }
                 }
+                TabCountButton(tabs.size) { showTabs = true }
                 val adBlockOn = adBlock.enabled && adBlock.onHere
                 // The badge sits on the button, outside its round clip.
                 BadgedBox(badge = {
@@ -352,14 +357,15 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
                         )
                     }
                 }
-                BrowserOverflow(onOpenDownloads, onOpenSettings, activeDownloads)
+                BrowserOverflow(onReload = { webView?.reload() }, onOpenDownloads, onOpenSettings, activeDownloads)
             }
             AnimatedVisibility(visible = progress < 100, enter = fadeIn(), exit = fadeOut()) {
                 val shown by animateFloatAsState(progress / 100f, label = "pageProgress")
                 LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth())
             }
             Box(Modifier.weight(1f)) {
-                AndroidView(
+                // Not before the saved tabs are read: a home page loaded now would be thrown away.
+                if (restored) AndroidView(
                     // The page scrolls with the arrows; at its ends they leave it instead of being swallowed.
                     modifier = Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                         val w = webView
@@ -492,6 +498,25 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
                 )
             }
         }
+    }
+
+    if (showTabs) {
+        TabsSheet(
+            tabs = tabs,
+            currentId = tab.id,
+            privateSupported = viewModel.privateTabsSupported,
+            onNewTab = {
+                if (viewModel.newTab(private = false)) showTabs = false
+                else scope.launch { snackbar.showSnackbar(activity.getString(R.string.browser_tabs_full)) }
+            },
+            onNewPrivateTab = {
+                if (viewModel.newTab(private = true)) showTabs = false
+                else scope.launch { snackbar.showSnackbar(activity.getString(R.string.browser_tabs_full)) }
+            },
+            onSelect = viewModel::select,
+            onClose = viewModel::close,
+            onDismiss = { showTabs = false }
+        )
     }
 
     if (showAdBlock) {
@@ -658,7 +683,7 @@ private fun AdBlockSheet(
 
 /** Downloads and Settings behind one button, so the address pill keeps its room. */
 @Composable
-private fun BrowserOverflow(onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit, activeCount: Int) {
+private fun BrowserOverflow(onReload: () -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit, activeCount: Int) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -667,6 +692,11 @@ private fun BrowserOverflow(onOpenDownloads: () -> Unit, onOpenSettings: () -> U
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_refresh)) },
+                leadingIcon = { Icon(Icons.Filled.Refresh, null) },
+                onClick = { open = false; onReload() }
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.shell_cd_downloads) + if (activeCount > 0) " ($activeCount)" else "") },
                 leadingIcon = { Icon(Icons.Filled.Download, null) },
@@ -722,7 +752,7 @@ private fun percentDecode(s: String): String {
  * uncommitted typing, and warns only for plain http.
  */
 @Composable
-private fun AddressPill(committed: String, onReload: () -> Unit, modifier: Modifier, onGo: (String) -> Unit) {
+private fun AddressPill(committed: String, modifier: Modifier, onGo: (String) -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val cs = MaterialTheme.colorScheme
@@ -733,7 +763,6 @@ private fun AddressPill(committed: String, onReload: () -> Unit, modifier: Modif
     }
     LaunchedEffect(committed) { if (!focused) field = TextFieldValue(committed) }
     val parts = remember(committed) { addressParts(committed) }
-    // The reload button sits beside the field, inside the pill, so the D-pad can reach it.
     Row(
         modifier.fillMaxWidth().clip(CircleShape).background(cs.surfaceContainerHigh),
         verticalAlignment = Alignment.CenterVertically
@@ -772,7 +801,6 @@ private fun AddressPill(committed: String, onReload: () -> Unit, modifier: Modif
             disabledIndicatorColor = Color.Transparent
         )
     )
-    IconButton(onClick = onReload) { Icon(Icons.Filled.Refresh, stringResource(R.string.action_refresh)) }
     }
 }
 
