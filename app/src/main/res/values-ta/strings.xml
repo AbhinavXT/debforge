@@ -954,6 +954,7 @@
     <string name="browser_new_private_tab">புதிய தனிப்பட்ட தாவல்</string>
     <string name="browser_close_tab">தாவலை மூடு</string>
     <string name="browser_tabs_full">அதிகபட்சம் 10 தாவல்களைத் திறக்கலாம்</string>
+    <string name="browser_private_unavailable">இந்த சாதனத்தில் தனிப்பட்ட தாவல்கள் கிடைக்கவில்லை</string>
     <plurals name="browser_tabs_n">
         <item quantity="one">%d தாவல்</item>
         <item quantity="other">%d தாவல்கள்</item>

@@ -113,8 +113,11 @@ class BrowserViewModel @Inject constructor(
         viewModelScope.launch {
             val initial = _list.value
             val (urls, index) = settings.browserTabs()
-            // A tab opened or closed before the read finished wins over the saved list.
-            if (_list.value === initial) _list.value = TabList.decode(urls, index)
+            var restored = TabList.decode(urls, index)
+            // Tabs opened before the read finished go after the saved ones.
+            _list.value.tabs.filter { it.id != initial.tabs[0].id }.forEach { t -> restored = restored.open(t.private, t.url) ?: restored }
+            _list.value = restored
+            persist()
             _restored.value = true
         }
         viewModelScope.launch {
@@ -128,11 +131,21 @@ class BrowserViewModel @Inject constructor(
     }
 
     /** Whether private tabs can be offered (needs WebView profiles); asked once the browser opens, as it loads the WebView. */
-    val privateTabsSupported: Boolean by lazy { PrivateProfile.supported() }
+    val privateTabsSupported: Boolean get() = !privateBroken && supportsPrivate
+    private val supportsPrivate: Boolean by lazy { PrivateProfile.supported() }
+    @Volatile private var privateBroken = false
+
+    /** A private tab's WebView could not get the private profile: it is closed rather than load in the normal one. */
+    fun privateUnavailable(id: Long) {
+        privateBroken = true
+        close(id)
+        _messages.trySend(context.getString(R.string.browser_private_unavailable))
+    }
 
     /** Opens a tab and shows it; false at the cap. */
     fun newTab(private: Boolean, url: String = BROWSER_HOME): Boolean {
         val next = _list.value.open(private, url) ?: return false
+        if (private) wipeRetry?.let { main.removeCallbacks(it) }
         _list.value = next
         persist()
         return true
@@ -150,19 +163,25 @@ class BrowserViewModel @Inject constructor(
         if (TabList.lastPrivateClosed(before, _list.value)) wipePrivateSoon()
     }
 
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var wipeRetry: Runnable? = null
+
     /** The private WebView is destroyed as the screen recomposes; the profile can only be deleted after that. */
     private fun wipePrivateSoon() {
-        val main = android.os.Handler(android.os.Looper.getMainLooper())
         // The profile can stay in use after its WebView is gone (the data is emptied meanwhile); retry for a minute. The sweep on the next browser open deletes it.
         var tries = 0
-        lateinit var attempt: Runnable
-        attempt = Runnable {
-            if (_list.value.privateCount == 0 && !PrivateProfile.wipe() && ++tries < 30) main.postDelayed(attempt, 2000)
+        val attempt = object : Runnable {
+            override fun run() {
+                if (_list.value.privateCount == 0 && !PrivateProfile.wipe() && ++tries < 30) main.postDelayed(this, 2000)
+            }
         }
+        wipeRetry?.let { main.removeCallbacks(it) }
+        wipeRetry = attempt
         main.postDelayed(attempt, 500)
     }
 
     override fun onCleared() {
+        wipeRetry?.let { main.removeCallbacks(it) }
         if (_list.value.privateCount > 0) PrivateProfile.wipe()
     }
 

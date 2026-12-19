@@ -911,6 +911,7 @@
     <string name="browser_new_private_tab">新无痕标签页</string>
     <string name="browser_close_tab">关闭标签页</string>
     <string name="browser_tabs_full">最多可打开 10 个标签页</string>
+    <string name="browser_private_unavailable">此设备不支持无痕标签页</string>
     <plurals name="browser_tabs_n">
         <item quantity="other">%d 个标签页</item>
     </plurals>

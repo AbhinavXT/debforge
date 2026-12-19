@@ -997,6 +997,7 @@
     <string name="browser_new_private_tab">Nova guia privada</string>
     <string name="browser_close_tab">Fechar guia</string>
     <string name="browser_tabs_full">Você pode ter até 10 guias abertas</string>
+    <string name="browser_private_unavailable">As guias privadas não estão disponíveis neste dispositivo</string>
     <plurals name="browser_tabs_n">
         <item quantity="one">%d guia</item>
         <item quantity="many">%d guias</item>

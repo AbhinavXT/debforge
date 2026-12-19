@@ -954,6 +954,7 @@
     <string name="browser_new_private_tab">নতুন ব্যক্তিগত ট্যাব</string>
     <string name="browser_close_tab">ট্যাব বন্ধ করুন</string>
     <string name="browser_tabs_full">সর্বোচ্চ ১০টি ট্যাব খোলা যায়</string>
+    <string name="browser_private_unavailable">এই ডিভাইসে ব্যক্তিগত ট্যাব উপলব্ধ নয়</string>
     <plurals name="browser_tabs_n">
         <item quantity="one">%dটি ট্যাব</item>
         <item quantity="other">%dটি ট্যাব</item>

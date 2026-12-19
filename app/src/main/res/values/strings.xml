@@ -956,6 +956,7 @@
     <string name="browser_new_private_tab">New private tab</string>
     <string name="browser_close_tab">Close tab</string>
     <string name="browser_tabs_full">You can have up to 10 tabs open</string>
+    <string name="browser_private_unavailable">Private tabs aren\'t available on this device</string>
     <plurals name="browser_tabs_n">
         <item quantity="one">%d tab</item>
         <item quantity="other">%d tabs</item>

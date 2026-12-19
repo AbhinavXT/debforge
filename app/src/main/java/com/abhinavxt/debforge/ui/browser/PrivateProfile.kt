@@ -8,8 +8,8 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 
 /**
- * Private tabs share one on-disk WebView profile that is deleted when the last private tab closes
- * (and swept the next time the browser opens, after a crash or a delete that failed). Main thread only.
+ * Private tabs share one on-disk WebView profile. When the last private tab closes its cookies and storage are emptied (the WebView's cache is cleared as it is destroyed)
+ * and the profile is deleted if the WebView allows it; otherwise it is deleted the next time the browser opens with no private tab (as after a crash). Main thread only.
  * Never touch this at app start: it loads Chromium.
  */
 internal object PrivateProfile {

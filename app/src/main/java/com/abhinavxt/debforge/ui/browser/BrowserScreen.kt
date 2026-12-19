@@ -157,6 +157,8 @@ private const val LINK_TAP_JS =
 fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpenSettings: () -> Unit, activeDownloads: Int, embedded: Boolean = false, viewModel: BrowserViewModel = hiltViewModel()) {
     val tab = viewModel.current.collectAsStateWithLifecycle().value
     // Each tab gets a fresh page (and WebView) state; the one leaving saves its history first.
+    // The browser opened with no private tab: delete what a crash left behind.
+    LaunchedEffect(Unit) { if (viewModel.tabs.value.none { it.private }) PrivateProfile.sweep() }
     key(tab) { BrowserPage(tab, onMagnet, onOpenDownloads, onOpenSettings, activeDownloads, embedded, viewModel) }
 }
 
@@ -284,13 +286,11 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
         })
         onDispose { workers.setServiceWorkerClient(null); privateWorkers?.setServiceWorkerClient(null) }
     }
-    // The browser opened with no private tab: delete what a crash left behind.
-    LaunchedEffect(Unit) { if (viewModel.tabs.value.none { it.private }) PrivateProfile.sweep() }
     DisposableEffect(Unit) {
         onDispose {
             webView?.let { w -> tab.webState = android.os.Bundle().also { w.saveState(it) } }
             // destroy() on a view still in the window is deferred; the private profile cannot be deleted until it is really gone.
-            webView?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
+            webView?.let { (it.parent as? ViewGroup)?.removeView(it); if (tab.private) it.clearCache(true); it.destroy() }
         }
     }
 
@@ -376,7 +376,7 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
             }
             Box(Modifier.weight(1f)) {
                 // Not before the saved tabs are read: a home page loaded now would be thrown away.
-                if (restored) AndroidView(
+                if (restored) AndroidView<View>(
                     // The page scrolls with the arrows; at its ends they leave it instead of being swallowed.
                     modifier = Modifier.fillMaxSize().onPreviewKeyEvent { e ->
                         val w = webView
@@ -391,9 +391,15 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
                         }
                     },
                     factory = { ctx ->
-                        WebView(ctx).apply {
-                            // First, before anything is loaded or configured. A private tab never falls back to the normal profile.
-                            val privateBound = tab.private && PrivateProfile.bind(this)
+                        val fresh = WebView(ctx)
+                        // First, before anything is loaded or configured. A private tab never falls back to the normal profile.
+                        val privateBound = tab.private && PrivateProfile.bind(fresh)
+                        if (tab.private && !privateBound) {
+                            fresh.destroy()
+                            viewModel.privateUnavailable(tab.id)
+                            return@AndroidView View(ctx)
+                        }
+                        fresh.apply {
                             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                             // The Discover bar follows the finger on the page (never consumed here).
                             if (topBar != null) setOnScrollChangeListener { _, _, y, _, _ -> if (y == 0) topBar.pageAtTop() }
@@ -522,11 +528,11 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
             privateSupported = viewModel.privateTabsSupported,
             onNewTab = {
                 if (viewModel.newTab(private = false)) showTabs = false
-                else scope.launch { snackbar.showSnackbar(activity.getString(R.string.browser_tabs_full)) }
+                else scope.launch { showTabs = false; snackbar.showSnackbar(activity.getString(R.string.browser_tabs_full)) }
             },
             onNewPrivateTab = {
                 if (viewModel.newTab(private = true)) showTabs = false
-                else scope.launch { snackbar.showSnackbar(activity.getString(R.string.browser_tabs_full)) }
+                else scope.launch { showTabs = false; snackbar.showSnackbar(activity.getString(R.string.browser_tabs_full)) }
             },
             onSelect = viewModel::select,
             onClose = viewModel::close,

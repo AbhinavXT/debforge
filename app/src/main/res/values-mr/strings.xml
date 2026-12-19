@@ -954,6 +954,7 @@
     <string name="browser_new_private_tab">नवीन खाजगी टॅब</string>
     <string name="browser_close_tab">टॅब बंद करा</string>
     <string name="browser_tabs_full">जास्तीत जास्त १० टॅब उघडता येतात</string>
+    <string name="browser_private_unavailable">या डिव्हाइसवर खाजगी टॅब उपलब्ध नाहीत</string>
     <plurals name="browser_tabs_n">
         <item quantity="one">%d टॅब</item>
         <item quantity="other">%d टॅब</item>

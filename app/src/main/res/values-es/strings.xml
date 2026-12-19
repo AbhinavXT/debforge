@@ -997,6 +997,7 @@
     <string name="browser_new_private_tab">Nueva pestaña privada</string>
     <string name="browser_close_tab">Cerrar pestaña</string>
     <string name="browser_tabs_full">Puedes tener hasta 10 pestañas abiertas</string>
+    <string name="browser_private_unavailable">Las pestañas privadas no están disponibles en este dispositivo</string>
     <plurals name="browser_tabs_n">
         <item quantity="one">%d pestaña</item>
         <item quantity="many">%d pestañas</item>

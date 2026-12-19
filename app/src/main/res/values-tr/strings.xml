@@ -954,6 +954,7 @@
     <string name="browser_new_private_tab">Yeni gizli sekme</string>
     <string name="browser_close_tab">Sekmeyi kapat</string>
     <string name="browser_tabs_full">En fazla 10 sekme açabilirsiniz</string>
+    <string name="browser_private_unavailable">Gizli sekmeler bu cihazda kullanılamıyor</string>
     <plurals name="browser_tabs_n">
         <item quantity="one">%d sekme</item>
         <item quantity="other">%d sekme</item>

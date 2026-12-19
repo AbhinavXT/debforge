@@ -954,6 +954,7 @@
     <string name="browser_new_private_tab">కొత్త ప్రైవేట్ ట్యాబ్</string>
     <string name="browser_close_tab">ట్యాబ్‌ను మూసివేయి</string>
     <string name="browser_tabs_full">గరిష్టంగా 10 ట్యాబ్‌లు తెరవవచ్చు</string>
+    <string name="browser_private_unavailable">ఈ పరికరంలో ప్రైవేట్ ట్యాబ్‌లు అందుబాటులో లేవు</string>
     <plurals name="browser_tabs_n">
         <item quantity="one">%d ట్యాబ్</item>
         <item quantity="other">%d ట్యాబ్‌లు</item>
