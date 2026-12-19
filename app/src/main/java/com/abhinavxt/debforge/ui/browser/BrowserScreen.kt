@@ -60,7 +60,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import android.net.Uri
 import com.abhinavxt.debforge.player.WebStream
 import com.abhinavxt.debforge.ui.browse.PlayRequest
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
