@@ -153,24 +153,36 @@ class BrowserViewModel @Inject constructor(
         return blocked
     }
 
-    @Volatile private var clickedHref: String? = null
-    @Volatile private var clickedAt = 0L
-    private val _redirects = Channel<String>(Channel.BUFFERED)
+    private class Tap(val href: String, val at: Long)
+    @Volatile private var lastTap: Tap? = null
+    /** Whether the page reports link taps; without that every cross-site tap would look like a script's jump, so nothing is guarded. */
+    @Volatile var tapsReported = false
+    private val _redirects = Channel<String>(Channel.CONFLATED)
     /** Pages the browser refused to be sent to: the screen offers to open them anyway. */
     val redirects = _redirects.receiveAsFlow()
 
     /** The page script saw a tap on a link to [href]. */
     fun onLinkTapped(href: String) {
-        clickedHref = href
-        clickedAt = android.os.SystemClock.elapsedRealtime()
+        lastTap = Tap(href, android.os.SystemClock.elapsedRealtime())
     }
 
     /** A script (not a tapped link or the server) is taking the tab to [target]: true to stay put. */
     fun blocksRedirect(target: String, isServerRedirect: Boolean): Boolean {
-        val age = android.os.SystemClock.elapsedRealtime() - clickedAt
-        val blocked = RedirectGuard.blocks(blockingHere, target, url, isServerRedirect, clickedHref, age)
+        if (!tapsReported) return false
+        val tap = lastTap
+        val age = if (tap == null) -1 else android.os.SystemClock.elapsedRealtime() - tap.at
+        val blocked = RedirectGuard.blocks(blockingHere, target, url, isServerRedirect, tap?.href, age)
         if (blocked) _redirects.trySend(target)
         return blocked
+    }
+
+    /** A pop-up wants [url]: true to open it in this tab, false when it was dropped. */
+    fun allowsPopup(url: String, userGesture: Boolean): Boolean {
+        if (!blockingHere) return true
+        if (blocksNavigation(url)) return false
+        if (!tapsReported) return true
+        if (!userGesture) { _redirects.trySend(url); return false }
+        return !blocksRedirect(url, false)
     }
 
     /** The ad-hiding stylesheet for a page or frame at [frameUrl]. Called off the main thread. */

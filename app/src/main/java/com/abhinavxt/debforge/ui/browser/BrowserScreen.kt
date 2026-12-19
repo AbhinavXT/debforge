@@ -19,6 +19,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -191,9 +192,11 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(Unit) {
         viewModel.redirects.collect { target ->
+            snackbar.currentSnackbarData?.dismiss()
             val result = snackbar.showSnackbar(
                 activity.getString(R.string.browser_redirect_blocked, Uri.parse(target).host.orEmpty()),
-                activity.getString(R.string.action_open)
+                activity.getString(R.string.action_open),
+                duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) webView?.loadUrl(target)
         }
@@ -376,6 +379,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                             }, "DebForgeTap")
                             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                                 WebViewCompat.addDocumentStartJavaScript(this, LINK_TAP_JS, setOf("*"))
+                                viewModel.tapsReported = true
                             }
                             viewModel.userAgent = settings.userAgentString
                             // Logins that go through another site (Google, a CDN) need these.
@@ -403,7 +407,7 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                     if (request.url.scheme !in setOf("http", "https")) return true
                                     // Pop-unders and redirects to ad and scam pages go nowhere.
                                     if (!request.isForMainFrame) return false
-                                    return viewModel.blocksRedirect(url, request.isRedirect) || viewModel.blocksNavigation(url)
+                                    return viewModel.blocksNavigation(url) || viewModel.blocksRedirect(url, request.isRedirect)
                                 }
 
                                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -434,12 +438,12 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                 override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
                                     // A window opened for a tapped link opens here; any other is an ad.
                                     val popup = WebView(view.context)
+                                    var done = false
                                     fun first(url: String) {
-                                        popup.stopLoading()
-                                        popup.destroy()
-                                        if (isUserGesture && url.startsWith("http", ignoreCase = true) && !viewModel.blocksRedirect(url, false) &&
-                                            !viewModel.blocksNavigation(url)
-                                        ) view.loadUrl(url)
+                                        if (done) return
+                                        done = true
+                                        popup.post { popup.stopLoading(); popup.destroy() }
+                                        if (url.startsWith("http", ignoreCase = true) && viewModel.allowsPopup(url, isUserGesture)) view.loadUrl(url)
                                     }
                                     popup.webViewClient = object : WebViewClient() {
                                         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
