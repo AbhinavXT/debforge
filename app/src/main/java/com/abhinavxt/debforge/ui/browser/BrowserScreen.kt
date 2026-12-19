@@ -39,6 +39,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.text.AnnotatedString
@@ -187,7 +188,7 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
     var fullscreen by remember { mutableStateOf<Pair<View, WebChromeClient.CustomViewCallback>?>(null) }
     val activity = LocalContext.current as Activity
     // Every subresource the page (or its service worker) asks for; runs off the main thread.
-    fun intercept(request: WebResourceRequest): WebResourceResponse? {
+    fun intercept(request: WebResourceRequest, listVideos: Boolean = true): WebResourceResponse? {
         if (request.isForMainFrame) return null
         val url = request.url.toString()
         val headers = request.requestHeaders
@@ -196,7 +197,7 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
         if (viewModel.blocksRequest(tab, url, referer, headers["Accept"], headers["X-Requested-With"])) {
             return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
         }
-        viewModel.onRequest(tab, url, referer)
+        if (listVideos) viewModel.onRequest(tab, url, referer)
         return null
     }
     // Under Discover's header the address bar slides away with it (the page feeds it through nested scroll).
@@ -272,15 +273,24 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
     // Pages that play through a service worker (cinejoy) fetch their stream there, which the WebViewClient never sees.
     DisposableEffect(Unit) {
         val workers = android.webkit.ServiceWorkerController.getInstance()
+        // A normal site's worker still running while a private tab shows is only ad-blocked, never listed on the private tab.
         workers.setServiceWorkerClient(object : android.webkit.ServiceWorkerClient() {
+            override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? = intercept(request, listVideos = !tab.private)
+        })
+        // The private profile has its own controller, set while a private tab shows and cleared before the profile is deleted.
+        val privateWorkers = if (tab.private) runCatching { PrivateProfile.workers() }.getOrNull() else null
+        privateWorkers?.setServiceWorkerClient(object : android.webkit.ServiceWorkerClient() {
             override fun shouldInterceptRequest(request: WebResourceRequest): WebResourceResponse? = intercept(request)
         })
-        onDispose { workers.setServiceWorkerClient(null) }
+        onDispose { workers.setServiceWorkerClient(null); privateWorkers?.setServiceWorkerClient(null) }
     }
+    // The browser opened with no private tab: delete what a crash left behind.
+    LaunchedEffect(Unit) { if (viewModel.tabs.value.none { it.private }) PrivateProfile.sweep() }
     DisposableEffect(Unit) {
         onDispose {
             webView?.let { w -> tab.webState = android.os.Bundle().also { w.saveState(it) } }
-            webView?.destroy()
+            // destroy() on a view still in the window is deferred; the private profile cannot be deleted until it is really gone.
+            webView?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
         }
     }
 
@@ -325,6 +335,7 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
                 }
                 AddressPill(
                     committed = committed,
+                    private = tab.private,
                     modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     onGo = { typed ->
                         if (typed.isNotBlank()) webView?.loadUrl(DirectLinkParser.addressToUrl(typed))
@@ -381,6 +392,8 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
                     },
                     factory = { ctx ->
                         WebView(ctx).apply {
+                            // First, before anything is loaded or configured. A private tab never falls back to the normal profile.
+                            val privateBound = tab.private && PrivateProfile.bind(this)
                             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                             // The Discover bar follows the finger on the page (never consumed here).
                             if (topBar != null) setOnScrollChangeListener { _, _, y, _, _ -> if (y == 0) topBar.pageAtTop() }
@@ -397,7 +410,7 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
                             }
                             viewModel.userAgent = settings.userAgentString
                             // Logins that go through another site (Google, a CDN) need these.
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                            (if (privateBound) PrivateProfile.cookies() else CookieManager.getInstance()).setAcceptThirdPartyCookies(this, true)
                             adHiding.install(this)
                             // Not a D-pad focus target until the user steps in from the address bar or touches the page,
                             // so selecting the tab never drops focus into the page.
@@ -454,6 +467,8 @@ private fun BrowserPage(tab: BrowserTab, onMagnet: (String) -> Unit, onOpenDownl
                                 override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
                                     // A window opened for a tapped link opens here; any other is an ad.
                                     val popup = WebView(view.context)
+                                    // A private tab's pop-up must use the private profile too, or it is not opened.
+                                    if (tab.private && !PrivateProfile.bind(popup)) { popup.destroy(); return false }
                                     var done = false
                                     fun first(url: String) {
                                         // about:blank first, the real address after: wait for it.
@@ -752,7 +767,7 @@ private fun percentDecode(s: String): String {
  * uncommitted typing, and warns only for plain http.
  */
 @Composable
-private fun AddressPill(committed: String, modifier: Modifier, onGo: (String) -> Unit) {
+private fun AddressPill(committed: String, private: Boolean, modifier: Modifier, onGo: (String) -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val cs = MaterialTheme.colorScheme
@@ -764,7 +779,7 @@ private fun AddressPill(committed: String, modifier: Modifier, onGo: (String) ->
     LaunchedEffect(committed) { if (!focused) field = TextFieldValue(committed) }
     val parts = remember(committed) { addressParts(committed) }
     Row(
-        modifier.fillMaxWidth().clip(CircleShape).background(cs.surfaceContainerHigh),
+        modifier.fillMaxWidth().clip(CircleShape).background(if (private) cs.tertiaryContainer else cs.surfaceContainerHigh),
         verticalAlignment = Alignment.CenterVertically
     ) {
     TextField(
@@ -790,6 +805,8 @@ private fun AddressPill(committed: String, modifier: Modifier, onGo: (String) ->
         // No slot at all without a warning: an empty lambda still reserves 48dp.
         leadingIcon = if (parts.warn) {
             { Icon(Icons.Filled.Warning, stringResource(R.string.browser_connection_not_secure), Modifier.size(20.dp), tint = cs.error) }
+        } else if (private) {
+            { Icon(Icons.Filled.VisibilityOff, stringResource(R.string.browser_new_private_tab), Modifier.size(20.dp)) }
         } else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { onGo(field.text) }),

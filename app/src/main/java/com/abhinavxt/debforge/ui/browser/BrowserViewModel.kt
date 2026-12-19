@@ -127,8 +127,8 @@ class BrowserViewModel @Inject constructor(
         }
     }
 
-    /** Whether private tabs can be offered (needs WebView profiles; not built yet). */
-    val privateTabsSupported = false
+    /** Whether private tabs can be offered (needs WebView profiles); asked once the browser opens, as it loads the WebView. */
+    val privateTabsSupported: Boolean by lazy { PrivateProfile.supported() }
 
     /** Opens a tab and shows it; false at the cap. */
     fun newTab(private: Boolean, url: String = BROWSER_HOME): Boolean {
@@ -144,8 +144,26 @@ class BrowserViewModel @Inject constructor(
     }
 
     fun close(id: Long) {
+        val before = _list.value
         _list.update { it.close(id) }
         persist()
+        if (TabList.lastPrivateClosed(before, _list.value)) wipePrivateSoon()
+    }
+
+    /** The private WebView is destroyed as the screen recomposes; the profile can only be deleted after that. */
+    private fun wipePrivateSoon() {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        // The profile can stay in use after its WebView is gone (the data is emptied meanwhile); retry for a minute. The sweep on the next browser open deletes it.
+        var tries = 0
+        lateinit var attempt: Runnable
+        attempt = Runnable {
+            if (_list.value.privateCount == 0 && !PrivateProfile.wipe() && ++tries < 30) main.postDelayed(attempt, 2000)
+        }
+        main.postDelayed(attempt, 500)
+    }
+
+    override fun onCleared() {
+        if (_list.value.privateCount > 0) PrivateProfile.wipe()
     }
 
     private fun persist() {

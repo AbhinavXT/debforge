@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,6 +84,7 @@ internal fun TabsSheet(
                         containerColor = if (current) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent
                     ),
                     headlineContent = { Text(t.title?.takeIf { it.isNotBlank() } ?: host.ifEmpty { stringResource(R.string.browser_new_tab) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingContent = if (t.private) ({ Icon(Icons.Filled.VisibilityOff, stringResource(R.string.browser_new_private_tab)) }) else null,
                     supportingContent = if (host.isNotEmpty()) ({ Text(host, maxLines = 1, overflow = TextOverflow.Ellipsis) }) else null,
                     trailingContent = {
                         IconButton(onClick = { onClose(t.id) }) { Icon(Icons.Filled.Close, stringResource(R.string.browser_close_tab)) }

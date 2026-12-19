@@ -57,6 +57,16 @@ class TabListTest {
         assertTrue(c.currentId != l.currentId)
     }
 
+    @Test fun privateProfileIsWipedOnlyWhenTheLastPrivateTabCloses() {
+        val l = TabList.single("a").open(true, "p1")!!.open(true, "p2")!!
+        val (p1, p2) = l.tabs.filter { it.private }
+        val one = l.close(p1.id)
+        assertFalse(TabList.lastPrivateClosed(l, one))
+        assertTrue(TabList.lastPrivateClosed(one, one.close(p2.id)))
+        assertFalse(TabList.lastPrivateClosed(l, l.close(l.tabs[0].id)))
+        assertFalse(TabList.lastPrivateClosed(TabList.single(), TabList.single().open(false)!!))
+    }
+
     @Test fun idsAreNotReused() {
         val l = three().close(three().tabs[2].id)
         val ids = l.open(false)!!.tabs.map { it.id }

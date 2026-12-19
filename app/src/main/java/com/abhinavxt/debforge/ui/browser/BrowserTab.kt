@@ -36,6 +36,7 @@ class BrowserTab(val id: Long, val private: Boolean, url: String) {
 
 /** The open tabs and which one shows. Immutable: every change returns a new list. */
 class TabList private constructor(val tabs: List<BrowserTab>, val currentId: Long, private val nextId: Long) {
+    val privateCount: Int get() = tabs.count { it.private }
     val current: BrowserTab get() = tabs.first { it.id == currentId }
 
     /** A new tab, now current; null at the cap. */
@@ -63,6 +64,9 @@ class TabList private constructor(val tabs: List<BrowserTab>, val currentId: Lon
     }
 
     companion object {
+        /** The private profile is wiped exactly when the last private tab goes. */
+        fun lastPrivateClosed(before: TabList, after: TabList) = before.privateCount > 0 && after.privateCount == 0
+
         fun single(url: String = BROWSER_HOME) = TabList(listOf(BrowserTab(1, false, url)), 1, 2)
 
         /** The inverse of [encode]; nothing usable gives one home tab. Extra URLs past the cap are dropped. */
