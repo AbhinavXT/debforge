@@ -967,6 +967,7 @@
     <string name="browser_adblock_lists_failed_none">Download fehlgeschlagen. Vorerst ist eine kurze eingebaute Liste aktiv.</string>
     <string name="browser_adblock_update">Jetzt aktualisieren</string>
     <string name="browser_adblock_stopped">Seite blockiert: %1$s</string>
+    <string name="browser_redirect_blocked">Weiterleitung zu %1$s blockiert</string>
     <string name="browser_connection_not_secure">Verbindung nicht sicher</string>
     <!-- Search tab -->
     <string name="tab_search">Suche</string>

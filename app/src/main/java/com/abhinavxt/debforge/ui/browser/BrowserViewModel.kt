@@ -14,6 +14,7 @@ import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.download.AudioExtract
 import com.abhinavxt.debforge.domain.PageVideos
 import com.abhinavxt.debforge.domain.adblock.PageFlags
+import com.abhinavxt.debforge.domain.adblock.RedirectGuard
 import com.abhinavxt.debforge.domain.adblock.RequestType
 import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.download.DownloadController
@@ -149,6 +150,26 @@ class BrowserViewModel @Inject constructor(
             _blocked.update { it + 1 }
             _messages.trySend(context.getString(R.string.browser_adblock_stopped, host.orEmpty()))
         }
+        return blocked
+    }
+
+    @Volatile private var clickedHref: String? = null
+    @Volatile private var clickedAt = 0L
+    private val _redirects = Channel<String>(Channel.BUFFERED)
+    /** Pages the browser refused to be sent to: the screen offers to open them anyway. */
+    val redirects = _redirects.receiveAsFlow()
+
+    /** The page script saw a tap on a link to [href]. */
+    fun onLinkTapped(href: String) {
+        clickedHref = href
+        clickedAt = android.os.SystemClock.elapsedRealtime()
+    }
+
+    /** A script (not a tapped link or the server) is taking the tab to [target]: true to stay put. */
+    fun blocksRedirect(target: String, isServerRedirect: Boolean): Boolean {
+        val age = android.os.SystemClock.elapsedRealtime() - clickedAt
+        val blocked = RedirectGuard.blocks(blockingHere, target, url, isServerRedirect, clickedHref, age)
+        if (blocked) _redirects.trySend(target)
         return blocked
     }
 

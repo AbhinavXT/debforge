@@ -5,17 +5,23 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Message
 import android.text.format.DateUtils
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.SnackbarResult
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -131,6 +137,11 @@ import com.abhinavxt.debforge.download.AudioExtract
 import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.ui.browse.formatSize
 
+/** Tells the page-tap listener's Kotlin side which link was tapped, so a script's own jump elsewhere can be told apart. */
+private const val LINK_TAP_JS =
+    "document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');" +
+        "if(a&&e.isTrusted)DebForgeTap.tapped(a.href)},true);"
+
 /**
  * A plain browser whose downloads land in DebForge's queue. Magnet links
  * open the Add dialog ([onMagnet]); other app links (intent:, market:) are
@@ -178,6 +189,15 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
     DisposableEffect(topBar) { onDispose { topBar?.let { it.extraHeightReset() } } }
 
     LaunchedEffect(Unit) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) {
+        viewModel.redirects.collect { target ->
+            val result = snackbar.showSnackbar(
+                activity.getString(R.string.browser_redirect_blocked, Uri.parse(target).host.orEmpty()),
+                activity.getString(R.string.action_open)
+            )
+            if (result == SnackbarResult.ActionPerformed) webView?.loadUrl(target)
+        }
+    }
     BackHandler(enabled = canGoBack) { webView?.goBack() }
     // Declared after the one above, so it wins while a video is full screen.
     BackHandler(enabled = fullscreen != null) {
@@ -348,6 +368,15 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                             if (topBar != null) setOnScrollChangeListener { _, _, y, _, _ -> if (y == 0) topBar.pageAtTop() }
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            // Pop-ups arrive in onCreateWindow, where ad ones are dropped.
+                            settings.setSupportMultipleWindows(true)
+                            settings.javaScriptCanOpenWindowsAutomatically = true
+                            addJavascriptInterface(object {
+                                @JavascriptInterface fun tapped(href: String) = viewModel.onLinkTapped(href)
+                            }, "DebForgeTap")
+                            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                                WebViewCompat.addDocumentStartJavaScript(this, LINK_TAP_JS, setOf("*"))
+                            }
                             viewModel.userAgent = settings.userAgentString
                             // Logins that go through another site (Google, a CDN) need these.
                             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
@@ -373,7 +402,8 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
                                     }
                                     if (request.url.scheme !in setOf("http", "https")) return true
                                     // Pop-unders and redirects to ad and scam pages go nowhere.
-                                    return request.isForMainFrame && viewModel.blocksNavigation(url)
+                                    if (!request.isForMainFrame) return false
+                                    return viewModel.blocksRedirect(url, request.isRedirect) || viewModel.blocksNavigation(url)
                                 }
 
                                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -399,6 +429,27 @@ fun BrowserScreen(onMagnet: (String) -> Unit, onOpenDownloads: () -> Unit, onOpe
 
                                 override fun onReceivedTitle(view: WebView, title: String?) {
                                     viewModel.title = title
+                                }
+
+                                override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+                                    // A window opened for a tapped link opens here; any other is an ad.
+                                    val popup = WebView(view.context)
+                                    fun first(url: String) {
+                                        popup.stopLoading()
+                                        popup.destroy()
+                                        if (isUserGesture && url.startsWith("http", ignoreCase = true) && !viewModel.blocksRedirect(url, false) &&
+                                            !viewModel.blocksNavigation(url)
+                                        ) view.loadUrl(url)
+                                    }
+                                    popup.webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                                            first(r.url.toString()); return true
+                                        }
+                                        override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) { first(url) }
+                                    }
+                                    (resultMsg.obj as WebView.WebViewTransport).webView = popup
+                                    resultMsg.sendToTarget()
+                                    return true
                                 }
 
                                 override fun onShowCustomView(view: View, callback: CustomViewCallback) {

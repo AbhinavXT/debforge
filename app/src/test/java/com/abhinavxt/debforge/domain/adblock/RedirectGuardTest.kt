@@ -1,0 +1,21 @@
+package com.abhinavxt.debforge.domain.adblock
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RedirectGuardTest {
+    private val page = "https://movy.sx/watch/1"
+    private fun blocks(
+        target: String, enabled: Boolean = true, redirect: Boolean = false,
+        clicked: String? = null, age: Long = 100
+    ) = RedirectGuard.blocks(enabled, target, page, redirect, clicked, age)
+
+    @Test fun sameSiteAllowed() = assertFalse(blocks("https://cdn.movy.sx/x"))
+    @Test fun clickedLinkAllowed() = assertFalse(blocks("https://other.com/a", clicked = "https://www.other.com/a"))
+    @Test fun staleClickBlocked() = assertTrue(blocks("https://other.com/a", clicked = "https://other.com/a", age = 5000))
+    @Test fun clickOnDifferentLinkBlocked() = assertTrue(blocks("https://s8ey.com/x", clicked = "https://other.com/a"))
+    @Test fun scriptRedirectBlocked() = assertTrue(blocks("https://s8ey.com/x"))
+    @Test fun serverRedirectAllowed() = assertFalse(blocks("https://s8ey.com/x", redirect = true))
+    @Test fun adBlockOffAllowed() = assertFalse(blocks("https://s8ey.com/x", enabled = false))
+}
