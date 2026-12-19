@@ -21,6 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -36,7 +37,6 @@ class LockActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppLockState.lockShowing = true
         setContent {
             DebforgeTheme {
                 BackHandler { moveTaskToBack(true) }
@@ -48,6 +48,8 @@ class LockActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppLockState.lockStarted(this)
+        // No screen lock any more (removed while we were away): nothing could unlock, so let the user in.
+        if (!appLockAvailable(this)) AppLockState.unlock()
         if (AppLockState.isUnlocked()) { finish(); return }
         prompt()
     }
@@ -60,7 +62,7 @@ class LockActivity : ComponentActivity() {
     private fun prompt() {
         if (AppLockState.prompting) return
         signal = authenticateAppLock(this) { ok ->
-            if (ok) {
+            if (ok || !appLockAvailable(this)) { // e.g. "no credentials" errors: never leave the user stuck here
                 AppLockState.unlock()
                 finish()
             }
@@ -70,14 +72,14 @@ class LockActivity : ComponentActivity() {
     override fun onDestroy() {
         signal?.cancel()
         AppLockState.prompting = false
-        AppLockState.lockShowing = false
+        AppLockState.lockDestroyed(this)
         super.onDestroy()
     }
 }
 
 @Composable
 private fun LockScreen(onUnlock: () -> Unit) {
-    val focus = FocusRequester()
+    val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(

@@ -62,18 +62,17 @@ class MainActivity : ComponentActivity() {
         // Only on a fresh launch — after rotation the same intent would be
         // re-delivered and re-open the Add dialog.
         if (savedInstanceState == null) {
-            val first = intent
-            AppLockState.whenUnlocked {
-            pendingAdds.offerFromIntent(first)
-            handleAppAction(first)
-            takeCloudReady(first)
-            }
             // Reopened from recents (even after the process died), the launch intent comes back with the
             // widget's request in it: only a real tap plays.
-            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) AppLockState.whenUnlocked { takePlayRestored(first) }
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) intent.removeExtra(com.abhinavxt.debforge.widget.PlayerWidget.EXTRA_PLAY_RESTORED)
+            enqueue(Intent(intent))
+            // Taken by the copy; left here it would expand the video again when the activity is recreated.
+            intent.removeExtra(com.abhinavxt.debforge.player.VideoLauncher.EXTRA_OPEN_VIDEO)
+        } else if (intent.getBooleanExtra(com.abhinavxt.debforge.player.VideoLauncher.EXTRA_OPEN_VIDEO, false)) {
+            intent.removeExtra(com.abhinavxt.debforge.player.VideoLauncher.EXTRA_OPEN_VIDEO)
+            enqueue(Intent().putExtra(com.abhinavxt.debforge.player.VideoLauncher.EXTRA_OPEN_VIDEO, true))
         }
         takeExpandRequest(intent)
-        intent.let { i -> AppLockState.whenUnlocked { takeOpenVideo(i) } }
         setContent {
             val appVm: AppViewModel = hiltViewModel()
             val mode by appVm.themeMode.collectAsStateWithLifecycle()
@@ -130,6 +129,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         videoPip.resumed()
+        // Back from the lock screen.
+        drainIfUnlocked()
     }
 
     /** Android 11 and older: leaving while a video plays enters the floating window (12+ enters by itself). */
@@ -161,13 +162,30 @@ class MainActivity : ComponentActivity() {
             removeExtra(DownloadNotifications.EXTRA_JOB_REF)
         })
         takeExpandRequest(intent)
-        AppLockState.whenUnlocked {
-            pendingAdds.offerFromIntent(intent)
-            handleAppAction(intent)
-            takeCloudReady(intent)
-            takeOpenVideo(intent)
-            takePlayRestored(intent)
+        enqueue(intent)
+    }
+
+    /** Intents that act on the app wait here until it is unlocked, then run in whichever MainActivity is current. */
+    private fun enqueue(intent: Intent) {
+        waiting += intent
+        drainIfUnlocked()
+    }
+
+    private fun drainIfUnlocked() {
+        if (!AppLockState.isUnlocked()) return
+        val ready = waiting.toList().also { waiting.clear() }
+        for (i in ready) {
+            pendingAdds.offerFromIntent(i)
+            handleAppAction(i)
+            takeCloudReady(i)
+            takeOpenVideo(i)
+            takePlayRestored(i)
         }
+    }
+
+    companion object {
+        // Process-wide so a recreation (dark mode, language) before unlocking keeps them; lost with the process.
+        private val waiting = mutableListOf<Intent>()
     }
 
     /** "Finished on the service" notification: switch to that service and show its Library (not the exact title: the job's ref is not a title key). */

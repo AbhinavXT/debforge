@@ -22,37 +22,35 @@ object AppLockState {
     private var leftAtMs: Long? = null
     private var startedCount = 0 // activities of the app on screen; moving between them is not leaving
     private var current: java.lang.ref.WeakReference<Activity>? = null
-    private val pending = mutableListOf<() -> Unit>()
+    private var lock: java.lang.ref.WeakReference<Activity>? = null // the LockActivity, while it exists
     var prompting = false
-    var lockShowing = false
 
-    /** Follows the setting for the life of the process. */
+    /**
+     * Follows the setting for the life of the process. The enabled flag is mirrored in a small SharedPreferences
+     * file read here, synchronously, before any activity starts: DataStore only answers asynchronously, and until
+     * it does the first screen would show (and land in recents) unlocked. The mirror is rewritten on every change.
+     */
     fun follow(app: android.app.Application, store: com.abhinavxt.debforge.data.prefs.SettingsStore) {
+        val mirror = app.getSharedPreferences("app_lock_mirror", Context.MODE_PRIVATE)
+        val policy = android.os.StrictMode.allowThreadDiskReads()
+        try { enabled = mirror.getBoolean("enabled", false) } finally { android.os.StrictMode.setThreadPolicy(policy) }
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).launch {
             kotlinx.coroutines.flow.combine(store.appLockFlow, store.appLockTimeoutFlow) { e, t -> e to t }.collect { (e, t) ->
                 timeoutSeconds = t
                 enabled = e
-                // Nothing to ask for: run what waited, and never lock a phone that cannot unlock.
-                if (!e || !appLockAvailable(app)) unlocked = true
+                mirror.edit().putBoolean("enabled", e).apply()
+                // Nothing to ask for: never lock a phone that cannot unlock.
+                if (!e || !appLockAvailable(app)) unlock()
                 current?.get()?.takeIf { startedCount > 0 }?.let { check(it) }
-                flush()
             }
         }
     }
 
-    /** Runs [block] now, or once the app is unlocked (intents that act on the app must not run behind the lock). */
-    fun whenUnlocked(block: () -> Unit) {
-        if (enabled == false || unlocked) block() else pending += block
-    }
-
-    private fun flush() {
-        if (enabled == false || unlocked) pending.toList().also { pending.clear() }.forEach { it() }
-    }
-
+    /** Also finishes the lock screen if it is up (the setting went off, or the screen lock was removed). */
     fun unlock() {
         unlocked = true
         leftAtMs = null
-        flush()
+        lock?.get()?.finish()
     }
 
     fun started(a: Activity) {
@@ -75,7 +73,9 @@ object AppLockState {
     }
 
     /** For the lock screen itself: counts as on screen, but never asks again. */
-    fun lockStarted(a: Activity) { startedCount++; current = java.lang.ref.WeakReference(a); recents(a) }
+    fun lockStarted(a: Activity) { startedCount++; current = java.lang.ref.WeakReference(a); lock = java.lang.ref.WeakReference(a); recents(a) }
+
+    fun lockDestroyed(a: Activity) { if (lock?.get() === a) lock = null }
 
     private fun recents(a: Activity) {
         if (android.os.Build.VERSION.SDK_INT >= 33) a.setRecentsScreenshotEnabled(enabled != true)
@@ -85,14 +85,15 @@ object AppLockState {
 
     private fun check(a: Activity) {
         recents(a)
-        if (enabled != true) return
-        val available = appLockAvailable(a)
-        if (!available) { unlock(); return }
+        if (enabled != true || a is LockActivity) return
+        if (!appLockAvailable(a)) { unlock(); return }
         val lock = AppLockRule.shouldLock(true, true, unlocked, leftAtMs, android.os.SystemClock.elapsedRealtime(), timeoutSeconds)
         leftAtMs = null
         if (lock) unlocked = false
-        if (!unlocked && !lockShowing) {
-            a.startActivity(Intent(a, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        // Every time an app screen comes up while locked, whatever a flag says: a screen opened by a link or a
+        // notification can land on top of a lock screen the user backed out of. REORDER_TO_FRONT keeps it to one.
+        if (!unlocked) {
+            a.startActivity(Intent(a, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }
     }
 }
