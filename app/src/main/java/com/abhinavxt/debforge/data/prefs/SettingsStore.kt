@@ -42,6 +42,8 @@ class SettingsStore @Inject constructor(
     private val keyDynamicColor = booleanPreferencesKey("dynamic_color")
     private val keyTmdbKey = stringPreferencesKey("tmdb_api_key")
     private val keyPosterView = booleanPreferencesKey("poster_view")
+    private val keyYtPlaylistAudioOnly = booleanPreferencesKey("yt_playlist_audio_only")
+    private val keyYtPlaylistFolder = booleanPreferencesKey("yt_playlist_folder")
     private val keyOrganize = booleanPreferencesKey("organize_library")
     private val keyWifiOnly = booleanPreferencesKey("wifi_only")
     private val keyChargingOnly = booleanPreferencesKey("charging_only")
@@ -192,6 +194,16 @@ class SettingsStore @Inject constructor(
         DefaultQuality.entries.firstOrNull { it.name == p[keyYouTubeQuality] } ?: DefaultQuality.ASK
     }
     suspend fun setYouTubeQuality(v: DefaultQuality) = context.settingsDataStore.edit { it[keyYouTubeQuality] = v.name }
+
+    /** YouTube playlists: download audio only. On unless set, when the default quality is audio. */
+    val youTubePlaylistAudioOnlyFlow: Flow<Boolean> = context.settingsDataStore.data.map { p ->
+        p[keyYtPlaylistAudioOnly] ?: (p[keyYouTubeQuality] == DefaultQuality.AUDIO.name)
+    }
+    suspend fun setYouTubePlaylistAudioOnly(v: Boolean) = context.settingsDataStore.edit { it[keyYtPlaylistAudioOnly] = v }
+
+    /** YouTube playlists: put the files in a folder named after the playlist, numbered. One switch. On by default. */
+    val youTubePlaylistFolderFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyYtPlaylistFolder] ?: true }
+    suspend fun setYouTubePlaylistFolder(v: Boolean) = context.settingsDataStore.edit { it[keyYtPlaylistFolder] = v }
 
     /** Player: what to do about OpenSubtitles when the file has no subtitles in the user's language. */
     val onlineSubsWhenNoneFlow: Flow<OnlineSubsWhenNone> = context.settingsDataStore.data.map { p ->
@@ -522,7 +534,7 @@ class SettingsStore @Inject constructor(
         keyScheduleOn, keyAutoUpdate, keyRemoveAfter, keyPureBlack, keyShowExtras, keyClipboardOffer, keyAdBlock,
         keyInternalPlayer, keyAutoplayNext, keyPip, keyAutoSkipIntro, keySponsorBlock, keyYouTubeAutoplay, keyShowTrending, keyShowNewFeed, keyNightMode, keyEvenOutVolume, keyVoiceBoost, keyEqEnabled, keyStreamPreviews,
         keyPlayerArtColor, keyPlayerGestures, keyPlayerShowRemaining, keyPlayerBackground, keyKeepPlayingSwiped, keySkipSilence, keyHistoryPaused, keyVideoFullScreen,
-        keyFetchSubsOnDownload, keyAddOnlyIfCached
+        keyFetchSubsOnDownload, keyAddOnlyIfCached, keyYtPlaylistAudioOnly, keyYtPlaylistFolder
     )
     /** May be blank on purpose (nothing avoided, no site left unblocked). */
     private val backupStrings get() = listOf(keyReleaseAvoid, keyReleasePrefer, keyAdBlockOffSites, keyYouTubeQuality,

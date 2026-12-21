@@ -61,7 +61,7 @@ class DownloadController @Inject constructor(
             val root = settingsStore.downloadDirFlow.first()
             val name = sanitizeFilename(item.filename)
             // Optional Plex/Jellyfin layout, decided from the release name.
-            val sub = if (settingsStore.organizeLibraryFlow.first()) libraryFolderFor(item.filename, isYouTubeSubtitleId(item.id)) else ""
+            val sub = subfolderFor(item, settingsStore.organizeLibraryFlow.first()) { libraryFolderFor(item.filename, isYouTubeSubtitleId(item.id)) }
             val finalPath = uniquePath(root, sub, name)
             val partPath = DownloadFiles.partPathFor(finalPath)
 
@@ -83,7 +83,9 @@ class DownloadController @Inject constructor(
                     userAgent = item.userAgent,
                     audioUrl = item.audioUrl,
                     title = item.title,
-                    artist = item.artist
+                    artist = item.artist,
+                    album = item.album,
+                    trackNo = item.trackNo,
                 )
             )
         }
@@ -265,6 +267,10 @@ class DownloadController @Inject constructor(
         }
     }
 }
+
+/** The folder under the download root: an explicit [DownloadItem.subfolder] wins over the organise-library layout. */
+internal inline fun subfolderFor(item: DownloadItem, organize: Boolean, libraryFolder: () -> String): String =
+    item.subfolder?.takeIf { it.isNotBlank() } ?: if (organize) libraryFolder() else ""
 
 /** Where a download lands: [root] is a plain folder or a picked tree URI, [sub] an optional subfolder. Throws when no folder is chosen (blank would resolve to "/name"). */
 internal fun downloadPathIn(root: String, sub: String, fileName: String): String {

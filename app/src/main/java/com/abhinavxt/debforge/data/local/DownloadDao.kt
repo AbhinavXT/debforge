@@ -21,6 +21,10 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<DownloadEntity>>
 
+    /** Source refs and states of YouTube downloads, for the playlist's Downloaded badges. */
+    @Query("SELECT originalLink, state FROM downloads WHERE originalLink LIKE 'yt:%'")
+    fun observeYouTubeRefs(): Flow<List<YouTubeRefState>>
+
     @Query("SELECT * FROM downloads WHERE state = :state ORDER BY createdAt ASC")
     fun observeByState(state: DownloadState): Flow<List<DownloadEntity>>
 
@@ -225,3 +229,6 @@ interface DownloadDao {
     @Query("SELECT rdId FROM downloads WHERE provider = :provider AND state != 'COMPLETED'")
     suspend fun unfinishedIds(provider: ProviderId): List<String>
 }
+
+/** The two columns the playlist status needs. */
+data class YouTubeRefState(val originalLink: String, val state: DownloadState)

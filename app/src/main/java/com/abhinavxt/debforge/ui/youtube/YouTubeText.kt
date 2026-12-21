@@ -63,13 +63,28 @@ internal fun truncateUtf8(s: String, maxBytes: Int): String {
 }
 
 /** `<title> [1080p].mp4` or `<title>.m4a`, with characters illegal in file names removed; [fallback] names an empty title. */
-fun fileNameFor(title: String, c: FormatChoice, fallback: String = "YouTube video"): String =
-    fileNameFor(title, c.isAudio, c.height, c.extension, fallback)
+fun fileNameFor(title: String, c: FormatChoice, fallback: String = "YouTube video", prefix: String = ""): String =
+    fileNameFor(title, c.isAudio, c.height, c.extension, fallback, prefix)
 
-fun fileNameFor(title: String, isAudio: Boolean, height: Int, extension: String, fallback: String = "YouTube video"): String {
-    val clean = truncateUtf8(title.replace(Regex("[/\\\\:*?\"<>|\\p{Cntrl}]"), "").replace(Regex("\\s+"), " ").trim(), MAX_TITLE_BYTES)
+/** [prefix] (a playlist number like "007 - ") comes out of the title's byte budget, so the name still fits. */
+fun fileNameFor(title: String, isAudio: Boolean, height: Int, extension: String, fallback: String = "YouTube video", prefix: String = ""): String {
+    val budget = (MAX_TITLE_BYTES - prefix.toByteArray(Charsets.UTF_8).size).coerceAtLeast(0)
+    val clean = truncateUtf8(title.replace(Regex("[/\\\\:*?\"<>|\\p{Cntrl}]"), "").replace(Regex("\\s+"), " ").trim(), budget)
         .trim().trimEnd('.').ifBlank { fallback }
-    return if (isAudio) "$clean.$extension" else "$clean [${height}p].$extension"
+    return if (isAudio) "$prefix$clean.$extension" else "$prefix$clean [${height}p].$extension"
+}
+
+/** "007 - " for track [index] in a playlist of up to [width] digits. */
+fun playlistPrefix(index: Int, width: Int): String = "%0${width.coerceAtLeast(1)}d - ".format(index)
+
+/** Digits needed to number a playlist of [total] (unknown = -1) with [loaded] items loaded. */
+fun playlistNumberWidth(total: Long, loaded: Int): Int = maxOf(total, loaded.toLong(), 1L).toString().length
+
+/** A folder name for a playlist: file-name characters stripped, no trailing dots, about 100 bytes, "Playlist <id>" when blank. */
+fun playlistFolderName(title: String, listId: String): String {
+    val clean = truncateUtf8(title.replace(Regex("[/\\\\:*?\"<>|\\p{Cntrl}]"), "").replace(Regex("\\s+"), " ").trim(), 100)
+        .trim().trimEnd('.').trim()
+    return clean.ifBlank { "Playlist $listId" }
 }
 
 /**
@@ -79,13 +94,15 @@ fun fileNameFor(title: String, isAudio: Boolean, height: Int, extension: String,
 fun youTubeDownloadItem(
     videoId: String, title: String, uploader: String?, videoItag: Int?, audioItag: Int,
     extension: String, height: Int, estimatedBytes: Long, url: String?,
+    subfolder: String? = null, album: String? = null, trackNo: Int? = null, namePrefix: String = "",
 ): com.abhinavxt.debforge.domain.DownloadItem {
     val ref = YouTubeLinks.sourceRef(videoId, videoItag, audioItag)
     return com.abhinavxt.debforge.domain.DownloadItem(
         id = ref, provider = com.abhinavxt.debforge.domain.ProviderId.DIRECT,
-        filename = fileNameFor(title, videoItag == null, height, extension, videoId), sourceRef = ref,
+        filename = fileNameFor(title, videoItag == null, height, extension, videoId, namePrefix), sourceRef = ref,
         downloadUrl = url, host = "YouTube", filesize = estimatedBytes, maxConnections = 1,
         addedAt = java.time.Instant.now().toString(), title = title, artist = uploader,
+        subfolder = subfolder, album = album, trackNo = trackNo,
     )
 }
 

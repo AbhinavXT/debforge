@@ -3,16 +3,20 @@ package com.abhinavxt.debforge.download.youtube
 import android.content.Context
 import android.os.Build
 import com.abhinavxt.debforge.data.local.DownloadDao
+import com.abhinavxt.debforge.data.local.YouTubeRefState
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.youtube.YouTubeResolver
 import com.abhinavxt.debforge.di.ApiHttpClient
 import com.abhinavxt.debforge.domain.DefaultQuality
 import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.domain.FormatChoice
+import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.YouTubeFormats
+import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.domain.YouTubeVideo
 import com.abhinavxt.debforge.domain.pickDefaultChoice
 import com.abhinavxt.debforge.download.DownloadController
+import com.abhinavxt.debforge.ui.youtube.playlistPrefix
 import com.abhinavxt.debforge.ui.youtube.saveYouTubeThumbnail
 import com.abhinavxt.debforge.ui.youtube.youTubeDownloadItem
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -21,6 +25,30 @@ import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** Where a playlist's files go: with the organise layout on, audio-only playlists sit under "Audio/". */
+internal fun playlistSubfolder(folder: String, isAudio: Boolean, organize: Boolean): String? =
+    folder.takeIf { it.isNotBlank() }?.let { if (organize && isAudio) "Audio/$it" else it }
+
+/** One video's place in a playlist download: its [folder], 1-based [index], number [width] in digits, and [album] tag. */
+data class PlaylistNaming(val folder: String, val index: Int, val width: Int, val album: String)
+
+/** videoId -> DONE or QUEUED from the stored `yt:` rows; FAILED does not count as downloaded. */
+enum class PlaylistVideoStatus { DONE, QUEUED }
+
+internal fun playlistStatusMap(rows: List<YouTubeRefState>): Map<String, PlaylistVideoStatus> {
+    val out = HashMap<String, PlaylistVideoStatus>()
+    for (r in rows) {
+        val id = YouTubeLinks.parseSourceRef(r.originalLink)?.videoId ?: continue
+        val s = when (r.state) {
+            DownloadState.COMPLETED -> PlaylistVideoStatus.DONE
+            DownloadState.QUEUED, DownloadState.DOWNLOADING, DownloadState.PAUSED -> PlaylistVideoStatus.QUEUED
+            else -> continue
+        }
+        if (out[id] != PlaylistVideoStatus.DONE) out[id] = s
+    }
+    return out
+}
 
 /** What to download: the user's default quality, audio only, or the best video. */
 enum class EnqueueMode { DEFAULT, AUDIO, VIDEO }
@@ -65,17 +93,22 @@ class YouTubeEnqueuer @Inject constructor(
      */
     suspend fun enqueue(videoUrlOrId: String, mode: EnqueueMode = EnqueueMode.DEFAULT, quality: DefaultQuality? = null,
         foreground: Boolean = true,
+        naming: PlaylistNaming? = null,
     ): EnqueueResult {
         val video = resolver.resolve(videoUrlOrId)
         val choices = YouTubeFormats.choices(video.streams, Build.VERSION.SDK_INT, video.durationSec)
         val pick = choiceForMode(choices, mode, quality ?: settings.youTubeQualityFlow.first()) ?: return EnqueueResult.NO_FORMAT
-        return tryEnqueue(itemFor(video, pick), video.thumbnailUrl, foreground)
+        val organize = naming != null && settings.organizeLibraryFlow.first()
+        return tryEnqueue(itemFor(video, pick, naming, organize), video.thumbnailUrl, foreground)
     }
 
-    fun itemFor(video: YouTubeVideo, c: FormatChoice): DownloadItem = youTubeDownloadItem(
+    fun itemFor(video: YouTubeVideo, c: FormatChoice, naming: PlaylistNaming? = null, organize: Boolean = false): DownloadItem = youTubeDownloadItem(
         videoId = video.id, title = video.title, uploader = video.uploader, videoItag = c.videoItag, audioItag = c.audioItag,
         extension = c.extension, height = c.height, estimatedBytes = c.estimatedBytes,
         url = video.streams.firstOrNull { it.itag == (c.videoItag ?: c.audioItag) }?.url,
+        subfolder = naming?.let { playlistSubfolder(it.folder, c.videoItag == null, organize) },
+        album = naming?.album, trackNo = naming?.index,
+        namePrefix = naming?.let { playlistPrefix(it.index, it.width) }.orEmpty(),
     )
 
     /** Re-queues the download [id] when it exists and FAILED (the downloads screen's retry). True when it did. */

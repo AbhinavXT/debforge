@@ -49,7 +49,12 @@ data class DownloadItem(
     val artist: String? = null,
     /** A found stream quality: the master playlist it came from and its picture height (the player plays the master for the sound). */
     val masterUrl: String? = null,
-    val videoHeight: Int? = null
+    val videoHeight: Int? = null,
+    /** Folder under the download root this file goes to; wins over the organise-library layout. Null = decided by the settings. */
+    val subfolder: String? = null,
+    /** Album (playlist name) and 1-based track number, stored on the row (YouTube playlist downloads). */
+    val album: String? = null,
+    val trackNo: Int? = null,
 )
 
 /** One page of a provider listing. [hasMore] drives infinite scroll. */
