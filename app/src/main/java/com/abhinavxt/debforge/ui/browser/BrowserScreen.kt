@@ -141,11 +141,14 @@ import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.ui.browse.formatSize
 
 /** Tells the page-tap listener's Kotlin side which link was tapped, so a script's own jump elsewhere can be told apart. */
-private const val POPUP_TIMEOUT_MS = 5000L
+private const val POPUP_TIMEOUT_MS = 30_000L
 
 private const val LINK_TAP_JS =
-    "if(!window.__dfTap){window.__dfTap=1;document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');" +
-        "if(a&&e.isTrusted)DebForgeTap.tapped(a.href)},true)}"
+    "if(!window.__dfTap){window.__dfTap=1;document.addEventListener('click',function(e){if(!e.isTrusted||!e.target||!e.target.closest)return;" +
+        "var a=e.target.closest('a[href]');" +
+        "if(a){DebForgeTap.tapped(a.href);return}" +
+        // A button, or a link without an address (href-less, onclick): the tap is the user's, there is no address to match.
+        "if(e.target.closest('a,button,input[type=button],input[type=submit],[role=button]'))DebForgeTap.tapped('')},true)}"
 
 /**
  * A plain browser whose downloads land in DebForge's queue. Magnet links
@@ -490,12 +493,15 @@ private fun BrowserPage(tab: BrowserTab, snackbar: SnackbarHostState, onMagnet: 
                                             if (destroyed) return
                                             destroyed = true
                                             popupCleanups.remove(this)
+                                            main.removeCallbacks(this)
                                             popup.stopLoading(); popup.destroy()
                                         }
                                     }
                                     popupCleanups += destroy
                                     // A pop-up that never reaches an http(s) address (window.open(''), about:blank) must not live on.
                                     main.postDelayed(destroy, POPUP_TIMEOUT_MS)
+                                    // A pop-up still loading or navigating (a slow OAuth or payment step) gets more time.
+                                    fun extend() { if (!destroyed) { main.removeCallbacks(destroy); main.postDelayed(destroy, POPUP_TIMEOUT_MS) } }
                                     fun first(url: String) {
                                         // about:blank first, the real address after: wait for it.
                                         if (done || !url.startsWith("http", ignoreCase = true)) return
@@ -507,7 +513,10 @@ private fun BrowserPage(tab: BrowserTab, snackbar: SnackbarHostState, onMagnet: 
                                         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                                             first(r.url.toString()); return true
                                         }
-                                        override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) { first(url) }
+                                        override fun onPageStarted(v: WebView, url: String, favicon: Bitmap?) { extend(); first(url) }
+                                    }
+                                    popup.webChromeClient = object : WebChromeClient() {
+                                        override fun onProgressChanged(v: WebView, newProgress: Int) { extend() }
                                     }
                                     (resultMsg.obj as WebView.WebViewTransport).webView = popup
                                     resultMsg.sendToTarget()

@@ -208,8 +208,8 @@ class DirectLinks @Inject constructor(
      * its name and size; largest first. Null when [url] isn't a web page
      * (it's a file: add it as usual).
      */
-    suspend fun scanPage(url: String): PageScan? = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(url).get().build()
+    suspend fun scanPage(url: String, private: Boolean = false): PageScan? = withContext(Dispatchers.IO) {
+        val req = com.abhinavxt.debforge.download.PrivateRequests.tag(Request.Builder().url(url).get(), private).build()
         val (pageUrl, html) = client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) {
                 throw ProviderException(context.getString(R.string.direct_err_http, DirectLinkParser.hostOf(url), resp.code))
@@ -223,7 +223,7 @@ class DirectLinks @Inject constructor(
         val videos = coroutineScope {
             found.videos.take(MAX_CANDIDATES).map { video ->
                 async {
-                    gate.withPermit { lookUpVideo(video, parentRef = "page:$pageUrl", parentName = found.title) }
+                    gate.withPermit { lookUpVideo(video, parentRef = "page:$pageUrl", parentName = found.title, private = private) }
                 }
             }.awaitAll().filterNotNull()
         }

@@ -113,12 +113,14 @@ class BrowserViewModel @Inject constructor(
         viewModelScope.launch {
             val initial = _list.value
             // A failed read must not leave the browser blank: start from one home tab.
-            val (urls, index) = runCatching { settings.browserTabs() }.getOrElse { if (it is CancellationException) throw it else "" to 0 }
+            val read = runCatching { settings.browserTabs() }.onFailure { if (it is CancellationException) throw it }
+            val (urls, index) = read.getOrDefault("" to 0)
             // Tabs the user opened before the read finished stay, current one included.
             val now = _list.value
             val extras = now.tabs.filter { it.id != initial.tabs[0].id }
             _list.value = TabList.merge(TabList.decode(urls, index), extras, now.currentId.takeIf { id -> extras.any { it.id == id } })
-            persist()
+            // A failed read is not a reason to overwrite what is saved with one home tab.
+            if (read.isSuccess) persist()
             _restored.value = true
         }
         viewModelScope.launch {
@@ -228,14 +230,15 @@ class BrowserViewModel @Inject constructor(
 
     /** The page script saw a tap on a link to [href]. */
     fun onLinkTapped(tab: BrowserTab, href: String) {
-        tab.lastTap = BrowserTab.Tap(href, android.os.SystemClock.elapsedRealtime())
+        // [href] is empty for a button or a link without an address; either way the tap was on something actionable.
+        tab.lastTap = BrowserTab.Tap(href, android.os.SystemClock.elapsedRealtime(), actionable = true)
     }
 
     /** A script (not a tapped link or the server) is taking the tab to [target]: true to stay put. */
     fun blocksRedirect(tab: BrowserTab, target: String, isServerRedirect: Boolean, hasGesture: Boolean = false): Boolean {
         val tap = tab.lastTap
         val age = if (tap == null) -1 else android.os.SystemClock.elapsedRealtime() - tap.at
-        val blocked = RedirectGuard.blocks(tab.blockingHere, target, tab.url, isServerRedirect, tap?.href, age, hasGesture)
+        val blocked = RedirectGuard.blocks(tab.blockingHere, target, tab.url, isServerRedirect, tap?.href, age, hasGesture, tap?.actionable == true)
         if (blocked) _redirects.trySend(target)
         return blocked
     }

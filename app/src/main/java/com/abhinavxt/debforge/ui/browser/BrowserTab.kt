@@ -30,7 +30,7 @@ class BrowserTab(val id: Long, val private: Boolean, url: String) {
     @Volatile var blockingHere = true
 
     /** The last link the user tapped, for the redirect guard. */
-    class Tap(val href: String, val at: Long)
+    class Tap(val href: String, val at: Long, val actionable: Boolean = true)
     @Volatile var lastTap: Tap? = null
 }
 
