@@ -22,15 +22,4 @@ class ExpiringQueueTest {
         q.add("a", 0); q.clear()
         assertTrue(q.drain(1).isEmpty())
     }
-    @Test fun playGate() {
-        assertFalse(AppLockRule.mayPlay(true, false))
-        assertTrue(AppLockRule.mayPlay(true, true))
-        assertFalse(AppLockRule.mayPlay(false, true))
-    }
-    @Test fun secureWindowOnlyBefore33WhenEnabled() {
-        assertTrue(AppLockRule.needsSecureWindow(32, true))
-        assertFalse(AppLockRule.needsSecureWindow(32, false))
-        assertFalse(AppLockRule.needsSecureWindow(32, null))
-        assertFalse(AppLockRule.needsSecureWindow(33, true))
-    }
 }

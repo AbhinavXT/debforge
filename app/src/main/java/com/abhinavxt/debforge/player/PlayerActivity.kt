@@ -89,9 +89,13 @@ class PlayerActivity : ComponentActivity() {
     private var token = 0L
     /** Opened while the app was locked: stays paused (nothing heard) until the lock screen lets the user in. */
     private var playsOnUnlock = false
+    private var dismissalsAtOpen = 0
 
     private fun playIfUnlocked() {
-        if (!playsOnUnlock || !session.isCurrent(token) || !com.abhinavxt.debforge.ui.AppLockState.isUnlocked()) return
+        if (!playsOnUnlock || !session.isCurrent(token)) return
+        val lock = com.abhinavxt.debforge.ui.AppLockState
+        if (lock.dismissals != dismissalsAtOpen) { playsOnUnlock = false; return } // backed out of the lock screen: stays paused
+        if (!com.abhinavxt.debforge.domain.AppLockRule.mayAutoPlay(true, lock.isUnlocked(), false)) return
         session.player?.let { it.playWhenReady = true; playsOnUnlock = false }
     }
     private val controls get() = session.controls
@@ -137,6 +141,11 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val uri = intent.data ?: run { finish(); return }
         val savedToken = savedInstanceState?.getLong(STATE_TOKEN, -1L) ?: -1L
+        dismissalsAtOpen = com.abhinavxt.debforge.ui.AppLockState.dismissals
+        if (savedInstanceState != null) {
+            playsOnUnlock = savedInstanceState.getBoolean(STATE_PLAYS_ON_UNLOCK, false)
+            dismissalsAtOpen = savedInstanceState.getInt(STATE_DISMISSALS, dismissalsAtOpen)
+        }
         if (savedInstanceState != null && session.isCurrent(savedToken)) {
             // Recreated (the video kept going in the engine): show it again.
             session.audioPlayer.parkForVideo() // the audio queue waits, paused, in the mini player
@@ -564,6 +573,8 @@ class PlayerActivity : ComponentActivity() {
         outState.putLong(STATE_POSITION, position)
         outState.putBoolean(STATE_PLAY_WHEN_READY, playWhenReady)
         outState.putBoolean(STATE_OFFERED, session.offeredFallback)
+        outState.putBoolean(STATE_PLAYS_ON_UNLOCK, playsOnUnlock)
+        outState.putInt(STATE_DISMISSALS, dismissalsAtOpen)
         outState.putLong(STATE_TOKEN, token)
     }
 
@@ -691,6 +702,8 @@ class PlayerActivity : ComponentActivity() {
         private const val STATE_POSITION = "position"
         private const val STATE_PLAY_WHEN_READY = "playWhenReady"
         private const val STATE_OFFERED = "offeredFallback"
+        private const val STATE_PLAYS_ON_UNLOCK = "playsOnUnlock"
+        private const val STATE_DISMISSALS = "lockDismissals"
         /** The engine's video this screen showed, so a recreated screen shows the same one. */
         private const val STATE_TOKEN = "videoToken"
 

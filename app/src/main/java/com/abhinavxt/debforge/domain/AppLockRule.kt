@@ -12,15 +12,18 @@ object AppLockRule {
      * [unlocked]: the user has authenticated in this process. [leftAtMs]: when the app went to the
      * background (null = it has not since the last check). Times are on the same clock.
      */
-    /** A video opened while locked waits: it plays only if it was meant to and the app is unlocked. */
-    fun mayPlay(wantsToPlay: Boolean, unlocked: Boolean) = wantsToPlay && unlocked
-
-    /** Before Android 13 there is no switch for the recents thumbnail, so the window is made secure instead. */
-    fun needsSecureWindow(sdk: Int, enabled: Boolean?) = sdk < 33 && enabled == true
-
     fun shouldLock(enabled: Boolean, available: Boolean, unlocked: Boolean, leftAtMs: Long?, nowMs: Long, timeoutSeconds: Int): Boolean {
         if (!enabled || !available) return false
         if (!unlocked) return true
         return leftAtMs != null && nowMs - leftAtMs >= timeoutSeconds * 1000L
     }
+
+    /** A video opened while locked waits: it plays only if it was meant to and the app is unlocked. */
+    fun mayPlay(wantsToPlay: Boolean, unlocked: Boolean) = wantsToPlay && unlocked
+
+    /** The deferred start fires only when unlocked and the lock screen was not backed out of since the video opened. */
+    fun mayAutoPlay(pending: Boolean, unlocked: Boolean, dismissedSinceOpen: Boolean) = pending && unlocked && !dismissedSinceOpen
+
+    /** Before Android 13 there is no switch for the recents thumbnail, so the window is made secure instead. */
+    fun needsSecureWindow(sdk: Int, enabled: Boolean?) = sdk < 33 && enabled == true
 }

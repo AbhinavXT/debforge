@@ -15,4 +15,21 @@ class AppLockRuleTest {
     @Test fun longBackgroundLocks() = assertTrue(lock(left = 1_000_000 - 61_000))
     @Test fun immediateLocksOnAnyLeave() = assertTrue(lock(left = 1_000_000, timeout = 0))
     @Test fun neverLeftDoesNotLock() = assertFalse(lock(left = null))
+    @Test fun playGate() {
+        assertFalse(AppLockRule.mayPlay(true, false))
+        assertTrue(AppLockRule.mayPlay(true, true))
+        assertFalse(AppLockRule.mayPlay(false, true))
+    }
+    @Test fun secureWindowOnlyBefore33WhenEnabled() {
+        assertTrue(AppLockRule.needsSecureWindow(32, true))
+        assertFalse(AppLockRule.needsSecureWindow(32, false))
+        assertFalse(AppLockRule.needsSecureWindow(32, null))
+        assertFalse(AppLockRule.needsSecureWindow(33, true))
+    }
+    @Test fun dismissedLockCancelsAutoPlay() {
+        assertTrue(AppLockRule.mayAutoPlay(true, true, false))
+        assertFalse(AppLockRule.mayAutoPlay(true, true, true))
+        assertFalse(AppLockRule.mayAutoPlay(true, false, false))
+        assertFalse(AppLockRule.mayAutoPlay(false, true, false))
+    }
 }

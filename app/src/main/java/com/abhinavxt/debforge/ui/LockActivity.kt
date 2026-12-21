@@ -42,7 +42,7 @@ class LockActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             DebforgeTheme {
-                BackHandler { AppLockState.waiting.clear(); moveTaskToBack(true) }
+                BackHandler { AppLockState.dismissed(); moveTaskToBack(true) }
                 LockScreen(onUnlock = ::prompt)
             }
         }

@@ -82,6 +82,11 @@ object AppLockState {
     fun lockDestroyed(a: Activity) { if (lock?.get() === a) lock = null }
 
     /** Intents that act on the app, queued while locked; dropped when the lock screen is dismissed or they go stale. */
+    /** Counts lock screens backed out of without unlocking; a video waiting to play compares it to when it opened. */
+    var dismissals = 0
+        private set
+    fun dismissed() { dismissals++; waiting.clear() }
+
     val waiting = com.abhinavxt.debforge.domain.ExpiringQueue<Intent>()
 
     private fun recents(a: Activity) {
