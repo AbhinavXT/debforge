@@ -1128,7 +1128,6 @@
     <string name="yt_err_generic">हा व्हिडिओ वाचताना काहीतरी चूक झाली. थोड्या वेळाने पुन्हा प्रयत्न करा.</string>
     <string name="yt_err_queue">डाउनलोड जोडता आला नाही. पुन्हा प्रयत्न करा.</string>
     <string name="yt_playlist">प्लेलिस्ट</string>
-    <string name="yt_selected_count">%2$d पैकी %1$d निवडले</string>
     <string name="yt_select_all">सर्व निवडा</string>
     <string name="yt_select_none">काहीही नको</string>
     <string name="yt_playlist_counts">%1$d निवडले · %2$d लोड केले · एकूण %3$d</string>
@@ -1136,6 +1135,8 @@
     <string name="yt_select_invert">उलट करा</string>
     <string name="yt_select_between">मधले निवडा</string>
     <string name="yt_load_all">सर्व लोड करा</string>
+    <string name="yt_select_range">श्रेणी निवडा</string>
+    <string name="yt_playlist_more_failed">आणखी व्हिडिओ लोड करता आले नाहीत</string>
     <string name="yt_loading_all">%2$d पैकी %1$d लोड होत आहे…</string>
     <string name="yt_loading_all_unknown">%1$d लोड होत आहे…</string>
     <string name="yt_audio_only">फक्त ऑडिओ</string>

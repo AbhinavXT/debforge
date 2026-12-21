@@ -20,5 +20,5 @@ internal fun startChannelTab(tabs: List<ChannelTab>): ChannelTab =
     if (tabs.isEmpty() || ChannelTab.VIDEOS in tabs) ChannelTab.VIDEOS else tabs.first()
 
 /** Whether a tap on [tab] does something: another tab, or the current one when it came up empty (a retry). */
-internal fun shouldSwitchChannelTab(current: ChannelTab, tab: ChannelTab, tabs: List<ChannelTab>, currentEmpty: Boolean, loading: Boolean): Boolean =
-    tab in tabs && !loading && (tab != current || currentEmpty)
+internal fun shouldSwitchChannelTab(current: ChannelTab, tab: ChannelTab, tabs: List<ChannelTab>, currentEmpty: Boolean): Boolean =
+    tab in tabs && (tab != current || currentEmpty)

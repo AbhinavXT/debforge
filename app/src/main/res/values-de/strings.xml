@@ -1128,7 +1128,6 @@
     <string name="yt_err_generic">Beim Lesen dieses Videos ist etwas schiefgelaufen. Versuche es gleich noch einmal.</string>
     <string name="yt_err_queue">Download konnte nicht hinzugefügt werden. Versuche es erneut.</string>
     <string name="yt_playlist">Playlist</string>
-    <string name="yt_selected_count">%1$d von %2$d ausgewählt</string>
     <string name="yt_select_all">Alle auswählen</string>
     <string name="yt_select_none">Keine auswählen</string>
     <string name="yt_playlist_counts">%1$d ausgewählt · %2$d geladen · %3$d gesamt</string>
@@ -1136,6 +1135,8 @@
     <string name="yt_select_invert">Umkehren</string>
     <string name="yt_select_between">Dazwischen auswählen</string>
     <string name="yt_load_all">Alle laden</string>
+    <string name="yt_select_range">Bereich auswählen</string>
+    <string name="yt_playlist_more_failed">Weitere Videos konnten nicht geladen werden</string>
     <string name="yt_loading_all">Lädt %1$d von %2$d…</string>
     <string name="yt_loading_all_unknown">Lädt %1$d…</string>
     <string name="yt_audio_only">Nur Audio</string>

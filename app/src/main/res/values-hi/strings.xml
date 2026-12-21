@@ -1128,7 +1128,6 @@
     <string name="yt_err_generic">यह वीडियो पढ़ते समय कुछ गड़बड़ हो गई। थोड़ी देर बाद फिर कोशिश करें।</string>
     <string name="yt_err_queue">डाउनलोड जोड़ा नहीं जा सका। फिर कोशिश करें।</string>
     <string name="yt_playlist">प्लेलिस्ट</string>
-    <string name="yt_selected_count">%2$d में से %1$d चुने गए</string>
     <string name="yt_select_all">सभी चुनें</string>
     <string name="yt_select_none">कोई नहीं चुनें</string>
     <string name="yt_playlist_counts">%1$d चुने गए · %2$d लोड हुए · कुल %3$d</string>
@@ -1136,6 +1135,8 @@
     <string name="yt_select_invert">उलटें</string>
     <string name="yt_select_between">बीच का चुनें</string>
     <string name="yt_load_all">सभी लोड करें</string>
+    <string name="yt_select_range">श्रेणी चुनें</string>
+    <string name="yt_playlist_more_failed">और वीडियो लोड नहीं हो सके</string>
     <string name="yt_loading_all">%2$d में से %1$d लोड हो रहे हैं…</string>
     <string name="yt_loading_all_unknown">%1$d लोड हो रहे हैं…</string>
     <string name="yt_audio_only">केवल ऑडियो</string>

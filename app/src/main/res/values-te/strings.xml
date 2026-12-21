@@ -1128,7 +1128,6 @@
     <string name="yt_err_generic">ఈ వీడియోను చదువుతున్నప్పుడు ఏదో తప్పు జరిగింది. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.</string>
     <string name="yt_err_queue">డౌన్‌లోడ్‌ను జోడించలేకపోయాం. మళ్లీ ప్రయత్నించండి.</string>
     <string name="yt_playlist">ప్లేలిస్ట్</string>
-    <string name="yt_selected_count">%2$d లో %1$d ఎంచుకున్నారు</string>
     <string name="yt_select_all">అన్నీ ఎంచుకోండి</string>
     <string name="yt_select_none">ఏదీ వద్దు</string>
     <string name="yt_playlist_counts">%1$d ఎంచుకున్నవి · %2$d లోడ్ అయ్యాయి · మొత్తం %3$d</string>
@@ -1136,6 +1135,8 @@
     <string name="yt_select_invert">తిరగేయి</string>
     <string name="yt_select_between">మధ్యలో ఉన్నవి ఎంచుకో</string>
     <string name="yt_load_all">అన్నీ లోడ్ చేయి</string>
+    <string name="yt_select_range">పరిధిని ఎంచుకోండి</string>
+    <string name="yt_playlist_more_failed">మరిన్ని వీడియోలను లోడ్ చేయలేకపోయాం</string>
     <string name="yt_loading_all">%2$d లో %1$d లోడ్ అవుతోంది…</string>
     <string name="yt_loading_all_unknown">%1$d లోడ్ అవుతోంది…</string>
     <string name="yt_audio_only">ఆడియో మాత్రమే</string>

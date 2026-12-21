@@ -1130,7 +1130,6 @@
     <string name="yt_err_generic">Something went wrong reading this video. Try again in a moment.</string>
     <string name="yt_err_queue">Couldn\'t add the download. Try again.</string>
     <string name="yt_playlist">Playlist</string>
-    <string name="yt_selected_count">%1$d of %2$d selected</string>
     <string name="yt_select_all">Select all</string>
     <string name="yt_select_none">Select none</string>
     <string name="yt_playlist_counts">%1$d selected · %2$d loaded · %3$d total</string>
@@ -1138,6 +1137,8 @@
     <string name="yt_select_invert">Invert</string>
     <string name="yt_select_between">Select between</string>
     <string name="yt_load_all">Load all</string>
+    <string name="yt_select_range">Select range</string>
+    <string name="yt_playlist_more_failed">Couldn\'t load more videos</string>
     <string name="yt_loading_all">Loading %1$d of %2$d…</string>
     <string name="yt_loading_all_unknown">Loading %1$d…</string>
     <string name="yt_audio_only">Audio only</string>

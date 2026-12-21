@@ -863,6 +863,8 @@ private fun PlaylistState(
     val firstFocus = remember { FocusRequester() }
     val audioFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
+    val loadAllFocus = remember { FocusRequester() }
+    val cancelLoadFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
     // TV: land on the first control (the audio switch when the quality chips are off).
     fun focusFirst() { runCatching { (if (p.audioOnly) audioFocus else firstFocus).requestFocus() } }
@@ -873,6 +875,13 @@ private fun PlaylistState(
         if (busy) runCatching { cancelFocus.requestFocus() }
         else if (wasBusy) focusFirst()
         wasBusy = busy
+    }
+    // TV: Load all turns into Cancel while it runs, so focus follows it, and comes back when it ends.
+    var wasLoadingAll by remember { mutableStateOf(false) }
+    LaunchedEffect(p.loadingAll) {
+        if (p.loadingAll) runCatching { cancelLoadFocus.requestFocus() }
+        else if (wasLoadingAll) { if (p.hasMore && !p.isMix) runCatching { loadAllFocus.requestFocus() } else focusFirst() }
+        wasLoadingAll = p.loadingAll
     }
     val loadMore by rememberUpdatedState(a.onLoadMore)
     // Asks while the last rows are on screen; after a failed page it stays quiet until the next scroll step.
@@ -939,7 +948,7 @@ private fun PlaylistState(
                         TextButton(onClick = { a.onSelectAll(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_none)) }
                         TextButton(onClick = a.onInvert, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_invert)) }
                         TextButton(onClick = a.onBetween, enabled = !busy && p.selected.size >= 2, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_between)) }
-                        if (p.hasMore && !p.isMix && !p.loadingAll) TextButton(onClick = a.onLoadAll, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_load_all)) }
+                        if (p.hasMore && !p.isMix && !p.loadingAll) TextButton(onClick = a.onLoadAll, enabled = !busy && !p.loadingMore, modifier = Modifier.heightIn(min = 48.dp).focusRequester(loadAllFocus)) { Text(stringResource(R.string.yt_load_all)) }
                     }
                 }
                 if (p.loadingAll) item {
@@ -949,7 +958,7 @@ private fun PlaylistState(
                                 if (p.total > 0) stringResource(R.string.yt_loading_all, p.items.size, p.total) else stringResource(R.string.yt_loading_all_unknown, p.items.size),
                                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                             )
-                            TextButton(onClick = a.onCancelLoad, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_cancel)) }
+                            TextButton(onClick = a.onCancelLoad, modifier = Modifier.heightIn(min = 48.dp).focusRequester(cancelLoadFocus)) { Text(stringResource(R.string.action_cancel)) }
                         }
                         if (p.total > 0) LinearProgressIndicator(progress = { (p.items.size.toFloat() / p.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                         else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -969,6 +978,12 @@ private fun PlaylistState(
                     onChannel = if (busy) null else onChannel,
                     onLongPress = { a.onLongPress(url) },
                 ) { a.onToggle(url) }
+            }
+            if (p.moreFailed && !p.loadingMore) item {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.yt_playlist_more_failed), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = a.onLoadMore, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_retry)) }
+                }
             }
             if (p.loadingMore && !p.loadingAll) item {
                 Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) }
@@ -1043,7 +1058,7 @@ private fun PlaylistRow(
             .alpha(if (v.unavailable) 0.5f else 1f)
             .combinedClickable(
                 enabled = usable, interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current,
-                role = Role.Checkbox, onClick = onToggle, onLongClick = onLongPress,
+                role = Role.Checkbox, onClick = onToggle, onLongClick = onLongPress, onLongClickLabel = stringResource(R.string.yt_select_range),
             )
             .semantics { toggleableState = androidx.compose.ui.state.ToggleableState(checked) }
             .padding(8.dp),

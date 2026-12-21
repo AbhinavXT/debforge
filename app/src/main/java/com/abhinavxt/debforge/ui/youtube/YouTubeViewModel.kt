@@ -455,10 +455,9 @@ class YouTubeViewModel @Inject constructor(
         moreJob = viewModelScope.launch {
             try {
                 val more = if (channelUrl != null) resolver.channelTabMore(channelUrl, r.tab, page) else resolver.searchMore(r.query, page, r.filters)
-                nextPage = more.next
                 _ui.update { cur ->
                     if (cur !is YouTubeUi.Results || cur.query != r.query || cur.channelUrl != channelUrl || cur.tab != r.tab || cur.filters != r.filters) cur
-                    else { val seen = cur.items.mapTo(HashSet()) { it.url }; cur.copy(items = cur.items + more.items.filter { it.url !in seen }, loadingMore = false) }
+                    else { nextPage = more.next; val seen = cur.items.mapTo(HashSet()) { it.url }; cur.copy(items = cur.items + more.items.filter { it.url !in seen }, loadingMore = false) }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -553,9 +552,9 @@ class YouTubeViewModel @Inject constructor(
         else p.copy(selected = if (url in p.selected) p.selected - url else p.selected + url)
     }
 
-    fun selectAllPlaylist(all: Boolean) = updatePlaylist { it.copy(selected = if (all) it.items.filter { v -> !v.unavailable }.map { v -> v.result.url }.toSet() else emptySet()) }
+    fun selectAllPlaylist(all: Boolean) = updatePlaylist { it.copy(anchor = null, selected = if (all) it.items.filter { v -> !v.unavailable }.map { v -> v.result.url }.toSet() else emptySet()) }
 
-    fun invertPlaylistSelection() = updatePlaylist { it.copy(selected = PlaylistSelection.invert(it.items, it.selected)) }
+    fun invertPlaylistSelection() = updatePlaylist { it.copy(anchor = null, selected = PlaylistSelection.invert(it.items, it.selected)) }
 
     fun selectPlaylistBetween() = updatePlaylist { it.copy(selected = PlaylistSelection.selectBetween(it.items, it.selected)) }
 
@@ -641,10 +640,10 @@ class YouTubeViewModel @Inject constructor(
     fun selectChannelTab(tab: ChannelTab) {
         val nav = channel ?: return
         val cur = _ui.value as? YouTubeUi.Results ?: return
-        if (cur.channelUrl != nav.url || !shouldSwitchChannelTab(cur.tab, tab, cur.tabs, cur.items.isEmpty() && !cur.loadingMore, cur.loadingMore && cur.items.isEmpty())) return
+        if (cur.channelUrl != nav.url || !shouldSwitchChannelTab(cur.tab, tab, cur.tabs, cur.items.isEmpty() && !cur.loadingMore)) return
         job?.cancel()
         moreJob?.cancel()
-        if (!(cur.items.isEmpty() && cur.moreFailed)) nav.cache.save(cur.tab, cur.items, nextPage)
+        if (!(cur.items.isEmpty() && (cur.moreFailed || cur.loadingMore))) nav.cache.save(cur.tab, cur.items, nextPage)
         nav.lists[cur.tab] = resultsList
         val hit = nav.cache.get(tab)
         if (hit != null) {
@@ -659,8 +658,9 @@ class YouTubeViewModel @Inject constructor(
         job = viewModelScope.launch {
             try {
                 val page = resolver.channelTab(nav.url, tab)
-                nextPage = page.next
-                _ui.update { if (it is YouTubeUi.Results && it.channelUrl == nav.url && it.tab == tab) it.copy(items = page.items, loadingMore = false) else it }
+                _ui.update {
+                    if (it is YouTubeUi.Results && it.channelUrl == nav.url && it.tab == tab) { nextPage = page.next; it.copy(items = page.items, loadingMore = false) } else it
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

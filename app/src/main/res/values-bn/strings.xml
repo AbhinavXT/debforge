@@ -1128,7 +1128,6 @@
     <string name="yt_err_generic">এই ভিডিও পড়তে গিয়ে কিছু ভুল হয়েছে। একটু পরে আবার চেষ্টা করুন।</string>
     <string name="yt_err_queue">ডাউনলোড যোগ করা যায়নি। আবার চেষ্টা করুন।</string>
     <string name="yt_playlist">প্লেলিস্ট</string>
-    <string name="yt_selected_count">%2$dটির মধ্যে %1$dটি নির্বাচিত</string>
     <string name="yt_select_all">সব নির্বাচন করুন</string>
     <string name="yt_select_none">কোনোটি নয়</string>
     <string name="yt_playlist_counts">%1$d নির্বাচিত · %2$d লোড হয়েছে · মোট %3$d</string>
@@ -1136,6 +1135,8 @@
     <string name="yt_select_invert">উল্টে দিন</string>
     <string name="yt_select_between">মাঝখানেরগুলো বাছুন</string>
     <string name="yt_load_all">সব লোড করুন</string>
+    <string name="yt_select_range">পরিসর নির্বাচন করুন</string>
+    <string name="yt_playlist_more_failed">আরও ভিডিও লোড করা যায়নি</string>
     <string name="yt_loading_all">%2$d এর মধ্যে %1$d লোড হচ্ছে…</string>
     <string name="yt_loading_all_unknown">%1$d লোড হচ্ছে…</string>
     <string name="yt_audio_only">শুধু অডিও</string>

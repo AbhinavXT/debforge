@@ -38,11 +38,11 @@ class YouTubeChannelTabsTest {
     }
 
     @Test fun switchingRules() {
-        assertTrue(shouldSwitchChannelTab(ChannelTab.VIDEOS, ChannelTab.SHORTS, all, currentEmpty = false, loading = false))
-        assertFalse(shouldSwitchChannelTab(ChannelTab.VIDEOS, ChannelTab.VIDEOS, all, currentEmpty = false, loading = false))
-        assertTrue(shouldSwitchChannelTab(ChannelTab.LIVE, ChannelTab.LIVE, all, currentEmpty = true, loading = false)) // retry an empty or failed tab
-        assertFalse(shouldSwitchChannelTab(ChannelTab.VIDEOS, ChannelTab.LIVE, listOf(ChannelTab.VIDEOS), currentEmpty = false, loading = false))
-        assertFalse(shouldSwitchChannelTab(ChannelTab.LIVE, ChannelTab.LIVE, all, currentEmpty = true, loading = true))
+        assertTrue(shouldSwitchChannelTab(ChannelTab.VIDEOS, ChannelTab.SHORTS, all, currentEmpty = false))
+        assertFalse(shouldSwitchChannelTab(ChannelTab.VIDEOS, ChannelTab.VIDEOS, all, currentEmpty = false))
+        assertTrue(shouldSwitchChannelTab(ChannelTab.LIVE, ChannelTab.LIVE, all, currentEmpty = true)) // retry an empty or failed tab
+        assertFalse(shouldSwitchChannelTab(ChannelTab.VIDEOS, ChannelTab.LIVE, listOf(ChannelTab.VIDEOS), currentEmpty = false))
+        assertTrue(shouldSwitchChannelTab(ChannelTab.LIVE, ChannelTab.VIDEOS, all, currentEmpty = true)) // a hanging first load does not trap the user
     }
 
     @Test fun backKeepsTheTab() {

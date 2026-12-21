@@ -1222,7 +1222,6 @@
     <string name="yt_err_generic">Не удалось прочитать это видео. Повторите попытку чуть позже.</string>
     <string name="yt_err_queue">Не удалось добавить загрузку. Повторите попытку.</string>
     <string name="yt_playlist">Плейлист</string>
-    <string name="yt_selected_count">Выбрано %1$d из %2$d</string>
     <string name="yt_select_all">Выбрать все</string>
     <string name="yt_select_none">Снять выбор</string>
     <string name="yt_playlist_counts">Выбрано %1$d · загружено %2$d · всего %3$d</string>
@@ -1230,6 +1229,8 @@
     <string name="yt_select_invert">Инвертировать</string>
     <string name="yt_select_between">Выбрать между</string>
     <string name="yt_load_all">Загрузить все</string>
+    <string name="yt_select_range">Выбрать диапазон</string>
+    <string name="yt_playlist_more_failed">Не удалось загрузить другие видео</string>
     <string name="yt_loading_all">Загрузка %1$d из %2$d…</string>
     <string name="yt_loading_all_unknown">Загрузка %1$d…</string>
     <string name="yt_audio_only">Только аудио</string>

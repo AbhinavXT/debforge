@@ -1175,7 +1175,6 @@
     <string name="yt_err_generic">Une erreur est survenue à la lecture de cette vidéo. Réessayez dans un instant.</string>
     <string name="yt_err_queue">Impossible d\'ajouter le téléchargement. Réessayez.</string>
     <string name="yt_playlist">Playlist</string>
-    <string name="yt_selected_count">%1$d sur %2$d sélectionnées</string>
     <string name="yt_select_all">Tout sélectionner</string>
     <string name="yt_select_none">Tout désélectionner</string>
     <string name="yt_playlist_counts">%1$d sélectionnées · %2$d chargées · %3$d au total</string>
@@ -1183,6 +1182,8 @@
     <string name="yt_select_invert">Inverser</string>
     <string name="yt_select_between">Sélectionner l\'intervalle</string>
     <string name="yt_load_all">Tout charger</string>
+    <string name="yt_select_range">Sélectionner une plage</string>
+    <string name="yt_playlist_more_failed">Impossible de charger d\'autres vidéos</string>
     <string name="yt_loading_all">Chargement de %1$d sur %2$d…</string>
     <string name="yt_loading_all_unknown">Chargement de %1$d…</string>
     <string name="yt_audio_only">Audio uniquement</string>
