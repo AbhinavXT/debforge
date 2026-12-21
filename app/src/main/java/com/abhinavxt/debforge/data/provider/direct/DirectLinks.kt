@@ -240,10 +240,11 @@ class DirectLinks @Inject constructor(
         parentRef: String? = null,
         parentName: String? = null,
         referer: String? = null,
-        userAgent: String? = null
+        userAgent: String? = null,
+        private: Boolean = false
     ): DownloadItem? =
         withContext(Dispatchers.IO) {
-            val p = runCatching { probe(url, referer, userAgent) }.getOrNull() ?: return@withContext null
+            val p = runCatching { probe(url, referer, userAgent, private) }.getOrNull() ?: return@withContext null
             if (p.webPage || !PageVideos.isVideo(p.name, p.contentType)) return@withContext null
             val tag = DirectLinkParser.itemId(url).removePrefix("direct:").take(8)
             item(
@@ -272,15 +273,15 @@ class DirectLinks @Inject constructor(
      * estimates (bitrate x length). No items when the stream is live,
      * DRM-protected, or won't load.
      */
-    suspend fun lookUpStream(url: String, title: String?, referer: String?, userAgent: String?): StreamScan =
+    suspend fun lookUpStream(url: String, title: String?, referer: String?, userAgent: String?, private: Boolean = false): StreamScan =
         withContext(Dispatchers.IO) {
             val partOf = HashSet<String>()
-            val top = runCatching { playlist(url, referer, userAgent) }.getOrNull()
+            val top = runCatching { playlist(url, referer, userAgent, private) }.getOrNull()
             val streams = when (top) {
                 is HlsPlaylist.Master -> {
                     partOf += top.otherUrls
                     partOf += top.variants.drop(MAX_QUALITIES).map { it.url }
-                    top.variants.take(MAX_QUALITIES).map { v -> v to runCatching { playlist(v.url, referer, userAgent) }.getOrNull() }
+                    top.variants.take(MAX_QUALITIES).map { v -> v to runCatching { playlist(v.url, referer, userAgent, private) }.getOrNull() }
                 }
                 is HlsPlaylist.Media -> listOf(HlsPlaylist.Variant(url, 0L, null) to top)
                 null -> emptyList()
@@ -315,8 +316,8 @@ class DirectLinks @Inject constructor(
             StreamScan(items, partOf)
         }
 
-    private fun playlist(url: String, referer: String?, userAgent: String?): HlsPlaylist.Playlist? {
-        val req = get(url, referer, userAgent).build()
+    private fun playlist(url: String, referer: String?, userAgent: String?, private: Boolean = false): HlsPlaylist.Playlist? {
+        val req = get(url, referer, userAgent, private).build()
         return client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw ProviderException(context.getString(R.string.direct_err_http, DirectLinkParser.hostOf(url), resp.code))
             HlsPlaylist.parse(resp.peekBody(MAX_PAGE_BYTES * 8).string(), resp.request.url.toString())
@@ -334,8 +335,8 @@ class DirectLinks @Inject constructor(
     )
 
     /** One-byte ranged GET: name, size and type without downloading the file. */
-    private fun probe(url: String, referer: String? = null, userAgent: String? = null): Probe {
-        val req = get(url, referer, userAgent).header("Range", "bytes=0-0").build()
+    private fun probe(url: String, referer: String? = null, userAgent: String? = null, private: Boolean = false): Probe {
+        val req = get(url, referer, userAgent, private).header("Range", "bytes=0-0").build()
         return client.newCall(req).execute().use { resp ->
             if (resp.code != 200 && resp.code != 206) {
                 throw ProviderException(context.getString(R.string.direct_err_http, DirectLinkParser.hostOf(url), resp.code))
@@ -355,8 +356,8 @@ class DirectLinks @Inject constructor(
     }
 
     /** The in-app browser's Referer / User-Agent go along when there are any. */
-    private fun get(url: String, referer: String?, userAgent: String?): Request.Builder =
-        Request.Builder().url(url).get().apply {
+    private fun get(url: String, referer: String?, userAgent: String?, private: Boolean = false): Request.Builder =
+        com.abhinavxt.debforge.download.PrivateRequests.tag(Request.Builder().url(url).get(), private).apply {
             referer?.let { header("Referer", it) }
             com.abhinavxt.debforge.domain.DirectLinkParser.crossOrigin(referer, url)?.let { header("Origin", it) }
             userAgent?.let { header("User-Agent", it) }

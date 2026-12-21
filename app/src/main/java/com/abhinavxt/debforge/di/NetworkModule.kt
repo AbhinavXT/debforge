@@ -80,6 +80,7 @@ object NetworkModule {
             .connectionPool(ConnectionPool(32, 5L, TimeUnit.MINUTES))
             .retryOnConnectionFailure(true)
             .eventListenerFactory(BlockingCalls.eventListenerFactory)
+            .addInterceptor(com.abhinavxt.debforge.download.PrivateRequests.interceptor)
             .cookieJar(BrowserCookies)
             .build()
 
@@ -87,7 +88,12 @@ object NetworkModule {
     private object BrowserCookies : CookieJar {
         override fun loadForRequest(url: HttpUrl): List<Cookie> {
             // No WebView installed (some TVs): no cookies.
-            val header = runCatching { CookieManager.getInstance().getCookie(url.toString()) }.getOrNull()
+            // A private tab's calls read the private profile (empty when it cannot be reached): never the normal browser's cookies.
+            val private = com.abhinavxt.debforge.download.PrivateRequests.isActive()
+            val header = runCatching {
+                if (private) com.abhinavxt.debforge.ui.browser.PrivateProfile.cookies().getCookie(url.toString())
+                else CookieManager.getInstance().getCookie(url.toString())
+            }.getOrNull()
                 ?: return emptyList()
             return header.split(';').mapNotNull { Cookie.parse(url, it.trim()) }
         }

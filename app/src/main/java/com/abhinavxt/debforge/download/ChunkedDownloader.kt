@@ -749,7 +749,7 @@ internal suspend fun <T> cancellableCall(call: Call, block: suspend () -> T): T 
 
 /** A GET for this file, with the browser's Referer / User-Agent when it came from the Browser tab. */
 internal fun DownloadEntity.request(url: String): Request.Builder =
-    Request.Builder().url(url).get().apply {
+    PrivateRequests.tag(Request.Builder().url(url).get(), PrivateRequests.isPrivate(id)).apply {
         referer?.let { header("Referer", it) }
         com.abhinavxt.debforge.domain.DirectLinkParser.crossOrigin(referer, url)?.let { header("Origin", it) }
         userAgent?.let { header("User-Agent", it) }

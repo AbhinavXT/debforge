@@ -112,7 +112,8 @@ class BrowserViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val initial = _list.value
-            val (urls, index) = settings.browserTabs()
+            // A failed read must not leave the browser blank: start from one home tab.
+            val (urls, index) = runCatching { settings.browserTabs() }.getOrElse { if (it is CancellationException) throw it else "" to 0 }
             // Tabs the user opened before the read finished stay, current one included.
             val now = _list.value
             val extras = now.tabs.filter { it.id != initial.tabs[0].id }
@@ -231,10 +232,10 @@ class BrowserViewModel @Inject constructor(
     }
 
     /** A script (not a tapped link or the server) is taking the tab to [target]: true to stay put. */
-    fun blocksRedirect(tab: BrowserTab, target: String, isServerRedirect: Boolean): Boolean {
+    fun blocksRedirect(tab: BrowserTab, target: String, isServerRedirect: Boolean, hasGesture: Boolean = false): Boolean {
         val tap = tab.lastTap
         val age = if (tap == null) -1 else android.os.SystemClock.elapsedRealtime() - tap.at
-        val blocked = RedirectGuard.blocks(tab.blockingHere, target, tab.url, isServerRedirect, tap?.href, age)
+        val blocked = RedirectGuard.blocks(tab.blockingHere, target, tab.url, isServerRedirect, tap?.href, age, hasGesture)
         if (blocked) _redirects.trySend(target)
         return blocked
     }
@@ -280,6 +281,13 @@ class BrowserViewModel @Inject constructor(
         if (changed && !tab.private && url.startsWith("http", ignoreCase = true)) persist()
     }
 
+    /** The page changed its address without loading (History API); the tab keeps it so it reopens there. */
+    fun onUrlChanged(tab: BrowserTab, url: String) {
+        if (url == tab.url || !url.startsWith("http", ignoreCase = true)) return
+        tab.url = url
+        if (!tab.private) persist()
+    }
+
     /** Every request the page makes, with the page that made it; called off the main thread. */
     fun onRequest(tab: BrowserTab, url: String, referer: String?) {
         val stream = PageVideos.isHlsPlaylist(url)
@@ -293,8 +301,8 @@ class BrowserViewModel @Inject constructor(
             val from = referer ?: tab.url
             val title = tab.title
             val scan = lookups.withPermit {
-                if (stream) directLinks.lookUpStream(clean, title, from, userAgent)
-                else DirectLinks.StreamScan(listOfNotNull(directLinks.lookUpVideo(clean, referer = from, userAgent = userAgent)), emptySet())
+                if (stream) directLinks.lookUpStream(clean, title, from, userAgent, tab.private)
+                else DirectLinks.StreamScan(listOfNotNull(directLinks.lookUpVideo(clean, referer = from, userAgent = userAgent, private = tab.private)), emptySet())
             }
             // Lookups finish in any order: a stream's audio or piece file may already be listed.
             val partOf = synchronized(tab.seen) {
@@ -320,17 +328,19 @@ class BrowserViewModel @Inject constructor(
         val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
         // The page showing now is the one that started it.
         val file = directLinks.browserFile(url, name, contentLength.coerceAtLeast(0), referer = tab.url, userAgent = userAgent)
-        viewModelScope.launch { queue(listOf(file)) }
+        viewModelScope.launch { queue(listOf(file), tab.private) }
     }
 
     fun downloadVideo(video: DownloadItem) {
-        viewModelScope.launch { queue(listOf(video)) }
+        val private = current.value.private
+        viewModelScope.launch { queue(listOf(video), private) }
     }
 
     /** Like [downloadVideo], but saves only the audio track as .m4a. */
     fun downloadAudio(video: DownloadItem) {
         if (!AudioExtract.canExtract(video.sourceRef) && !AudioExtract.canExtract(video.filename)) return
-        viewModelScope.launch { queue(listOf(directLinks.audioOf(video))) }
+        val private = current.value.private
+        viewModelScope.launch { queue(listOf(directLinks.audioOf(video)), private) }
     }
 
     private val _ytBusy = MutableStateFlow(false)
@@ -378,12 +388,16 @@ class BrowserViewModel @Inject constructor(
         _messages.send(context.getString(msg))
     }
 
-    private suspend fun queue(files: List<DownloadItem>) {
+    /** [private]: the files came from a private tab, so their requests carry the private profile's cookies, never the normal browser's. */
+    private suspend fun queue(files: List<DownloadItem>, private: Boolean) {
         if (!StorageAccess.canWrite(context, settings.downloadDirFlow.first())) {
             _messages.send(context.getString(R.string.add_needs_storage))
             return
         }
-        files.forEach { controller.enqueue(it, foreground = true) }
+        files.forEach {
+            com.abhinavxt.debforge.download.PrivateRequests.mark(it.id, private)
+            controller.enqueue(it, foreground = true)
+        }
         files.singleOrNull()?.let { _messages.send(context.getString(R.string.browser_queued, it.filename)) }
             ?: _messages.send(context.resources.getQuantityString(R.plurals.direct_added, files.size, files.size))
     }

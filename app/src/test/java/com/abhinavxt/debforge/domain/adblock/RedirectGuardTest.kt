@@ -8,8 +8,8 @@ class RedirectGuardTest {
     private val page = "https://movy.sx/watch/1"
     private fun blocks(
         target: String, enabled: Boolean = true, redirect: Boolean = false,
-        clicked: String? = null, age: Long = 100
-    ) = RedirectGuard.blocks(enabled, target, page, redirect, clicked, age)
+        clicked: String? = null, age: Long = 100, gesture: Boolean = false
+    ) = RedirectGuard.blocks(enabled, target, page, redirect, clicked, age, gesture)
 
     @Test fun sameSiteAllowed() = assertFalse(blocks("https://cdn.movy.sx/x"))
     @Test fun clickedLinkAllowed() = assertFalse(blocks("https://other.com/a", clicked = "https://www.other.com/a"))
@@ -18,6 +18,11 @@ class RedirectGuardTest {
     @Test fun scriptRedirectBlocked() = assertTrue(blocks("https://s8ey.com/x"))
     @Test fun serverRedirectAllowed() = assertFalse(blocks("https://s8ey.com/x", redirect = true))
     @Test fun adBlockOffAllowed() = assertFalse(blocks("https://s8ey.com/x", enabled = false))
+
+    @Test fun gestureNavigationAllowed() = assertFalse(blocks("https://other.com/a", gesture = true))
+    @Test fun gestureWithoutTapStillBlockedForScript() = assertTrue(blocks("https://other.com/a", gesture = false))
+    @Test fun sameSiteLinkRedirectorHopAllowed() = assertFalse(blocks("https://other.com/a", clicked = "https://movy.sx/out?u=1"))
+    @Test fun staleSameSiteLinkBlocked() = assertTrue(blocks("https://other.com/a", clicked = "https://movy.sx/out?u=1", age = 5000))
 
     @Test fun popupWithoutLinkTapBlocked() = assertFalse(RedirectGuard.allowsPopup(true, "https://ul.ads.cyou/x", null, 0))
     @Test fun popupForOtherLinkBlocked() = assertFalse(RedirectGuard.allowsPopup(true, "https://ul.ads.cyou/x", "https://other.com/a", 100))

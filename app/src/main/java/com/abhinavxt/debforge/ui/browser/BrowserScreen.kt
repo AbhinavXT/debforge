@@ -141,6 +141,8 @@ import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.ui.browse.formatSize
 
 /** Tells the page-tap listener's Kotlin side which link was tapped, so a script's own jump elsewhere can be told apart. */
+private const val POPUP_TIMEOUT_MS = 5000L
+
 private const val LINK_TAP_JS =
     "if(!window.__dfTap){window.__dfTap=1;document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[href]');" +
         "if(a&&e.isTrusted)DebForgeTap.tapped(a.href)},true)}"
@@ -189,6 +191,8 @@ private fun BrowserPage(tab: BrowserTab, snackbar: SnackbarHostState, onMagnet: 
     // YouTube changes the URL without loading a page; `committed` follows it (doUpdateVisitedHistory).
     val onYouTubeVideo = remember(committed) { YouTubeLinks.isVideoPage(committed) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // Pop-up WebViews not yet destroyed; whatever is left goes with the screen.
+    val popupCleanups = remember { mutableListOf<Runnable>() }
     var fullscreen by remember { mutableStateOf<Pair<View, WebChromeClient.CustomViewCallback>?>(null) }
     val activity = LocalContext.current as Activity
     // Every subresource the page (or its service worker) asks for; runs off the main thread.
@@ -289,6 +293,7 @@ private fun BrowserPage(tab: BrowserTab, snackbar: SnackbarHostState, onMagnet: 
     }
     DisposableEffect(Unit) {
         onDispose {
+            popupCleanups.toList().forEach { it.run() }
             webView?.let { w -> tab.webState = android.os.Bundle().also { w.saveState(it) } }
             // destroy() on a view still in the window is deferred; the private profile cannot be deleted until it is really gone.
             webView?.let { (it.parent as? ViewGroup)?.removeView(it); if (tab.private) it.clearCache(true); it.destroy() }
@@ -441,7 +446,7 @@ private fun BrowserPage(tab: BrowserTab, snackbar: SnackbarHostState, onMagnet: 
                                     if (request.url.scheme !in setOf("http", "https")) return true
                                     // Pop-unders and redirects to ad and scam pages go nowhere.
                                     if (!request.isForMainFrame) return false
-                                    return viewModel.blocksNavigation(tab, url) || viewModel.blocksRedirect(tab, url, request.isRedirect)
+                                    return viewModel.blocksNavigation(tab, url) || viewModel.blocksRedirect(tab, url, request.isRedirect, request.hasGesture())
                                 }
 
                                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
@@ -460,6 +465,7 @@ private fun BrowserPage(tab: BrowserTab, snackbar: SnackbarHostState, onMagnet: 
                                 override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                                     canGoBack = view.canGoBack()
                                     committed = url
+                                    viewModel.onUrlChanged(tab, url)
                                 }
                             }
                             webChromeClient = object : WebChromeClient() {
@@ -477,11 +483,24 @@ private fun BrowserPage(tab: BrowserTab, snackbar: SnackbarHostState, onMagnet: 
                                     // A private tab's pop-up must use the private profile too, or it is not opened.
                                     if (tab.private && !PrivateProfile.bind(popup)) { popup.destroy(); return false }
                                     var done = false
+                                    val main = android.os.Handler(android.os.Looper.getMainLooper())
+                                    var destroyed = false
+                                    val destroy = object : Runnable {
+                                        override fun run() {
+                                            if (destroyed) return
+                                            destroyed = true
+                                            popupCleanups.remove(this)
+                                            popup.stopLoading(); popup.destroy()
+                                        }
+                                    }
+                                    popupCleanups += destroy
+                                    // A pop-up that never reaches an http(s) address (window.open(''), about:blank) must not live on.
+                                    main.postDelayed(destroy, POPUP_TIMEOUT_MS)
                                     fun first(url: String) {
                                         // about:blank first, the real address after: wait for it.
                                         if (done || !url.startsWith("http", ignoreCase = true)) return
                                         done = true
-                                        android.os.Handler(android.os.Looper.getMainLooper()).post { popup.stopLoading(); popup.destroy() }
+                                        main.post(destroy)
                                         if (viewModel.allowsPopup(tab, url, isUserGesture)) view.loadUrl(url)
                                     }
                                     popup.webViewClient = object : WebViewClient() {
