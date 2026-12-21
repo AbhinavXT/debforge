@@ -1,5 +1,13 @@
 package com.abhinavxt.debforge.ui.youtube
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Switch
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.toggleableState
+import com.abhinavxt.debforge.domain.PlaylistVideo
+import com.abhinavxt.debforge.download.youtube.PlaylistVideoStatus
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
@@ -360,11 +368,15 @@ fun YouTubeScreen(
                     onDownloadResult = viewModel::downloadResult,
                     streamingUrl = streamingUrl,
                     onSubtitle = viewModel::selectSubtitle,
-                    onToggle = viewModel::togglePlaylistItem,
-                    onSelectAll = viewModel::selectAllPlaylist,
-                    onQuality = viewModel::setPlaylistQuality,
-                    onDownloadPlaylist = viewModel::downloadPlaylist,
-                    onCancelBatch = viewModel::cancelBatch,
+                    playlistActions = PlaylistActions(
+                        onToggle = viewModel::togglePlaylistItem, onLongPress = viewModel::longPressPlaylistItem,
+                        onSelectAll = viewModel::selectAllPlaylist, onInvert = viewModel::invertPlaylistSelection,
+                        onBetween = viewModel::selectPlaylistBetween, onQuality = viewModel::setPlaylistQuality,
+                        onAudioOnly = viewModel::setPlaylistAudioOnly, onFolder = viewModel::setPlaylistFolder,
+                        onLoadMore = viewModel::loadMorePlaylist, onLoadAll = viewModel::loadAllPlaylist,
+                        onCancelLoad = viewModel::cancelLoadAll, onDownload = viewModel::downloadPlaylist,
+                        onCancelBatch = viewModel::cancelBatch,
+                    ),
                     onLoadMore = viewModel::loadMore,
                     onFilters = viewModel::setFilters,
                     resultsList = viewModel.resultsList,
@@ -431,11 +443,7 @@ internal fun YouTubeContent(
     onSelect: (FormatChoice) -> Unit,
     onDownload: () -> Unit,
     onSubtitle: (YouTubeSubtitle?) -> Unit,
-    onToggle: (String) -> Unit,
-    onSelectAll: (Boolean) -> Unit,
-    onQuality: (DefaultQuality) -> Unit,
-    onDownloadPlaylist: () -> Unit,
-    onCancelBatch: () -> Unit,
+    playlistActions: PlaylistActions = PlaylistActions(),
     onLoadMore: () -> Unit,
     onFilters: (YouTubeFilters) -> Unit = {},
     resultsList: LazyListState = rememberLazyListState(),
@@ -482,7 +490,7 @@ internal fun YouTubeContent(
             YouTubeUi.Resolving -> Skeleton()
             is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, recent, onRemoveRecent, onClearRecent, resultsList, onDownloadResult, onAddToQueue, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
             is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview)
-            is YouTubeUi.Playlist -> PlaylistState(state, onReset, onToggle, onSelectAll, onQuality, onDownloadPlaylist, onCancelBatch, onChannel)
+            is YouTubeUi.Playlist -> PlaylistState(state, onReset, playlistActions, onChannel)
             is YouTubeUi.Error -> MessageState(
                 icon = Icons.Rounded.ErrorOutline,
                 title = stringResource(errorTitle(state.kind, state.search, state.channel)),
@@ -807,31 +815,54 @@ private fun ResultRow(
     }
 }
 
+/** What the playlist page can do; one holder keeps the screen's parameter list short. */
+class PlaylistActions(
+    val onToggle: (String) -> Unit = {}, val onLongPress: (String) -> Unit = {},
+    val onSelectAll: (Boolean) -> Unit = {}, val onInvert: () -> Unit = {}, val onBetween: () -> Unit = {},
+    val onQuality: (DefaultQuality) -> Unit = {}, val onAudioOnly: (Boolean) -> Unit = {}, val onFolder: (Boolean) -> Unit = {},
+    val onLoadMore: () -> Unit = {}, val onLoadAll: () -> Unit = {}, val onCancelLoad: () -> Unit = {},
+    val onDownload: () -> Unit = {}, val onCancelBatch: () -> Unit = {},
+)
+
 @Composable
 private fun PlaylistState(
     p: YouTubeUi.Playlist,
     onReset: () -> Unit,
-    onToggle: (String) -> Unit,
-    onSelectAll: (Boolean) -> Unit,
-    onQuality: (DefaultQuality) -> Unit,
-    onDownload: () -> Unit,
-    onCancel: () -> Unit,
+    a: PlaylistActions,
     onChannel: (String, String) -> Unit,
 ) {
     val busy = p.progress != null
     val firstFocus = remember { FocusRequester() }
+    val audioFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } } // TV: land on the first control
+    val listState = rememberLazyListState()
+    // TV: land on the first control (the audio switch when the quality chips are off).
+    fun focusFirst() { runCatching { (if (p.audioOnly) audioFocus else firstFocus).requestFocus() } }
+    LaunchedEffect(Unit) { focusFirst() }
     // TV: the Download button turns into Cancel while the batch runs, so focus follows it, and returns to the list when the batch ends.
     var wasBusy by remember { mutableStateOf(false) }
     LaunchedEffect(busy) {
         if (busy) runCatching { cancelFocus.requestFocus() }
-        else if (wasBusy) runCatching { firstFocus.requestFocus() }
+        else if (wasBusy) focusFirst()
         wasBusy = busy
     }
+    val loadMore by rememberUpdatedState(a.onLoadMore)
+    // Asks while the last rows are on screen; after a failed page it stays quiet until the next scroll step.
+    LaunchedEffect(listState, p.items.size, p.loadingMore, p.hasMore, p.moreFailed) {
+        var first = true
+        snapshotFlow { listState.layoutInfo.let { it.visibleItemsInfo.lastOrNull()?.index?.minus(it.totalItemsCount) } }
+            .collect {
+                val restart = first
+                first = false
+                if (it != null && it >= -5 && p.hasMore && !(restart && p.moreFailed)) loadMore()
+            }
+    }
+    val downloaded = remember(p.items, p.status) { downloadedUrls(p.items, p.status) }
+    val queuedIds = p.status
     Column(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
+            state = listState,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -839,7 +870,12 @@ private fun PlaylistState(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(p.title.ifBlank { stringResource(R.string.yt_playlist) }, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(stringResource(R.string.yt_selected_count, p.selected.size, p.items.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            if (p.total > 0 && !p.isMix) stringResource(R.string.yt_playlist_counts, p.selected.size, p.items.size, p.total)
+                            else stringResource(R.string.yt_playlist_counts_open, p.selected.size, p.items.size),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
                     IconButton(onClick = onReset) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.yt_another_link)) }
                 }
@@ -855,26 +891,60 @@ private fun PlaylistState(
                 }
             } else {
                 item {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(DefaultQuality.BEST, DefaultQuality.P1080, DefaultQuality.P720, DefaultQuality.P480, DefaultQuality.AUDIO).forEachIndexed { i, q ->
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        listOf(DefaultQuality.BEST, DefaultQuality.P1080, DefaultQuality.P720, DefaultQuality.P480).forEachIndexed { i, q ->
                             FilterChip(
                                 selected = p.quality == q,
-                                onClick = { onQuality(q) },
-                                enabled = !busy,
+                                onClick = { a.onQuality(q) },
+                                enabled = !busy && !p.audioOnly,
                                 label = { Text(qualityLabel(q)) },
                                 modifier = Modifier.heightIn(min = 48.dp).then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier),
                             )
                         }
+                        SwitchRow(stringResource(R.string.yt_audio_only), p.audioOnly, !busy, a.onAudioOnly, Modifier.focusRequester(audioFocus))
                     }
                 }
+                if (!p.isMix) item { SwitchRow(stringResource(R.string.yt_playlist_folder), p.toFolder, !busy, a.onFolder, Modifier.fillMaxWidth()) }
                 item {
-                    Row {
-                        TextButton(onClick = { onSelectAll(true) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_all)) }
-                        TextButton(onClick = { onSelectAll(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_none)) }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        TextButton(onClick = { a.onSelectAll(true) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_all)) }
+                        TextButton(onClick = { a.onSelectAll(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_none)) }
+                        TextButton(onClick = a.onInvert, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_invert)) }
+                        TextButton(onClick = a.onBetween, enabled = !busy && p.selected.size >= 2, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_between)) }
+                        if (p.hasMore && !p.isMix && !p.loadingAll) TextButton(onClick = a.onLoadAll, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_load_all)) }
+                    }
+                }
+                if (p.loadingAll) item {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (p.total > 0) stringResource(R.string.yt_loading_all, p.items.size, p.total) else stringResource(R.string.yt_loading_all_unknown, p.items.size),
+                                style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                            TextButton(onClick = a.onCancelLoad, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.action_cancel)) }
+                        }
+                        if (p.total > 0) LinearProgressIndicator(progress = { (p.items.size.toFloat() / p.total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                        else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
-            items(p.items, key = { it.url }) { PlaylistRow(it, it.url in p.selected, !busy, onChannel = if (busy) null else onChannel) { onToggle(it.url) } }
+            items(p.items, key = { it.result.url }) { v ->
+                val url = v.result.url
+                PlaylistRow(
+                    v, url in p.selected, !busy, showIndex = !p.isMix,
+                    badge = when {
+                        v.unavailable -> R.string.yt_badge_unavailable
+                        url in downloaded -> if (queuedIds[YouTubeLinks.videoId(url)] == PlaylistVideoStatus.DONE) R.string.yt_badge_downloaded else R.string.yt_badge_queued
+                        else -> null
+                    },
+                    isAnchor = p.anchor == url,
+                    onChannel = if (busy) null else onChannel,
+                    onLongPress = { a.onLongPress(url) },
+                ) { a.onToggle(url) }
+            }
+            if (p.loadingMore && !p.loadingAll) item {
+                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(24.dp)) }
+            }
         }
         // Pinned like the single-video preview: the list scrolls, the primary action does not.
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth()) {
@@ -889,11 +959,11 @@ private fun PlaylistState(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                     LinearProgressIndicator(progress = { n.toFloat() / total }, modifier = Modifier.fillMaxWidth())
-                    OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(cancelFocus)) {
+                    OutlinedButton(onClick = a.onCancelBatch, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(cancelFocus)) {
                         Text(stringResource(R.string.action_cancel))
                     }
                 } else {
-                    Button(onClick = onDownload, enabled = p.selected.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Button(onClick = a.onDownload, enabled = p.selected.isNotEmpty(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(Modifier.size(8.dp))
                         Text(
@@ -907,6 +977,22 @@ private fun PlaylistState(
     }
 }
 
+/** A labelled switch whose whole row is the focus target and toggles. */
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val source = remember { MutableInteractionSource() }
+    Row(
+        modifier.heightIn(min = 48.dp).clip(RowShape).focusRing(source, RowShape)
+            .toggleable(value = checked, enabled = enabled, interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
 @Composable
 private fun qualityLabel(q: DefaultQuality) = when (q) {
     DefaultQuality.BEST -> stringResource(R.string.set_yt_quality_best)
@@ -914,17 +1000,30 @@ private fun qualityLabel(q: DefaultQuality) = when (q) {
     else -> "${q.height}p"
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PlaylistRow(r: YouTubeSearchResult, checked: Boolean, enabled: Boolean, onChannel: ((String, String) -> Unit)? = null, onToggle: () -> Unit) {
+private fun PlaylistRow(
+    v: PlaylistVideo, checked: Boolean, enabled: Boolean, showIndex: Boolean, badge: Int?, isAnchor: Boolean,
+    onChannel: ((String, String) -> Unit)? = null, onLongPress: () -> Unit, onToggle: () -> Unit,
+) {
+    val r = v.result
+    val usable = enabled && !v.unavailable
     val source = remember { MutableInteractionSource() }
+    val rangeStart = stringResource(R.string.yt_range_start)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RowShape).focusRing(source, RowShape)
-            .toggleable(value = checked, enabled = enabled, interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Checkbox, onValueChange = { onToggle() })
+            .alpha(if (v.unavailable) 0.5f else 1f)
+            .combinedClickable(
+                enabled = usable, interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current,
+                role = Role.Checkbox, onClick = onToggle, onLongClick = onLongPress,
+            )
+            .semantics { toggleableState = androidx.compose.ui.state.ToggleableState(checked) }
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+        Checkbox(checked = checked, onCheckedChange = null, enabled = usable)
+        if (showIndex) Text(v.index.toString(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ResultThumb(r)
         Column(Modifier.weight(1f)) {
             Text(r.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -935,6 +1034,8 @@ private fun PlaylistRow(r: YouTubeSearchResult, checked: Boolean, enabled: Boole
                     modifier = if (channelUrl != null) Modifier.channelLink(stringResource(R.string.yt_open_channel, r.channel), focusable = false) { onChannel?.invoke(r.channel, channelUrl) } else Modifier,
                 )
             }
+            val label = badge?.let { stringResource(it) } ?: if (isAnchor) rangeStart else null
+            if (label != null) Text(label, style = MaterialTheme.typography.labelMedium, color = if (badge == null || badge == R.string.yt_badge_unavailable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
         }
     }
 }
@@ -1282,7 +1383,10 @@ private val fakeChoices = listOf(
 private fun PreviewHost(ui: YouTubeUi, clip: String? = null, input: String = "") {
     MaterialTheme {
         Surface {
-            YouTubeContent(ui, input, clip, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+            YouTubeContent(
+                ui, input, clip, onInput = {}, onSubmit = {}, onPaste = {}, onPick = {}, onReset = {}, onRetry = {}, onMode = {},
+                onSelect = {}, onDownload = {}, onSubtitle = {}, onLoadMore = {},
+            )
         }
     }
 }
@@ -1294,5 +1398,5 @@ private fun PreviewHost(ui: YouTubeUi, clip: String? = null, input: String = "")
 @Preview(showBackground = true, heightDp = 700) @Composable private fun ResultsPreview() = PreviewHost(YouTubeUi.Results("big buck bunny", listOf(YouTubeSearchResult("u", fakeVideo.title, "Example Channel", 596, null))), input = "big buck bunny")
 @Preview(showBackground = true) @Composable private fun ErrorPreview() = PreviewHost(YouTubeUi.Error(YouTubeErrorKind.PLAYLIST))
 @Preview(showBackground = true, heightDp = 700) @Composable private fun PlaylistPreview() = PreviewHost(
-    YouTubeUi.Playlist("Example playlist", listOf(YouTubeSearchResult("u", fakeVideo.title, "Example Channel", 596, null), YouTubeSearchResult("v", "Second video", null, 60, null)), setOf("u"), DefaultQuality.P720),
+    YouTubeUi.Playlist("Example playlist", listOf(PlaylistVideo(1, YouTubeSearchResult("u", fakeVideo.title, "Example Channel", 596, null), false), PlaylistVideo(2, YouTubeSearchResult("v", "Second video", null, 60, null), false)), setOf("u"), DefaultQuality.P720, total = 2),
 )

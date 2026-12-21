@@ -1,5 +1,11 @@
 package com.abhinavxt.debforge.ui.youtube
 
+import com.abhinavxt.debforge.domain.PlaylistSelection
+import com.abhinavxt.debforge.domain.PlaylistVideo
+import com.abhinavxt.debforge.download.youtube.PlaylistVideoStatus
+import com.abhinavxt.debforge.download.youtube.PlaylistNaming
+import com.abhinavxt.debforge.download.youtube.playlistStatusMap
+import kotlinx.coroutines.flow.distinctUntilChanged
 import android.content.Context
 import android.os.Build
 import androidx.lifecycle.SavedStateHandle
@@ -82,13 +88,28 @@ sealed interface YouTubeUi {
         /** The filters this search ran with; a channel's videos have none. */
         val filters: YouTubeFilters = YouTubeFilters(),
     ) : YouTubeUi
-    /** [progress] is (current, total) while the selected videos are being added one by one. */
+    /**
+     * A playlist page. [items] are the loaded rows, [total] the playlist's size (-1 unknown), [selected] row urls,
+     * [status] the downloaded or queued videos by video id, [anchor] the row a long-press range started on.
+     * [progress] is (current, total) while the selected videos are being added one by one.
+     */
     data class Playlist(
         val title: String,
-        val items: List<YouTubeSearchResult>,
+        val items: List<PlaylistVideo>,
         val selected: Set<String>,
         val quality: DefaultQuality,
         val progress: Pair<Int, Int>? = null,
+        val listId: String = "",
+        val total: Long = -1,
+        val isMix: Boolean = false,
+        val hasMore: Boolean = false,
+        val loadingMore: Boolean = false,
+        val loadingAll: Boolean = false,
+        val moreFailed: Boolean = false,
+        val audioOnly: Boolean = false,
+        val toFolder: Boolean = false,
+        val anchor: String? = null,
+        val status: Map<String, PlaylistVideoStatus> = emptyMap(),
     ) : YouTubeUi
     data class Error(val kind: YouTubeErrorKind, val search: Boolean = false, val channel: Boolean = false) : YouTubeUi
 }
@@ -142,6 +163,7 @@ class YouTubeViewModel @Inject constructor(
     private val audioPlayer: AudioPlayer,
     private val audioLists: AudioLists,
     private val subscriptions: com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository,
+    private val downloadDao: com.abhinavxt.debforge.data.local.DownloadDao,
 ) : ViewModel() {
     private val _ui = MutableStateFlow<YouTubeUi>(YouTubeUi.Empty)
     val ui: StateFlow<YouTubeUi> = _ui.asStateFlow()
@@ -441,13 +463,32 @@ class YouTubeViewModel @Inject constructor(
         }
     }
 
+    private var playlistNext: org.schabi.newpipe.extractor.Page? = null
+    private var playlistUrl = ""
+    private var playlistJob: Job? = null
+
     private fun loadPlaylist(text: String) {
+        playlistJob?.cancel()
+        playlistNext = null
+        playlistUrl = text
         _ui.value = YouTubeUi.Resolving
         job = viewModelScope.launch {
             _ui.value = try {
-                val list = resolver.playlist(text)
-                val quality = settings.youTubeQualityFlow.first().takeIf { it != DefaultQuality.ASK } ?: DefaultQuality.P720
-                YouTubeUi.Playlist(list.title, list.items, list.items.map { it.url }.toSet(), quality)
+                val page = resolver.playlistFirst(text)
+                val default = settings.youTubeQualityFlow.first()
+                val quality = default.takeIf { it != DefaultQuality.ASK && it != DefaultQuality.AUDIO } ?: DefaultQuality.P720
+                val status = runCatching { playlistStatusMap(downloadDao.observeYouTubeRefs().first()) }.getOrDefault(emptyMap())
+                playlistNext = page.next
+                val cap = if (page.isMix) MIX_CAP else PLAYLIST_CAP
+                val items = page.items.distinctBy { it.result.url }.take(cap) // rows are keyed by url; a repeat would crash the list
+                YouTubeUi.Playlist(
+                    title = page.title, items = items,
+                    selected = PlaylistSelection.initialSelection(items, downloadedUrls(items, status)),
+                    quality = quality, listId = page.listId, total = page.total, isMix = page.isMix,
+                    hasMore = page.next != null && items.size < cap,
+                    audioOnly = settings.youTubePlaylistAudioOnlyFlow.first(), toFolder = settings.youTubePlaylistFolderFlow.first(),
+                    status = status,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -457,11 +498,83 @@ class YouTubeViewModel @Inject constructor(
         }
     }
 
-    fun togglePlaylistItem(url: String) = updatePlaylist { it.copy(selected = if (url in it.selected) it.selected - url else it.selected + url) }
+    init {
+        // Downloaded / Queued badges follow the stored rows while a playlist is open. The query re-emits on every
+        // downloads write (progress ticks), so only a changed map reaches the list.
+        viewModelScope.launch {
+            downloadDao.observeYouTubeRefs().map { playlistStatusMap(it) }.distinctUntilChanged().collect { m ->
+                _ui.update { (it as? YouTubeUi.Playlist)?.copy(status = m) ?: it }
+            }
+        }
+    }
 
-    fun selectAllPlaylist(all: Boolean) = updatePlaylist { it.copy(selected = if (all) it.items.map { r -> r.url }.toSet() else emptySet()) }
+    /** Loads the next page when the list is near its end. */
+    fun loadMorePlaylist() = pagePlaylist(all = false)
+
+    /** Loads every remaining page (up to the cap) until cancelled; hidden for mixes. */
+    fun loadAllPlaylist() = pagePlaylist(all = true)
+
+    fun cancelLoadAll() {
+        playlistJob?.cancel()
+        _ui.update { (it as? YouTubeUi.Playlist)?.copy(loadingMore = false, loadingAll = false) ?: it }
+    }
+
+    private fun pagePlaylist(all: Boolean) {
+        val p = _ui.value as? YouTubeUi.Playlist ?: return
+        if (!p.hasMore || p.loadingMore || p.progress != null || (all && p.isMix)) return
+        playlistJob = viewModelScope.launch {
+            _ui.update { (it as? YouTubeUi.Playlist)?.copy(loadingMore = true, loadingAll = all, moreFailed = false) ?: it }
+            try {
+                do {
+                    val cur = _ui.value as? YouTubeUi.Playlist ?: return@launch
+                    val next = playlistNext ?: break
+                    val page = resolver.playlistMore(playlistUrl, next, (cur.items.lastOrNull()?.index ?: 0) + 1)
+                    playlistNext = page.next
+                    _ui.update { (it as? YouTubeUi.Playlist)?.let { c -> appendPlaylistPage(c, page.items, page.next != null) } ?: it }
+                } while (all && (_ui.value as? YouTubeUi.Playlist)?.hasMore == true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { (it as? YouTubeUi.Playlist)?.copy(moreFailed = true) ?: it }
+            } finally {
+                _ui.update { (it as? YouTubeUi.Playlist)?.copy(loadingMore = false, loadingAll = false) ?: it }
+            }
+        }
+    }
+
+    fun togglePlaylistItem(url: String) = updatePlaylist { p ->
+        if (p.items.any { it.result.url == url && it.unavailable }) p
+        else p.copy(selected = if (url in p.selected) p.selected - url else p.selected + url)
+    }
+
+    fun selectAllPlaylist(all: Boolean) = updatePlaylist { it.copy(selected = if (all) it.items.filter { v -> !v.unavailable }.map { v -> v.result.url }.toSet() else emptySet()) }
+
+    fun invertPlaylistSelection() = updatePlaylist { it.copy(selected = PlaylistSelection.invert(it.items, it.selected)) }
+
+    fun selectPlaylistBetween() = updatePlaylist { it.copy(selected = PlaylistSelection.selectBetween(it.items, it.selected)) }
+
+    /** Long-press: the first sets the range start (and ticks it), the next ticks every row from it to there. */
+    fun longPressPlaylistItem(url: String) = updatePlaylist { p ->
+        val anchor = p.anchor
+        when {
+            p.items.any { it.result.url == url && it.unavailable } -> p
+            anchor == null -> p.copy(anchor = url, selected = p.selected + url)
+            anchor == url -> p.copy(anchor = null)
+            else -> p.copy(anchor = null, selected = p.selected + PlaylistSelection.range(p.items, anchor, url))
+        }
+    }
 
     fun setPlaylistQuality(q: DefaultQuality) = updatePlaylist { it.copy(quality = q) }
+
+    fun setPlaylistAudioOnly(on: Boolean) {
+        updatePlaylist { it.copy(audioOnly = on) }
+        viewModelScope.launch { settings.setYouTubePlaylistAudioOnly(on) }
+    }
+
+    fun setPlaylistFolder(on: Boolean) {
+        updatePlaylist { it.copy(toFolder = on) }
+        viewModelScope.launch { settings.setYouTubePlaylistFolder(on) }
+    }
 
     private fun updatePlaylist(f: (YouTubeUi.Playlist) -> YouTubeUi.Playlist) =
         _ui.update { if (it is YouTubeUi.Playlist && it.progress == null) f(it) else it }
@@ -854,13 +967,14 @@ class YouTubeViewModel @Inject constructor(
     /** Adds the ticked playlist videos, one at a time, each in its own best-matching format. */
     fun downloadPlaylist() {
         val p = _ui.value as? YouTubeUi.Playlist ?: return
-        val chosen = p.items.filter { it.url in p.selected }
+        val chosen = p.items.filter { it.result.url in p.selected && !it.unavailable }
         if (chosen.isEmpty() || p.progress != null || batchJob?.isActive == true) return
+        playlistJob?.cancel()
         batchJob = viewModelScope.launch {
             if (!StorageAccess.canWrite(context, settings.downloadDirFlow.first())) {
-                pending = { startBatch(chosen, p.quality) }
+                pending = { startBatch(chosen, p) }
                 _folderPrompt.value = true
-            } else startBatch(chosen, p.quality)
+            } else startBatch(chosen, p)
         }
     }
 
@@ -870,13 +984,14 @@ class YouTubeViewModel @Inject constructor(
         _ui.update { (it as? YouTubeUi.Playlist)?.copy(progress = null) ?: it }
     }
 
-    private fun startBatch(chosen: List<YouTubeSearchResult>, quality: DefaultQuality) {
+    private fun startBatch(chosen: List<PlaylistVideo>, p: YouTubeUi.Playlist) {
         batchJob = viewModelScope.launch {
             var added = 0; var already = 0; var failed = 0
             chosen.forEachIndexed { i, r ->
                 _ui.update { (it as? YouTubeUi.Playlist)?.copy(progress = i + 1 to chosen.size) ?: it }
                 try {
-                    when (enqueuer.enqueue(r.url, EnqueueMode.DEFAULT, quality)) {
+                    val mode = if (p.audioOnly) EnqueueMode.AUDIO else EnqueueMode.DEFAULT
+                    when (enqueuer.enqueue(r.result.url, mode, p.quality, naming = playlistNamingFor(p, r))) {
                         EnqueueResult.QUEUED -> added++
                         EnqueueResult.ALREADY_QUEUED -> already++
                         else -> failed++
