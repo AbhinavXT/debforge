@@ -24,13 +24,16 @@ object RedirectGuard {
         val to = Hosts.of(target)
         val from = Hosts.of(current)
         if (to.isEmpty() || from.isEmpty() || Hosts.site(to) == Hosts.site(from)) return false
-        // The browser saw a gesture AND the page script saw the tap land on a link or button: a tap on a bare
-        // element or overlay (where ad scripts hook in) does not make a later script navigation the user's.
-        if (hasGesture && tapActionable && clickedHref != null && clickAgeMs in 0..CLICK_WINDOW_MS) return false
-        if (clickedHref == null || clickAgeMs !in 0..CLICK_WINDOW_MS) return true
-        val tapped = Hosts.site(Hosts.of(clickedHref))
+        val fresh = clickedHref != null && clickAgeMs in 0..CLICK_WINDOW_MS
+        if (!fresh) return true
+        val hrefHost = Hosts.of(clickedHref!!)
+        val tappedSite = Hosts.site(hrefHost)
         // The tapped link is the target, or it was a link on this very site (an out-link redirector hop such as t.co or /url?q=).
-        return tapped != Hosts.site(to) && tapped != Hosts.site(from)
+        if (hrefHost.isNotEmpty() && (tappedSite == Hosts.site(to) || tappedSite == Hosts.site(from))) return false
+        // A button, or a link with no real address (href="#", javascript:): its script may go anywhere, if the browser saw a gesture.
+        // A link with an address keeps to it: a hijacked tap sending the page elsewhere stays blocked.
+        val usable = clickedHref.startsWith("http", ignoreCase = true) && hrefHost.isNotEmpty()
+        return !(hasGesture && tapActionable && !usable)
     }
 
     /** A pop-up is only for a link the user tapped: a gesture alone is not enough, ad scripts open windows on any tap. */

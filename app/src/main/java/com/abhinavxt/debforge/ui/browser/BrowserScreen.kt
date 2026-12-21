@@ -144,11 +144,13 @@ import com.abhinavxt.debforge.ui.browse.formatSize
 private const val POPUP_TIMEOUT_MS = 30_000L
 
 private const val LINK_TAP_JS =
-    "if(!window.__dfTap){window.__dfTap=1;document.addEventListener('click',function(e){if(!e.isTrusted||!e.target||!e.target.closest)return;" +
-        "var a=e.target.closest('a[href]');" +
-        "if(a){DebForgeTap.tapped(a.href);return}" +
-        // A button, or a link without an address (href-less, onclick): the tap is the user's, there is no address to match.
-        "if(e.target.closest('a,button,input[type=button],input[type=submit],[role=button]'))DebForgeTap.tapped('')},true)}"
+    "if(!window.__dfTap){window.__dfTap=1;document.addEventListener('click',function(e){if(!e.isTrusted)return;" +
+        // The path crosses shadow roots; the target alone would stop at the shadow host.
+        "var p=e.composedPath?e.composedPath():[];if(!p.length&&e.target&&e.target.closest){var n=e.target;while(n){p.push(n);n=n.parentElement}}" +
+        "var m=function(el,q){return el&&el.nodeType===1&&el.matches&&el.matches(q)};var a=null,b=false;" +
+        "for(var i=0;i<p.length;i++){if(!a&&m(p[i],'a[href]'))a=p[i];if(m(p[i],'a,button,input[type=button],input[type=submit],[role=button]'))b=true}" +
+        // A link reports its address; a button or a link without one reports none; any other tap is reported as bare.
+        "if(a)DebForgeTap.tapped(a.href,true);else DebForgeTap.tapped('',b)},true)}"
 
 /**
  * A plain browser whose downloads land in DebForge's queue. Magnet links
@@ -418,7 +420,7 @@ private fun BrowserPage(tab: BrowserTab, snackbar: SnackbarHostState, onMagnet: 
                             settings.setSupportMultipleWindows(true)
                             settings.javaScriptCanOpenWindowsAutomatically = true
                             addJavascriptInterface(object {
-                                @JavascriptInterface fun tapped(href: String) = viewModel.onLinkTapped(tab, href)
+                                @JavascriptInterface fun tapped(href: String, actionable: Boolean) = viewModel.onLinkTapped(tab, href, actionable)
                             }, "DebForgeTap")
                             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                                 WebViewCompat.addDocumentStartJavaScript(this, LINK_TAP_JS, setOf("*"))

@@ -229,9 +229,9 @@ class BrowserViewModel @Inject constructor(
     val redirects = _redirects.receiveAsFlow()
 
     /** The page script saw a tap on a link to [href]. */
-    fun onLinkTapped(tab: BrowserTab, href: String) {
-        // [href] is empty for a button or a link without an address; either way the tap was on something actionable.
-        tab.lastTap = BrowserTab.Tap(href, android.os.SystemClock.elapsedRealtime(), actionable = true)
+    fun onLinkTapped(tab: BrowserTab, href: String, actionable: Boolean) {
+        // Every tap is reported, so this is always the latest: [href] is empty for a button or a bare area, [actionable] false for a bare one.
+        tab.lastTap = BrowserTab.Tap(href, android.os.SystemClock.elapsedRealtime(), actionable)
     }
 
     /** A script (not a tapped link or the server) is taking the tab to [target]: true to stay put. */
