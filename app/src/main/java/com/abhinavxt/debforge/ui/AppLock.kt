@@ -81,8 +81,14 @@ object AppLockState {
 
     fun lockDestroyed(a: Activity) { if (lock?.get() === a) lock = null }
 
+    /** Intents that act on the app, queued while locked; dropped when the lock screen is dismissed or they go stale. */
+    val waiting = com.abhinavxt.debforge.domain.ExpiringQueue<Intent>()
+
     private fun recents(a: Activity) {
-        if (android.os.Build.VERSION.SDK_INT >= 33) a.setRecentsScreenshotEnabled(enabled != true)
+        val sdk = android.os.Build.VERSION.SDK_INT
+        if (sdk >= 33) a.setRecentsScreenshotEnabled(enabled != true)
+        else if (AppLockRule.needsSecureWindow(sdk, enabled)) a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     /** Also applies an elapsed background timeout, so an intent delivered before onStart (singleTop) waits for the lock. */

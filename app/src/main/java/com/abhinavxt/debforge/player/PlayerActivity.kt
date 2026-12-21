@@ -87,6 +87,13 @@ class PlayerActivity : ComponentActivity() {
 
     /** The video this screen shows ([VideoSession.open]); another token there means it was replaced. */
     private var token = 0L
+    /** Opened while the app was locked: stays paused (nothing heard) until the lock screen lets the user in. */
+    private var playsOnUnlock = false
+
+    private fun playIfUnlocked() {
+        if (!playsOnUnlock || !session.isCurrent(token) || !com.abhinavxt.debforge.ui.AppLockState.isUnlocked()) return
+        session.player?.let { it.playWhenReady = true; playsOnUnlock = false }
+    }
     private val controls get() = session.controls
     private val player get() = session.player
 
@@ -143,7 +150,10 @@ class PlayerActivity : ComponentActivity() {
                 // Fresh start (not a recreate after the process died): pick up where the user left off.
                 restoreSaved = savedInstanceState == null && restoresSavedPosition(start),
                 resumeAtMs = savedInstanceState?.getLong(STATE_POSITION),
-                playWhenReady = savedInstanceState?.getBoolean(STATE_PLAY_WHEN_READY, true) ?: true,
+                playWhenReady = com.abhinavxt.debforge.domain.AppLockRule.mayPlay(
+                    savedInstanceState?.getBoolean(STATE_PLAY_WHEN_READY, true) ?: true,
+                    com.abhinavxt.debforge.ui.AppLockState.isUnlocked(),
+                ).also { playsOnUnlock = !it && savedInstanceState?.getBoolean(STATE_PLAY_WHEN_READY, true) != false },
                 offeredFallback = savedInstanceState?.getBoolean(STATE_OFFERED, false) ?: false,
             )
         }
@@ -521,6 +531,7 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         playerView.onResume()
+        playIfUnlocked()
     }
 
     /**
@@ -537,6 +548,7 @@ class PlayerActivity : ComponentActivity() {
         super.onResume()
         com.abhinavxt.debforge.ui.AppLockState.resumed(this)
         if (session.isCurrent(token)) session.hostResumed(token)
+        playIfUnlocked()
     }
 
     override fun onStop() {

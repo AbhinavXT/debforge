@@ -169,13 +169,13 @@ class MainActivity : ComponentActivity() {
 
     /** Intents that act on the app wait here until it is unlocked, then run in whichever MainActivity is current. */
     private fun enqueue(intent: Intent) {
-        waiting += intent
+        AppLockState.waiting.add(intent, android.os.SystemClock.elapsedRealtime())
         drainIfUnlocked()
     }
 
     private fun drainIfUnlocked() {
         if (!AppLockState.isUnlocked()) return
-        val ready = waiting.toList().also { waiting.clear() }
+        val ready = AppLockState.waiting.drain(android.os.SystemClock.elapsedRealtime())
         for (i in ready) {
             pendingAdds.offerFromIntent(i)
             handleAppAction(i)
@@ -183,11 +183,6 @@ class MainActivity : ComponentActivity() {
             takeOpenVideo(i)
             takePlayRestored(i)
         }
-    }
-
-    companion object {
-        // Process-wide so a recreation (dark mode, language) before unlocking keeps them; lost with the process.
-        private val waiting = mutableListOf<Intent>()
     }
 
     /** "Finished on the service" notification: switch to that service and show its Library (not the exact title: the job's ref is not a title key). */
