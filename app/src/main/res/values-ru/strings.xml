@@ -1468,6 +1468,8 @@
     <string name="yt_pin">Закрепить %1$s вверху</string>
     <string name="yt_unpin">Открепить %1$s</string>
     <string name="yt_channel_filters">Фильтры</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">Трансляции</string>
     <string name="yt_filter_hide_shorts">Скрывать Shorts</string>
     <string name="yt_filter_min">Минимальная длина (минуты)</string>
     <string name="yt_filter_max">Максимальная длина (минуты)</string>

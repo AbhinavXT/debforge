@@ -1297,6 +1297,8 @@
     <string name="yt_pin">将 %1$s 置顶</string>
     <string name="yt_unpin">取消置顶 %1$s</string>
     <string name="yt_channel_filters">筛选</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">直播</string>
     <string name="yt_filter_hide_shorts">隐藏 Shorts</string>
     <string name="yt_filter_min">最短时长（分钟）</string>
     <string name="yt_filter_max">最长时长（分钟）</string>

@@ -6,6 +6,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.toggleableState
+import com.abhinavxt.debforge.domain.ChannelTab
 import com.abhinavxt.debforge.domain.PlaylistVideo
 import com.abhinavxt.debforge.download.youtube.PlaylistVideoStatus
 import android.content.ClipboardManager
@@ -379,6 +380,7 @@ fun YouTubeScreen(
                     ),
                     onLoadMore = viewModel::loadMore,
                     onFilters = viewModel::setFilters,
+                    onChannelTab = viewModel::selectChannelTab,
                     resultsList = viewModel.resultsList,
                     trending = trending,
                     recent = recent,
@@ -446,6 +448,7 @@ internal fun YouTubeContent(
     playlistActions: PlaylistActions = PlaylistActions(),
     onLoadMore: () -> Unit,
     onFilters: (YouTubeFilters) -> Unit = {},
+    onChannelTab: (ChannelTab) -> Unit = {},
     resultsList: LazyListState = rememberLazyListState(),
     trending: List<YouTubeSearchResult> = emptyList(),
     recent: List<String> = emptyList(),
@@ -488,7 +491,7 @@ internal fun YouTubeContent(
         when (state) {
             YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, onAddToQueue, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew, hasChannels, onOpenChannels)
             YouTubeUi.Resolving -> Skeleton()
-            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, recent, onRemoveRecent, onClearRecent, resultsList, onDownloadResult, onAddToQueue, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
+            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, onChannelTab, recent, onRemoveRecent, onClearRecent, resultsList, onDownloadResult, onAddToQueue, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
             is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview)
             is YouTubeUi.Playlist -> PlaylistState(state, onReset, playlistActions, onChannel)
             is YouTubeUi.Error -> MessageState(
@@ -608,6 +611,7 @@ private fun ResultsState(
     onChannel: (String, String) -> Unit,
     onLoadMore: () -> Unit,
     onFilters: (YouTubeFilters) -> Unit,
+    onChannelTab: (ChannelTab) -> Unit,
     recent: List<String>,
     onRemoveRecent: (String) -> Unit,
     onClearRecent: () -> Unit,
@@ -645,7 +649,8 @@ private fun ResultsState(
     // Rows hold `cols` results, so a new column count moves every result to another row: keep the first visible result in view.
     val showFilters = r.channelUrl == null
     val chipFocus = remember { FocusRequester() }
-    val headers = 1 + (if (r.channelUrl != null || showFilters) 1 else 0) + (if (r.items.isEmpty() && !r.loadingMore) 1 else 0)
+    val tabFocus = remember { FocusRequester() }
+    val headers = 1 + (if (r.channelUrl != null || showFilters) 1 else 0) + (if (r.tabs.isNotEmpty()) 1 else 0) + (if (r.items.isEmpty() && !r.loadingMore) 1 else 0)
     val firstRow = remember { FocusRequester() }
     var lastCols by rememberSaveable { mutableIntStateOf(cols) }
     val anchor = remember { intArrayOf(-1) }
@@ -678,13 +683,29 @@ private fun ResultsState(
                     Text(r.query, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
                     if (following && canonical != null) TextButton(onClick = { onEditFilters(canonical) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_channel_filters)) }
                     val btnMod = Modifier.heightIn(min = 48.dp).focusRequester(followFocus)
-                        .focusProperties { down = if (r.items.isEmpty()) FocusRequester.Default else firstRow }
+                        .focusProperties { down = if (r.tabs.isNotEmpty()) tabFocus else if (r.items.isEmpty()) FocusRequester.Default else firstRow }
                     val label: @Composable () -> Unit = {
                         if (followBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         else Text(stringResource(if (following) R.string.yt_following else R.string.yt_follow))
                     }
                     if (following) OutlinedButton(onClick = { onToggleFollow(channelUrl) }, enabled = !followBusy, modifier = btnMod, content = { label() })
                     else Button(onClick = { onToggleFollow(channelUrl) }, enabled = !followBusy, modifier = btnMod, content = { label() })
+                }
+            }
+        }
+        if (r.channelUrl != null && r.tabs.isNotEmpty()) {
+            item {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    r.tabs.forEachIndexed { i, tab ->
+                        FilterChip(
+                            selected = tab == r.tab,
+                            onClick = { onChannelTab(tab) },
+                            label = { Text(stringResource(channelTabLabel(tab))) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                                .then(if (tab == r.tab) Modifier.focusRequester(tabFocus) else Modifier)
+                                .focusProperties { down = if (r.items.isEmpty()) FocusRequester.Default else firstRow },
+                        )
+                    }
                 }
             }
         }
@@ -705,6 +726,13 @@ private fun ResultsState(
         if (r.loadingMore) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
     }
     }
+}
+
+private fun channelTabLabel(t: ChannelTab) = when (t) {
+    ChannelTab.VIDEOS -> R.string.yt_type_videos
+    ChannelTab.SHORTS -> R.string.yt_tab_shorts
+    ChannelTab.LIVE -> R.string.yt_tab_live
+    ChannelTab.PLAYLISTS -> R.string.yt_type_playlists
 }
 
 /** How many result cards fit side by side in [width]: at least one, each at least 320dp wide. */

@@ -1354,6 +1354,8 @@
     <string name="yt_pin">%1$s kanalını üste sabitle</string>
     <string name="yt_unpin">%1$s sabitlemesini kaldır</string>
     <string name="yt_channel_filters">Filtreler</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">Canlı</string>
     <string name="yt_filter_hide_shorts">Shorts videolarını gizle</string>
     <string name="yt_filter_min">En kısa (dakika)</string>
     <string name="yt_filter_max">En uzun (dakika)</string>

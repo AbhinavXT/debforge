@@ -1354,6 +1354,8 @@
     <string name="yt_pin">%1$s শীর্ষে পিন করুন</string>
     <string name="yt_unpin">%1$s আনপিন করুন</string>
     <string name="yt_channel_filters">ফিল্টার</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">লাইভ</string>
     <string name="yt_filter_hide_shorts">Shorts লুকান</string>
     <string name="yt_filter_min">সবচেয়ে ছোট (মিনিট)</string>
     <string name="yt_filter_max">সবচেয়ে দীর্ঘ (মিনিট)</string>

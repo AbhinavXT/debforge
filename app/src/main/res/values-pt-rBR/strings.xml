@@ -1411,6 +1411,8 @@
     <string name="yt_pin">Fixar %1$s no topo</string>
     <string name="yt_unpin">Desafixar %1$s</string>
     <string name="yt_channel_filters">Filtros</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">Ao vivo</string>
     <string name="yt_filter_hide_shorts">Ocultar Shorts</string>
     <string name="yt_filter_min">Mais curto (minutos)</string>
     <string name="yt_filter_max">Mais longo (minutos)</string>

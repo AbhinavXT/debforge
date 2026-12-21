@@ -1354,6 +1354,8 @@
     <string name="yt_pin">%1$s ని పైన పిన్ చేయి</string>
     <string name="yt_unpin">%1$s పిన్ తీసివేయి</string>
     <string name="yt_channel_filters">ఫిల్టర్లు</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">లైవ్</string>
     <string name="yt_filter_hide_shorts">Shorts దాచు</string>
     <string name="yt_filter_min">తక్కువ నిడివి (నిమిషాలు)</string>
     <string name="yt_filter_max">ఎక్కువ నిడివి (నిమిషాలు)</string>

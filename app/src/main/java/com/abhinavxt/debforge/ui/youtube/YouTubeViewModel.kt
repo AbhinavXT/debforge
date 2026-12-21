@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flowOn
 import com.abhinavxt.debforge.domain.ChannelSort
+import com.abhinavxt.debforge.domain.ChannelTab
 import com.abhinavxt.debforge.domain.sortedFor
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -87,6 +88,9 @@ sealed interface YouTubeUi {
         val moreFailed: Boolean = false,
         /** The filters this search ran with; a channel's videos have none. */
         val filters: YouTubeFilters = YouTubeFilters(),
+        /** A channel page's tabs (empty: unknown or only one, no chips) and the one shown. */
+        val tabs: List<ChannelTab> = emptyList(),
+        val tab: ChannelTab = ChannelTab.VIDEOS,
     ) : YouTubeUi
     /**
      * A playlist page. [items] are the loaded rows, [total] the playlist's size (-1 unknown), [selected] row urls,
@@ -341,7 +345,9 @@ class YouTubeViewModel @Inject constructor(
     private val previewBack = ArrayDeque<Pair<YouTubeUi.Preview, String>>()
 
     /** An open channel list: [back] is the screen it was opened from (null: the empty screen). */
-    private class ChannelNav(val name: String, val url: String, val back: Back?, val origin: String? = null)
+    private class ChannelNav(val name: String, val url: String, val back: Back?, val origin: String? = null,
+        /** The tabs left behind (rows and next page) and their scroll positions, so returning to one does not reload it. */
+        val cache: ChannelTabCache<YouTubeSearchResult, Page> = ChannelTabCache(), val lists: MutableMap<ChannelTab, LazyListState> = HashMap())
     /** A screen to return to: its state, the field and saved link that went with it, and the results a preview came from. */
     private class Back(val ui: YouTubeUi, val input: String, val link: String?, val fromResults: YouTubeUi.Results?, val channel: ChannelNav?, val next: Page?, val list: LazyListState,
         /** The "Up next" previews that were behind a preview when a channel was opened from it. */
@@ -448,10 +454,10 @@ class YouTubeViewModel @Inject constructor(
         _ui.value = r.copy(loadingMore = true, moreFailed = false)
         moreJob = viewModelScope.launch {
             try {
-                val more = if (channelUrl != null) resolver.channelMore(channelUrl, page) else resolver.searchMore(r.query, page, r.filters)
+                val more = if (channelUrl != null) resolver.channelTabMore(channelUrl, r.tab, page) else resolver.searchMore(r.query, page, r.filters)
                 nextPage = more.next
                 _ui.update { cur ->
-                    if (cur !is YouTubeUi.Results || cur.query != r.query || cur.channelUrl != channelUrl || cur.filters != r.filters) cur
+                    if (cur !is YouTubeUi.Results || cur.query != r.query || cur.channelUrl != channelUrl || cur.tab != r.tab || cur.filters != r.filters) cur
                     else { val seen = cur.items.mapTo(HashSet()) { it.url }; cur.copy(items = cur.items + more.items.filter { it.url !in seen }, loadingMore = false) }
                 }
             } catch (e: CancellationException) {
@@ -589,7 +595,7 @@ class YouTubeViewModel @Inject constructor(
         val cur = _ui.value
         if (cur is YouTubeUi.Playlist && cur.progress != null) return false
         if (cur is YouTubeUi.Results && cur.channelUrl == url) { // already there: Back should still return to the tab it was opened from
-            channel = channel?.let { ChannelNav(it.name, it.url, it.back, origin) }
+            channel = channel?.let { ChannelNav(it.name, it.url, it.back, origin, it.cache, it.lists) }
             return true
         }
         job?.cancel()
@@ -616,15 +622,50 @@ class YouTubeViewModel @Inject constructor(
         _ui.value = YouTubeUi.Resolving
         job = viewModelScope.launch {
             _ui.value = try {
-                val page = resolver.channelVideos(nav.url)
+                val tabs = orderedChannelTabs(runCatching { resolver.channelTabs(nav.url) }.getOrElse { if (it is CancellationException) throw it else emptySet() })
+                val start = startChannelTab(tabs)
+                val page = resolver.channelTab(nav.url, start)
                 nextPage = page.next
                 resolveCanonical(nav.url)
-                YouTubeUi.Results(nav.name, page.items, channelUrl = nav.url)
+                YouTubeUi.Results(nav.name, page.items, channelUrl = nav.url, tabs = tabs.takeIf { it.size > 1 }.orEmpty(), tab = start)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 ensureActive() // a cancelled job must not overwrite the state Back just set
                 YouTubeUi.Error(errorKind(e), search = true, channel = true)
+            }
+        }
+    }
+
+    /** Shows another tab of the open channel page: a tab left earlier comes back from memory, with its scroll position. */
+    fun selectChannelTab(tab: ChannelTab) {
+        val nav = channel ?: return
+        val cur = _ui.value as? YouTubeUi.Results ?: return
+        if (cur.channelUrl != nav.url || !shouldSwitchChannelTab(cur.tab, tab, cur.tabs, cur.items.isEmpty() && !cur.loadingMore, cur.loadingMore && cur.items.isEmpty())) return
+        job?.cancel()
+        moreJob?.cancel()
+        if (!(cur.items.isEmpty() && cur.moreFailed)) nav.cache.save(cur.tab, cur.items, nextPage)
+        nav.lists[cur.tab] = resultsList
+        val hit = nav.cache.get(tab)
+        if (hit != null) {
+            resultsList = nav.lists.getOrPut(tab) { LazyListState() }
+            nextPage = hit.next
+            _ui.value = cur.copy(items = hit.items, tab = tab, loadingMore = false, moreFailed = false)
+            return
+        }
+        resultsList = LazyListState().also { nav.lists[tab] = it }
+        nextPage = null
+        _ui.value = cur.copy(items = emptyList(), tab = tab, loadingMore = true, moreFailed = false)
+        job = viewModelScope.launch {
+            try {
+                val page = resolver.channelTab(nav.url, tab)
+                nextPage = page.next
+                _ui.update { if (it is YouTubeUi.Results && it.channelUrl == nav.url && it.tab == tab) it.copy(items = page.items, loadingMore = false) else it }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                _ui.update { if (it is YouTubeUi.Results && it.channelUrl == nav.url && it.tab == tab) it.copy(loadingMore = false, moreFailed = true) else it }
             }
         }
     }

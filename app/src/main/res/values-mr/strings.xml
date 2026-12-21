@@ -1354,6 +1354,8 @@
     <string name="yt_pin">%1$s वर पिन करा</string>
     <string name="yt_unpin">%1$s अनपिन करा</string>
     <string name="yt_channel_filters">फिल्टर</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">लाइव्ह</string>
     <string name="yt_filter_hide_shorts">Shorts लपवा</string>
     <string name="yt_filter_min">सर्वात लहान (मिनिटे)</string>
     <string name="yt_filter_max">सर्वात मोठा (मिनिटे)</string>

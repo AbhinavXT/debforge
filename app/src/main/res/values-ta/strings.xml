@@ -1354,6 +1354,8 @@
     <string name="yt_pin">%1$s ஐ மேலே பின் செய்</string>
     <string name="yt_unpin">%1$s பின்னை நீக்கு</string>
     <string name="yt_channel_filters">வடிகட்டிகள்</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">நேரலை</string>
     <string name="yt_filter_hide_shorts">Shorts-ஐ மறை</string>
     <string name="yt_filter_min">குறைந்தபட்ச நீளம் (நிமிடங்கள்)</string>
     <string name="yt_filter_max">அதிகபட்ச நீளம் (நிமிடங்கள்)</string>

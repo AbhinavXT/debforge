@@ -1354,6 +1354,8 @@
     <string name="yt_pin">%1$s oben anheften</string>
     <string name="yt_unpin">%1$s lösen</string>
     <string name="yt_channel_filters">Filter</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">Live</string>
     <string name="yt_filter_hide_shorts">Shorts ausblenden</string>
     <string name="yt_filter_min">Kürzeste (Minuten)</string>
     <string name="yt_filter_max">Längste (Minuten)</string>

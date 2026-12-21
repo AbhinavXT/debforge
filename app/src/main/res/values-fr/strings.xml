@@ -1411,6 +1411,8 @@
     <string name="yt_pin">Épingler %1$s en haut</string>
     <string name="yt_unpin">Désépingler %1$s</string>
     <string name="yt_channel_filters">Filtres</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">En direct</string>
     <string name="yt_filter_hide_shorts">Masquer les Shorts</string>
     <string name="yt_filter_min">Durée minimale (minutes)</string>
     <string name="yt_filter_max">Durée maximale (minutes)</string>

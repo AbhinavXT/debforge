@@ -1297,6 +1297,8 @@
     <string name="yt_pin">Sematkan %1$s di atas</string>
     <string name="yt_unpin">Lepas sematan %1$s</string>
     <string name="yt_channel_filters">Filter</string>
+    <string name="yt_tab_shorts">Shorts</string>
+    <string name="yt_tab_live">Langsung</string>
     <string name="yt_filter_hide_shorts">Sembunyikan Shorts</string>
     <string name="yt_filter_min">Terpendek (menit)</string>
     <string name="yt_filter_max">Terpanjang (menit)</string>
