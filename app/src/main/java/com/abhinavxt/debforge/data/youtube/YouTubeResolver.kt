@@ -3,7 +3,11 @@ package com.abhinavxt.debforge.data.youtube
 import android.util.Log
 import com.abhinavxt.debforge.data.net.BlockingCalls
 import com.abhinavxt.debforge.di.ApiHttpClient
+import com.abhinavxt.debforge.domain.ChannelTab
 import com.abhinavxt.debforge.domain.Container
+import com.abhinavxt.debforge.domain.PlaylistVideo
+import com.abhinavxt.debforge.domain.isMixListId
+import com.abhinavxt.debforge.domain.isUnavailablePlaylistItem
 import com.abhinavxt.debforge.domain.MkvChapters
 import com.abhinavxt.debforge.domain.descriptionChapters
 import com.abhinavxt.debforge.domain.StreamKind
@@ -156,6 +160,9 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
         )
     }
 
+    /** One page of a playlist: [total] is the playlist's video count, -1 when unknown. */
+    class PlaylistPage(val title: String, val listId: String, val total: Long, val isMix: Boolean, val items: List<PlaylistVideo>, val next: Page?)
+
     /** One page of search results and the extractor's cursor for the next, null at the end. */
     class SearchPage(val items: List<YouTubeSearchResult>, val next: Page?)
 
@@ -233,23 +240,62 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
         searchResults(KioskInfo.getInfo(kiosk).relatedItems).take(30)
     }
 
-    // shortcut: handlers are kept for the process lifetime, one per visited channel; evict if that ever matters
-    private val channelTabs = ConcurrentHashMap<String, ListLinkHandler>()
+    // shortcut: handlers are kept for the process lifetime, one set per visited channel; evict if that ever matters
+    private val channelHandlers = ConcurrentHashMap<String, Map<ChannelTab, ListLinkHandler>>()
 
-    private fun videosTab(channelUrl: String) = channelTabs.getOrPut(channelUrl) {
-        ChannelInfo.getInfo(ServiceList.YouTube, channelUrl).tabs.firstOrNull { ChannelTabs.VIDEOS in it.contentFilters }
-            ?: throw YouTubeException.Unavailable("Channel has no videos")
+    private fun tabFilter(tab: ChannelTab) = when (tab) {
+        ChannelTab.VIDEOS -> ChannelTabs.VIDEOS
+        ChannelTab.SHORTS -> ChannelTabs.SHORTS
+        ChannelTab.LIVE -> ChannelTabs.LIVESTREAMS
+        ChannelTab.PLAYLISTS -> ChannelTabs.PLAYLISTS
     }
 
-    suspend fun channelVideos(channelUrl: String): SearchPage = withContext(Dispatchers.IO) {
+    private fun tabHandlers(channelUrl: String): Map<ChannelTab, ListLinkHandler> = channelHandlers.getOrPut(channelUrl) {
+        val tabs = ChannelInfo.getInfo(ServiceList.YouTube, channelUrl).tabs
+        ChannelTab.values().mapNotNull { tab -> tabs.firstOrNull { tabFilter(tab) in it.contentFilters }?.let { tab to it } }.toMap()
+    }
+
+    private fun tabHandler(channelUrl: String, tab: ChannelTab) = tabHandlers(channelUrl)[tab]
+        ?: throw YouTubeException.Unavailable(if (tab == ChannelTab.VIDEOS) "Channel has no videos" else "Channel has no such tab")
+
+    /** The tabs this channel has, among those the app lists. */
+    suspend fun channelTabs(url: String): Set<ChannelTab> = withContext(Dispatchers.IO) {
         try {
             init
-            val info = ChannelTabInfo.getInfo(ServiceList.YouTube, videosTab(channelUrl))
-            SearchPage(searchResults(info.relatedItems), info.nextPage)
+            tabHandlers(url).keys
         } catch (e: Exception) {
             throw map(e)
         }
     }
+
+    suspend fun channelTab(url: String, tab: ChannelTab): SearchPage = withContext(Dispatchers.IO) {
+        try {
+            init
+            val info = ChannelTabInfo.getInfo(ServiceList.YouTube, tabHandler(url, tab))
+            SearchPage(tabItems(tab, info.relatedItems), info.nextPage)
+        } catch (e: Exception) {
+            throw map(e)
+        }
+    }
+
+    suspend fun channelTabMore(url: String, tab: ChannelTab, page: Page): SearchPage = withContext(Dispatchers.IO) {
+        try {
+            init
+            val more = ChannelTabInfo.getMoreItems(ServiceList.YouTube, tabHandler(url, tab), page)
+            SearchPage(tabItems(tab, more.items), more.nextPage)
+        } catch (e: Exception) {
+            throw map(e)
+        }
+    }
+
+    private fun tabItems(tab: ChannelTab, items: List<InfoItem>) =
+        if (tab == ChannelTab.PLAYLISTS) {
+            items.filterIsInstance<PlaylistInfoItem>().map {
+                YouTubeSearchResult(it.url, it.name.decoded(), it.uploaderName, 0, it.thumbnails.maxByOrNull { t -> t.height }?.url, kind = ResultKind.PLAYLIST)
+            }.distinctBy { it.url }
+        } else searchResults(items)
+
+    suspend fun channelVideos(channelUrl: String): SearchPage = channelTab(channelUrl, ChannelTab.VIDEOS)
 
     /** A channel as followed: its canonical url (by channel id), name and picture. */
     class ChannelRef(val url: String, val title: String, val artworkUrl: String?)
@@ -317,40 +363,56 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
         }
     }
 
-    suspend fun channelMore(channelUrl: String, page: Page): SearchPage = withContext(Dispatchers.IO) {
+    suspend fun channelMore(channelUrl: String, page: Page): SearchPage = channelTabMore(channelUrl, ChannelTab.VIDEOS, page)
+
+    private fun playlistVideos(items: List<InfoItem>, startIndex: Int): List<PlaylistVideo> =
+        items.filterIsInstance<StreamInfoItem>().mapIndexed { i, it ->
+            val thumb = it.thumbnails.maxByOrNull { t -> t.height }?.url
+            PlaylistVideo(
+                startIndex + i,
+                YouTubeSearchResult(it.url, it.name.decoded(), it.uploaderName, it.duration, thumb, it.uploaderUrl),
+                isUnavailablePlaylistItem(it.name.orEmpty(), it.duration, thumb),
+            )
+        }
+
+    /** The first page of a playlist (the whole list is read by following [PlaylistPage.next] with [playlistMore]). */
+    suspend fun playlistFirst(url: String): PlaylistPage = withContext(Dispatchers.IO) {
         try {
             init
-            val more = ChannelTabInfo.getMoreItems(ServiceList.YouTube, videosTab(channelUrl), page)
-            SearchPage(searchResults(more.items), more.nextPage)
+            val listUrl = YouTubeLinks.playlistUrl(url) ?: throw YouTubeException.Unavailable("Not a YouTube playlist link")
+            val listId = listUrl.substringAfter("list=")
+            val info = PlaylistInfo.getInfo(listUrl)
+            PlaylistPage(info.name.decoded(), listId, info.streamCount, isMixListId(listId), playlistVideos(info.relatedItems, 1), info.nextPage)
         } catch (e: Exception) {
             throw map(e)
         }
     }
 
-    suspend fun playlist(url: String): YouTubePlaylist = withContext(Dispatchers.IO) {
+    /** The page after [page]; [startIndex] is the 1-based playlist index of its first item. */
+    suspend fun playlistMore(listUrl: String, page: Page, startIndex: Int): PlaylistPage = withContext(Dispatchers.IO) {
         try {
             init
-            val listUrl = YouTubeLinks.playlistUrl(url) ?: throw YouTubeException.Unavailable("Not a YouTube playlist link")
-            val info = PlaylistInfo.getInfo(listUrl)
-            val items = info.relatedItems.filterIsInstance<StreamInfoItem>().toMutableList()
-            var page = info.nextPage
-            // shortcut: first 200 videos of a playlist, raise or page lazily when users ask
-            while (page != null && items.size < 200) {
-                // A later page failing, or coming back empty, keeps what already loaded.
-                val more = try { PlaylistInfo.getMoreItems(ServiceList.YouTube, listUrl, page) } catch (e: Exception) { break }
-                if (more.items.isEmpty()) break
-                items += more.items.filterIsInstance<StreamInfoItem>()
-                page = more.nextPage
-            }
-            YouTubePlaylist(
-                info.name.decoded(),
-                items.take(200).map {
-                    YouTubeSearchResult(it.url, it.name.decoded(), it.uploaderName, it.duration, it.thumbnails.maxByOrNull { t -> t.height }?.url, it.uploaderUrl)
-                }.distinctBy { it.url }, // rows are keyed by url; a repeat would crash the list
-            )
+            val link = YouTubeLinks.playlistUrl(listUrl) ?: throw YouTubeException.Unavailable("Not a YouTube playlist link")
+            val listId = link.substringAfter("list=")
+            val more = PlaylistInfo.getMoreItems(ServiceList.YouTube, link, page)
+            PlaylistPage("", listId, -1, isMixListId(listId), playlistVideos(more.items, startIndex), more.nextPage)
         } catch (e: Exception) {
             throw map(e)
         }
+    }
+
+    /** Kept for callers of the old API: the first 200 videos, without placeholders' numbering. */
+    suspend fun playlist(url: String): YouTubePlaylist {
+        var page = playlistFirst(url)
+        val title = page.title
+        val items = page.items.toMutableList()
+        while (page.next != null && items.size < 200) {
+            // A later page failing, or coming back empty, keeps what already loaded.
+            page = try { playlistMore(url, page.next!!, items.last().index + 1) } catch (e: CancellationException) { throw e } catch (e: Exception) { break }
+            if (page.items.isEmpty()) break
+            items += page.items
+        }
+        return YouTubePlaylist(title, items.take(200).map { it.result }.distinctBy { it.url }) // rows are keyed by url; a repeat would crash the list
     }
 
     private fun map(e: Exception): YouTubeException {

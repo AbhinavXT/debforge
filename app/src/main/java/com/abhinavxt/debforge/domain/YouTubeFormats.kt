@@ -113,6 +113,22 @@ data class YouTubeSearchResult(
     val uploadedAt: java.time.Instant? = null,
 )
 
+/** The tabs of a channel page that the app can list. */
+enum class ChannelTab { VIDEOS, SHORTS, LIVE, PLAYLISTS }
+
+/** One row of a playlist. [index] is its 1-based position in the playlist, counted before duplicates were dropped. */
+data class PlaylistVideo(val index: Int, val result: YouTubeSearchResult, val unavailable: Boolean)
+
+/** YouTube lists private and deleted videos with these placeholder titles (the extractor does not translate them). */
+private val UNAVAILABLE_TITLES = setOf("[private video]", "[deleted video]")
+
+/** A private or deleted playlist entry: a placeholder title, or neither a duration nor a thumbnail. */
+fun isUnavailablePlaylistItem(title: String, durationSec: Long, thumbnailUrl: String?): Boolean =
+    title.trim().lowercase() in UNAVAILABLE_TITLES || (durationSec <= 0 && thumbnailUrl.isNullOrBlank())
+
+/** A YouTube Mix (auto-generated, endless) has a list id starting with "RD". */
+fun isMixListId(listId: String): Boolean = listId.startsWith("RD")
+
 /** A playlist's videos (first 200); each [YouTubeSearchResult.url] goes through the normal link path. */
 data class YouTubePlaylist(val title: String, val items: List<YouTubeSearchResult>)
 
