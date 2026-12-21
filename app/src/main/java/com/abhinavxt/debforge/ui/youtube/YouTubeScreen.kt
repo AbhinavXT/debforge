@@ -852,6 +852,7 @@ class PlaylistActions(
     val onDownload: () -> Unit = {}, val onCancelBatch: () -> Unit = {},
 )
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun PlaylistState(
     p: YouTubeUi.Playlist,
@@ -938,17 +939,17 @@ private fun PlaylistState(
                                 modifier = Modifier.heightIn(min = 48.dp).then(if (i == 0) Modifier.focusRequester(firstFocus) else Modifier),
                             )
                         }
-                        SwitchRow(stringResource(R.string.yt_audio_only), p.audioOnly, !busy, a.onAudioOnly, Modifier.focusRequester(audioFocus))
                     }
                 }
+                item { SwitchRow(stringResource(R.string.yt_audio_only), p.audioOnly, !busy, a.onAudioOnly, Modifier.fillMaxWidth().focusRequester(audioFocus)) }
                 if (!p.isMix) item { SwitchRow(stringResource(R.string.yt_playlist_folder), p.toFolder, !busy, a.onFolder, Modifier.fillMaxWidth()) }
                 item {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         TextButton(onClick = { a.onSelectAll(true) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_all)) }
                         TextButton(onClick = { a.onSelectAll(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_none)) }
                         TextButton(onClick = a.onInvert, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_invert)) }
-                        TextButton(onClick = a.onBetween, enabled = !busy && p.selected.size >= 2, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_between)) }
-                        if (p.hasMore && !p.isMix && !p.loadingAll) TextButton(onClick = a.onLoadAll, enabled = !busy && !p.loadingMore, modifier = Modifier.heightIn(min = 48.dp).focusRequester(loadAllFocus)) { Text(stringResource(R.string.yt_load_all)) }
+                        TextButton(onClick = a.onBetween, enabled = !busy && p.selected.size >= 2, modifier = Modifier.heightIn(min = 48.dp).focusProperties { if (!(p.hasMore && !p.isMix && !p.loadingAll)) right = FocusRequester.Cancel }) { Text(stringResource(R.string.yt_select_between)) }
+                        if (p.hasMore && !p.isMix && !p.loadingAll) TextButton(onClick = a.onLoadAll, enabled = !busy && !p.loadingMore, modifier = Modifier.heightIn(min = 48.dp).focusRequester(loadAllFocus).focusProperties { right = FocusRequester.Cancel }) { Text(stringResource(R.string.yt_load_all)) }
                     }
                 }
                 if (p.loadingAll) item {
@@ -1031,7 +1032,7 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChang
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
