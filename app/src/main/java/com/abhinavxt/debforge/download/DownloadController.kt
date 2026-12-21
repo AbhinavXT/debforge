@@ -195,7 +195,7 @@ class DownloadController @Inject constructor(
             RetryPlan.NEEDS_STORAGE -> return false
             RetryPlan.REPAIR -> if (entity != null) {
                 enqueueLock.withLock {
-                    val sub = if (settingsStore.organizeLibraryFlow.first()) libraryFolderFor(entity.filename, isYouTubeSubtitleId(entity.id)) else ""
+                    val sub = repairSubfolder(entity.finalFilePath, root) ?: if (settingsStore.organizeLibraryFlow.first()) libraryFolderFor(entity.filename, isYouTubeSubtitleId(entity.id)) else ""
                     val finalPath = uniquePath(root, sub, sanitizeFilename(entity.filename))
                     chunkDao.deleteForDownload(id)
                     downloadDao.repathAndRequeue(id, DownloadFiles.partPathFor(finalPath), finalPath)
@@ -280,6 +280,20 @@ internal fun downloadPathIn(root: String, sub: String, fileName: String): String
     } else {
         File(if (sub.isEmpty()) File(root) else File(root, sub), fileName).absolutePath
     }
+}
+
+/** The folder under [root] that [oldFinalPath] sat in (plain or picked-folder paths), or null when it was not under [root]. */
+internal fun repairSubfolder(oldFinalPath: String?, root: String): String? {
+    if (oldFinalPath.isNullOrBlank() || root.isBlank()) return null
+    if (SafPaths.isTreeUri(root)) {
+        val parsed = SafPaths.parse(oldFinalPath) ?: return null
+        if (parsed.treeUri != root) return null
+        return parsed.dirs.joinToString("/").takeIf { it.isNotEmpty() }
+    }
+    val base = root.trimEnd('/') + "/"
+    val parent = oldFinalPath.substringBeforeLast('/', "")
+    if (!(parent + "/").startsWith(base) || parent.length + 1 <= base.length) return null
+    return (parent + "/").removePrefix(base).trim('/').takeIf { it.isNotEmpty() }
 }
 
 internal enum class RetryPlan { KEEP, REPAIR, NEEDS_STORAGE }

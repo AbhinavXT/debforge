@@ -126,8 +126,8 @@ private val UNAVAILABLE_TITLES = setOf("[private video]", "[deleted video]")
 fun isUnavailablePlaylistItem(title: String, durationSec: Long, thumbnailUrl: String?): Boolean =
     title.trim().lowercase() in UNAVAILABLE_TITLES || (durationSec <= 0 && thumbnailUrl.isNullOrBlank())
 
-/** A YouTube Mix (auto-generated, endless) has a list id starting with "RD". */
-fun isMixListId(listId: String): Boolean = listId.startsWith("RD")
+/** A YouTube Mix (auto-generated, endless) has a list id starting with "RD" (not "RDCLAK", which are music albums). */
+fun isMixListId(listId: String): Boolean = listId.startsWith("RD") && !listId.startsWith("RDCLAK") // RDCLAK: YouTube Music albums, finite
 
 /** A playlist's videos (first 200); each [YouTubeSearchResult.url] goes through the normal link path. */
 data class YouTubePlaylist(val title: String, val items: List<YouTubeSearchResult>)

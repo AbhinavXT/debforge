@@ -147,4 +147,18 @@ class YouTubeLinksTest {
         assertNull(YouTubeLinks.videoId("aqz-KE-bpKQ"))
         assertEquals("aqz-KE-bpKQ", YouTubeLinks.videoId(YouTubeLinks.watchUrl("aqz-KE-bpKQ")))
     }
+
+    @Test fun mixesFetchThroughAWatchUrl() {
+        assertEquals("https://www.youtube.com/watch?v=aqz-KE-bpKQ&list=RDaqz-KE-bpKQ", YouTubeLinks.playlistFetchUrl("https://www.youtube.com/playlist?list=RDaqz-KE-bpKQ"))
+        assertEquals("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDMM", YouTubeLinks.playlistFetchUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDMM&index=2"))
+        assertEquals("https://www.youtube.com/playlist?list=RDMM", YouTubeLinks.playlistFetchUrl("https://www.youtube.com/playlist?list=RDMM"))
+        assertEquals("https://www.youtube.com/playlist?list=PLabc123", YouTubeLinks.playlistFetchUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc123"))
+        assertNull(YouTubeLinks.playlistFetchUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+    }
+
+    @Test fun musicAlbumListsAreNotMixes() {
+        assertTrue(com.abhinavxt.debforge.domain.isMixListId("RDMM"))
+        assertFalse(com.abhinavxt.debforge.domain.isMixListId("RDCLAK5uy_abc"))
+        assertFalse(com.abhinavxt.debforge.domain.isMixListId("PLabc"))
+    }
 }

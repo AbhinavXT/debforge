@@ -366,7 +366,7 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
     suspend fun channelMore(channelUrl: String, page: Page): SearchPage = channelTabMore(channelUrl, ChannelTab.VIDEOS, page)
 
     private fun playlistVideos(items: List<InfoItem>, startIndex: Int): List<PlaylistVideo> =
-        items.filterIsInstance<StreamInfoItem>().mapIndexed { i, it ->
+        items.mapIndexedNotNull { i, item -> (item as? StreamInfoItem)?.let { i to it } }.map { (i, it) -> // index counts every item, so a non-stream one does not shift numbering
             val thumb = it.thumbnails.maxByOrNull { t -> t.height }?.url
             PlaylistVideo(
                 startIndex + i,
@@ -379,8 +379,8 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
     suspend fun playlistFirst(url: String): PlaylistPage = withContext(Dispatchers.IO) {
         try {
             init
-            val listUrl = YouTubeLinks.playlistUrl(url) ?: throw YouTubeException.Unavailable("Not a YouTube playlist link")
-            val listId = listUrl.substringAfter("list=")
+            val listUrl = YouTubeLinks.playlistFetchUrl(url) ?: throw YouTubeException.Unavailable("Not a YouTube playlist link")
+            val listId = YouTubeLinks.playlistUrl(url)!!.substringAfter("list=")
             val info = PlaylistInfo.getInfo(listUrl)
             PlaylistPage(info.name.decoded(), listId, info.streamCount, isMixListId(listId), playlistVideos(info.relatedItems, 1), info.nextPage)
         } catch (e: Exception) {
@@ -392,8 +392,8 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
     suspend fun playlistMore(listUrl: String, page: Page, startIndex: Int): PlaylistPage = withContext(Dispatchers.IO) {
         try {
             init
-            val link = YouTubeLinks.playlistUrl(listUrl) ?: throw YouTubeException.Unavailable("Not a YouTube playlist link")
-            val listId = link.substringAfter("list=")
+            val link = YouTubeLinks.playlistFetchUrl(listUrl) ?: throw YouTubeException.Unavailable("Not a YouTube playlist link")
+            val listId = YouTubeLinks.playlistUrl(listUrl)!!.substringAfter("list=")
             val more = PlaylistInfo.getMoreItems(ServiceList.YouTube, link, page)
             PlaylistPage("", listId, -1, isMixListId(listId), playlistVideos(more.items, startIndex), more.nextPage)
         } catch (e: Exception) {

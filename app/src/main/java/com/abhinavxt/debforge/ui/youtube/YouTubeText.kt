@@ -83,7 +83,7 @@ fun playlistNumberWidth(total: Long, loaded: Int): Int = maxOf(total, loaded.toL
 /** A folder name for a playlist: file-name characters stripped, no trailing dots, about 100 bytes, "Playlist <id>" when blank. */
 fun playlistFolderName(title: String, listId: String): String {
     val clean = truncateUtf8(title.replace(Regex("[/\\\\:*?\"<>|\\p{Cntrl}]"), "").replace(Regex("\\s+"), " ").trim(), 100)
-        .trim().trimEnd('.').trim()
+        .trim().trim('.', ' ')
     return clean.ifBlank { "Playlist $listId" }
 }
 

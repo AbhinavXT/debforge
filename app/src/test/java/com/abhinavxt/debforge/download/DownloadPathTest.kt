@@ -1,6 +1,7 @@
 package com.abhinavxt.debforge.download
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -44,5 +45,20 @@ class BrokenTargetTest {
             "/storage/emulated/0/Download/a.mkv", "/data/user/0/com.abhinavxt.debforge/files/a.mkv", "/sdcard/Movies/a.mkv",
             "content://com.android.externalstorage.documents/tree/primary%3AMovies/a.mkv", "saf:/x/a.mkv",
         ).forEach { assertEquals(it, false, isBrokenTarget(it)) }
+    }
+
+    @Test fun repairKeepsPlaylistFolderUnderRoot() {
+        assertEquals("YouTube/My List", repairSubfolder("/storage/emulated/0/Download/YouTube/My List/a.mkv", "/storage/emulated/0/Download"))
+        assertNull(repairSubfolder("/storage/emulated/0/Download/a.mkv", "/storage/emulated/0/Download/"))
+        assertNull(repairSubfolder("/Movies/x/a.mkv", "/storage/emulated/0/Download"))
+        assertNull(repairSubfolder("/storage/emulated/0/Downloads2/x/a.mkv", "/storage/emulated/0/Download"))
+        assertNull(repairSubfolder(null, "/r"))
+    }
+
+    @Test fun repairKeepsPlaylistFolderInPickedTree() {
+        val tree = "content://com.android.externalstorage.documents/tree/primary%3AMovies"
+        assertEquals("A/B", repairSubfolder(SafPaths.join(tree, "A/B/a.mkv"), tree))
+        assertNull(repairSubfolder(SafPaths.join(tree, "a.mkv"), tree))
+        assertNull(repairSubfolder(SafPaths.join("content://other/tree/x", "A/a.mkv"), tree))
     }
 }

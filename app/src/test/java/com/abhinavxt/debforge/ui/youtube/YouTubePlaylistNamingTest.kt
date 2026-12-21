@@ -38,4 +38,11 @@ class YouTubePlaylistNamingTest {
         val n = playlistFolderName("x".repeat(500), "PL1")
         assertEquals(100, n.toByteArray().size)
     }
+
+    @Test fun folderNameNeverHidden() {
+        assertEquals("hidden", playlistFolderName(".hidden", "PL1"))
+        assertEquals("Playlist PL1", playlistFolderName("...", "PL1"))
+        assertEquals("Playlist PL1", playlistFolderName(" . . ", "PL1"))
+        assertEquals("Mix", playlistFolderName("Mix..", "PL1"))
+    }
 }

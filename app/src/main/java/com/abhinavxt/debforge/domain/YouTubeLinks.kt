@@ -55,6 +55,18 @@ object YouTubeLinks {
     fun playlistUrl(text: String): String? =
         listParam.find(text)?.groupValues?.get(1)?.let { "https://www.youtube.com/playlist?list=$it" }
 
+    /**
+     * The URL to read a playlist from. A Mix (RD…) needs a watch link carrying a video id (the link's `v=`, else the
+     * 11 characters after "RD" when the id has that shape); other lists use the plain playlist URL.
+     */
+    fun playlistFetchUrl(text: String): String? {
+        val plain = playlistUrl(text) ?: return null
+        val id = plain.substringAfter("list=")
+        if (!com.abhinavxt.debforge.domain.isMixListId(id)) return plain
+        val v = videoId(text) ?: id.removePrefix("RD").takeIf { id.length == 13 && idOnly.matches(it) }
+        return if (v != null) "https://www.youtube.com/watch?v=$v&list=$id" else plain
+    }
+
     private val anyUrl = Regex("^\\s*https?://", RegexOption.IGNORE_CASE)
 
     /** Plain words to search for: not blank, not a video/playlist link, and not some other web address. */
