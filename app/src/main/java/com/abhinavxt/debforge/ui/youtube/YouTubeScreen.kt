@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.abhinavxt.debforge.ui.youtube
 
 import androidx.compose.foundation.combinedClickable
@@ -51,6 +53,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -944,7 +947,7 @@ private fun PlaylistState(
                 item { SwitchRow(stringResource(R.string.yt_audio_only), p.audioOnly, !busy, a.onAudioOnly, Modifier.fillMaxWidth().focusRequester(audioFocus)) }
                 if (!p.isMix) item { SwitchRow(stringResource(R.string.yt_playlist_folder), p.toFolder, !busy, a.onFolder, Modifier.fillMaxWidth()) }
                 item {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    FlowRow(Modifier.fillMaxWidth()) {
                         TextButton(onClick = { a.onSelectAll(true) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_all)) }
                         TextButton(onClick = { a.onSelectAll(false) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_none)) }
                         TextButton(onClick = a.onInvert, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_invert)) }
