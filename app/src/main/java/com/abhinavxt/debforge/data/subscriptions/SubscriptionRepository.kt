@@ -205,15 +205,14 @@ class SubscriptionRepository @Inject constructor(
         }
         val walked = playlistWalk.walk(url)
         val sub = checker.exclusive {
-            val id = dao.insert(
+            val id = dao.insertWithItems(
                 SubscriptionEntity(
                     kind = SubscriptionKind.YT_PLAYLIST, url = url, title = title.ifBlank { walked.title.ifBlank { url } },
                     autoDownload = settings.mode, since = now, lastChecked = now, folder = settings.folder,
                     quality = settings.quality?.name, intervalHours = settings.intervalHours,
                 )
-            )
+            ) { handledItems(it, walked, now) }
             if (id < 0) return@exclusive null
-            dao.upsertItems(handledItems(id, walked, now))
             checkNotNull(dao.get(id))
         } ?: return checkNotNull(dao.getByUrl(url)).also { applySettings(it, settings, now) }.let { checkNotNull(dao.get(it.id)) }
         syncJob()
@@ -250,11 +249,8 @@ class SubscriptionRepository @Inject constructor(
         val sub = dao.get(id) ?: return
         val walked = if (sub.kind == SubscriptionKind.YT_PLAYLIST) playlistWalk.walk(sub.url) else null
         checker.exclusive {
-            if (walked != null) dao.upsertItems(handledItems(id, walked, now, skip = dao.itemKeys(id).toSet()))
-            dao.markAllHandled(id)
-            dao.setSince(id, now)
-            dao.setLastError(id, null)
-            dao.setPaused(id, false)
+            val items = walked?.let { handledItems(id, it, now, skip = dao.itemKeys(id).toSet()) }.orEmpty()
+            dao.resumeSource(id, items, now)
         }
     }
 
@@ -265,7 +261,10 @@ class SubscriptionRepository @Inject constructor(
             dao.delete(id)
             syncJob()
         } else {
-            dao.setAutoDownload(id, AutoDownload.OFF)
+            // Back to a plain follow: no auto-download, and none of the per-source settings left behind.
+            dao.setObserveSettings(id, AutoDownload.OFF, null, false, 0)
+            dao.setPaused(id, false)
+            dao.setLastError(id, null)
         }
     }
 

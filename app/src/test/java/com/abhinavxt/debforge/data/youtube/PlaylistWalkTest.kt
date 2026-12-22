@@ -26,13 +26,20 @@ class PlaylistWalkTest {
         assertEquals((1..5).map(::id), r.ids)
     }
 
-    @Test fun capsAndStopsOnRepeatedOrEmptyPages() = runBlocking {
+    @Test fun capsAtMax() = runBlocking {
         val capped = PlaylistWalk({ page(1..3, true) }, { _, _, _ -> page(4..6, true) }).walk("u", max = 5)
         assertEquals(5, capped.ids.size)
-        val looping = PlaylistWalk({ page(1..3, true) }, { _, _, _ -> page(1..3, true) }).walk("u")
-        assertEquals(3, looping.ids.size)
-        val empty = PlaylistWalk({ page(1..2, true) }, { _, _, _ -> page(1..0, true) }).walk("u")
-        assertEquals(2, empty.ids.size)
+    }
+
+    @Test fun emptyOrLoopingPagesThrowInsteadOfReturningAPartialList() {
+        for (more in listOf(page(1..3, true), page(1..0, true))) {
+            try {
+                runBlocking { PlaylistWalk({ page(1..3, true) }, { _, _, _ -> more }).walk("u") }
+                fail("expected a throw")
+            } catch (e: YouTubeException) {
+                assertTrue(true)
+            }
+        }
     }
 
     @Test fun failuresAndBlockPropagateInsteadOfReturningAPartialList() {

@@ -40,6 +40,24 @@ interface SubscriptionDao {
     @Query("UPDATE subscriptions SET hideShorts = :hideShorts, minMinutes = :min, maxMinutes = :max, titleContains = :contains WHERE id = :id")
     suspend fun setFilters(id: Long, hideShorts: Boolean, min: Int?, max: Int?, contains: String?)
 
+    /** Inserts [sub] and its [items] (built from the new id) in one transaction, so a kill never leaves the row without them. -1 when the url exists. */
+    @Transaction
+    suspend fun insertWithItems(sub: SubscriptionEntity, items: (Long) -> List<FeedItemEntity>): Long {
+        val id = insert(sub)
+        if (id >= 0) upsertItems(items(id))
+        return id
+    }
+
+    /** Resume in one transaction: [items] recorded, everything handled, `since` moved, error cleared, unpaused. */
+    @Transaction
+    suspend fun resumeSource(id: Long, items: List<FeedItemEntity>, now: Long) {
+        upsertItems(items)
+        markAllHandled(id)
+        setSince(id, now)
+        setLastError(id, null)
+        setPaused(id, false)
+    }
+
     /** Auto-download has handled every item of the source (backlog never downloads). */
     @Query("UPDATE feed_items SET queued = 1 WHERE subId = :subId AND queued = 0")
     suspend fun markAllHandled(subId: Long)

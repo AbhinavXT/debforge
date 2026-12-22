@@ -21,6 +21,7 @@ class PlaylistWalk(
         val ids: List<String> get() = videos.mapNotNull { YouTubeLinks.videoId(it.result.url) }.distinct()
     }
 
+    /** Throws when a page is empty or only repeats while more pages are announced. */
     suspend fun walk(url: String, max: Int = MAX_IDS): Result {
         val firstPage = first(url)
         var page = firstPage
@@ -31,13 +32,13 @@ class PlaylistWalk(
             val next = page.next!!
             val startIndex = (videos.lastOrNull()?.index ?: 0) + 1
             page = more(url, next, startIndex)
-            if (page.items.isEmpty()) break
+            if (page.items.isEmpty()) throw YouTubeException.Unavailable("Playlist page came back empty")
             var added = false
             for (v in page.items) {
                 val id = YouTubeLinks.videoId(v.result.url) ?: continue
                 if (seen.add(id)) { videos += v; added = true }
             }
-            if (!added) break // a page of only repeats: the cursor is looping
+            if (!added) throw YouTubeException.Unavailable("Playlist paging looped") // a partial list would make known videos look new
         }
         val capped = if (videos.size > max) videos.subList(0, max).toList() else videos
         return Result(firstPage.title, firstPage.listId, capped)
