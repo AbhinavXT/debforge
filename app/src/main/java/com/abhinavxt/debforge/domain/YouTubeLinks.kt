@@ -45,6 +45,40 @@ object YouTubeLinks {
         return id?.takeIf { idOnly.matches(it) }
     }
 
+    /** A channel page link: [url] is the page to open (www host, no query), [name] a title to show until the page loads, [tab] the tab the link names, if any. */
+    data class ChannelLink(val url: String, val name: String, val tab: ChannelTab?)
+
+    private val channelId = Regex("UC[A-Za-z0-9_-]{22}")
+
+    /**
+     * The channel a link points at: `/@handle`, `/channel/UC…`, `/c/name`, `/user/name` on youtube.com, www., m. or music.,
+     * with or without a scheme, query or fragment; a `/videos|shorts|streams|live|playlists` suffix names the tab. Null for
+     * anything else (videos, shorts videos, playlists, search, other sites, text with spaces).
+     */
+    fun channelLink(text: String): ChannelLink? {
+        val t = text.trim()
+        if (t.isEmpty() || t.any { it.isWhitespace() }) return null
+        val m = parts.find(if (t.contains("://")) t else "https://$t") ?: return null
+        val host = m.groupValues[1].substringAfterLast('@').substringBefore(':').lowercase()
+        if (host !in pageHosts) return null
+        val seg = m.groupValues[2].split('/').filter { it.isNotEmpty() }
+        val first = seg.firstOrNull() ?: return null
+        val (kind, name, rest) = when {
+            first.startsWith("@") && first.length > 1 -> Triple("", first, seg.drop(1))
+            first.equals("channel", true) && seg.size >= 2 && channelId.matches(seg[1]) -> Triple("channel/", seg[1], seg.drop(2))
+            (first.equals("c", true) || first.equals("user", true)) && seg.size >= 2 -> Triple(first.lowercase() + "/", seg[1], seg.drop(2))
+            else -> return null
+        }
+        val tab = when (rest.firstOrNull()?.lowercase()) {
+            "videos" -> ChannelTab.VIDEOS
+            "shorts" -> ChannelTab.SHORTS
+            "streams", "live" -> ChannelTab.LIVE
+            "playlists" -> ChannelTab.PLAYLISTS
+            else -> null
+        }
+        return ChannelLink("https://www.youtube.com/$kind$name", name, tab)
+    }
+
     fun isVideoPage(url: String): Boolean = pageVideoId(url) != null
 
     fun isPlaylistOnly(text: String): Boolean = videoId(text) == null && playlist.containsMatchIn(text)

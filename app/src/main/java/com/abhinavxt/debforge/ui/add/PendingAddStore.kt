@@ -85,7 +85,7 @@ class PendingAddStore @Inject constructor() {
     }
 }
 
-fun isYouTube(text: String) = YouTubeLinks.videoId(text) != null || YouTubeLinks.isPlaylistOnly(text)
+fun isYouTube(text: String) = YouTubeLinks.videoId(text) != null || YouTubeLinks.isPlaylistOnly(text) || YouTubeLinks.channelLink(text) != null
 
 /**
  * App-wide signal that a provider's remote list changed (something was added)

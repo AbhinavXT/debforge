@@ -428,7 +428,7 @@ class YouTubeViewModel @Inject constructor(
     private val previewBack = ArrayDeque<Pair<YouTubeUi.Preview, String>>()
 
     /** An open channel list: [back] is the screen it was opened from (null: the empty screen). */
-    private class ChannelNav(val name: String, val url: String, val back: Back?, val origin: String? = null,
+    private class ChannelNav(val name: String, val url: String, val back: Back?, val origin: String? = null, val startTab: ChannelTab? = null,
         /** The tabs left behind (rows and next page) and their scroll positions, so returning to one does not reload it. */
         val cache: ChannelTabCache<YouTubeSearchResult, Page> = ChannelTabCache(), val lists: MutableMap<ChannelTab, LazyListState> = HashMap())
     /** A screen to return to: its state, the field and saved link that went with it, and the results a preview came from. */
@@ -466,6 +466,11 @@ class YouTubeViewModel @Inject constructor(
         pending = null // a download waiting on the folder prompt belongs to the screen being left
         when {
             YouTubeLinks.isPlaylistOnly(text) && YouTubeLinks.playlistUrl(text) != null -> { curFilters = YouTubeFilters(); loadPlaylist(text) }
+            YouTubeLinks.channelLink(text) != null -> {
+                val link = YouTubeLinks.channelLink(text)!!
+                curFilters = YouTubeFilters()
+                loadChannel(ChannelNav(link.name, link.url, null, startTab = link.tab))
+            }
             looksLikeYouTube(text) -> { curFilters = YouTubeFilters(); resolve(text) }
             YouTubeLinks.isSearchQuery(text) -> {
                 if (record) YouTubeLinks.historyQuery(text)?.let { q -> viewModelScope.launch { history.add(q) } }
@@ -680,7 +685,7 @@ class YouTubeViewModel @Inject constructor(
         val cur = _ui.value
         if (cur is YouTubeUi.Playlist && cur.progress != null) return false
         if (cur is YouTubeUi.Results && cur.channelUrl == url) { // already there: Back should still return to the tab it was opened from
-            channel = channel?.let { ChannelNav(it.name, it.url, it.back, origin, it.cache, it.lists) }
+            channel = channel?.let { ChannelNav(it.name, it.url, it.back, origin, it.startTab, it.cache, it.lists) }
             return true
         }
         job?.cancel()
@@ -708,7 +713,7 @@ class YouTubeViewModel @Inject constructor(
         job = viewModelScope.launch {
             _ui.value = try {
                 val tabs = orderedChannelTabs(runCatching { resolver.channelTabs(nav.url) }.getOrElse { if (it is CancellationException) throw it else emptySet() })
-                val start = startChannelTab(tabs)
+                val start = nav.startTab?.takeIf { tabs.isEmpty() || it in tabs } ?: startChannelTab(tabs)
                 val page = resolver.channelTab(nav.url, start)
                 nextPage = page.next
                 resolveCanonical(nav.url)
