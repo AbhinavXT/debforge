@@ -1,6 +1,7 @@
 package com.abhinavxt.debforge.di
 
 import com.abhinavxt.debforge.data.subscriptions.ObserveCheckNow
+import com.abhinavxt.debforge.download.follow.SubscriptionChecker
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -10,8 +11,8 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object ObserveModule {
-    // TODO(M42.3 T2): bind to SubscriptionChecker.checkOne(id) once it lands; until then "Check now" does nothing.
+    /** "Check now" runs one source through the same checker as the periodic job (ignores its interval, respects pause and the blocked back-off). */
     @Provides
     @Singleton
-    fun provideObserveCheckNow(): ObserveCheckNow = ObserveCheckNow { }
+    fun provideObserveCheckNow(checker: SubscriptionChecker): ObserveCheckNow = ObserveCheckNow { id -> checker.checkOne(id) }
 }
