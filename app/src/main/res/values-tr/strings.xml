@@ -1063,6 +1063,8 @@
     <string name="yt_best">En iyi</string>
     <string name="yt_up_next">Sıradaki</string>
     <string name="yt_more_like_this">Buna benzer</string>
+    <string name="yt_open_playlist">Tüm oynatma listesini aç</string>
+    <string name="yt_open_mix">Karışımı aç</string>
     <string name="player_quality">Kalite</string>
     <string name="player_quality_failed">Kalite değiştirilemedi. Oynatma eskisi gibi sürüyor.</string>
     <string name="player_quality_needs_plan">Kalite seçmek için TorBox Pro gerekir</string>

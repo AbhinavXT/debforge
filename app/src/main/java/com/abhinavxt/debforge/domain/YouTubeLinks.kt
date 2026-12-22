@@ -67,6 +67,15 @@ object YouTubeLinks {
         return if (v != null) "https://www.youtube.com/watch?v=$v&list=$id" else plain
     }
 
+    /**
+     * The list id of a link that is a video AND names a list (`watch?v=…&list=…`, `youtu.be/…?list=…`, music.youtube.com),
+     * or null: no list, a playlist-only link, or a private list (watch later, liked) that cannot be read.
+     */
+    fun videoListId(text: String): String? {
+        if (videoId(text) == null) return null
+        return listParam.find(text)?.groupValues?.get(1)?.takeIf { it != "WL" && it != "LL" }
+    }
+
     private val anyUrl = Regex("^\\s*https?://", RegexOption.IGNORE_CASE)
 
     /** Plain words to search for: not blank, not a video/playlist link, and not some other web address. */

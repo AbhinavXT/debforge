@@ -161,4 +161,20 @@ class YouTubeLinksTest {
         assertFalse(com.abhinavxt.debforge.domain.isMixListId("RDCLAK5uy_abc"))
         assertFalse(com.abhinavxt.debforge.domain.isMixListId("PLabc"))
     }
+
+    @Test fun videoLinksNameTheirList() {
+        assertEquals("PLabc123", YouTubeLinks.videoListId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc123&index=2"))
+        assertEquals("PLabc123", YouTubeLinks.videoListId("https://www.youtube.com/watch?list=PLabc123&v=dQw4w9WgXcQ"))
+        assertEquals("PLabc123", YouTubeLinks.videoListId("https://youtu.be/dQw4w9WgXcQ?list=PLabc123"))
+        assertEquals("PLabc123", YouTubeLinks.videoListId("https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=PLabc123"))
+        assertEquals("RDdQw4w9WgXcQ", YouTubeLinks.videoListId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDdQw4w9WgXcQ"))
+    }
+
+    @Test fun linksWithoutAVideoAndListHaveNoVideoListId() {
+        assertNull(YouTubeLinks.videoListId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertNull(YouTubeLinks.videoListId("https://youtu.be/dQw4w9WgXcQ"))
+        assertNull(YouTubeLinks.videoListId("https://www.youtube.com/playlist?list=PLabc123"))
+        assertNull(YouTubeLinks.videoListId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=WL"))
+        assertNull(YouTubeLinks.videoListId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=LL"))
+    }
 }

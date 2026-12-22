@@ -1065,6 +1065,8 @@
     <string name="yt_best">Best</string>
     <string name="yt_up_next">Up next</string>
     <string name="yt_more_like_this">More like this</string>
+    <string name="yt_open_playlist">Open whole playlist</string>
+    <string name="yt_open_mix">Open mix</string>
     <string name="player_quality">Quality</string>
     <string name="player_quality_failed">Couldn\'t change the quality. Playing on as before.</string>
     <string name="player_quality_needs_plan">Choosing a quality needs TorBox Pro</string>

@@ -1063,6 +1063,8 @@
     <string name="yt_best">Beste</string>
     <string name="yt_up_next">Als Nächstes</string>
     <string name="yt_more_like_this">Mehr davon</string>
+    <string name="yt_open_playlist">Ganze Playlist öffnen</string>
+    <string name="yt_open_mix">Mix öffnen</string>
     <string name="player_quality">Qualität</string>
     <string name="player_quality_failed">Qualität konnte nicht geändert werden. Die Wiedergabe läuft wie bisher weiter.</string>
     <string name="player_quality_needs_plan">Die Qualitätswahl erfordert TorBox Pro</string>

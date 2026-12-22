@@ -10,6 +10,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.toggleableState
 import com.abhinavxt.debforge.domain.ChannelTab
 import com.abhinavxt.debforge.domain.PlaylistVideo
+import com.abhinavxt.debforge.domain.isMixListId
 import com.abhinavxt.debforge.download.youtube.PlaylistVideoStatus
 import android.content.ClipboardManager
 import android.content.Context
@@ -361,6 +362,7 @@ fun YouTubeScreen(
                     },
                     onPick = viewModel::pick,
                     onOpenRelated = viewModel::openRelated,
+                    onOpenPlaylist = viewModel::openPlaylistOfVideo,
                     onAddToQueue = viewModel::addToQueue,
                     onClosePreview = viewModel::closePreview,
                     onReset = viewModel::reset,
@@ -477,6 +479,7 @@ internal fun YouTubeContent(
     onOpenRelated: (YouTubeSearchResult) -> Unit = {},
     onAddToQueue: (YouTubeSearchResult) -> Unit = {},
     onClosePreview: () -> Unit = {},
+    onOpenPlaylist: () -> Unit = {},
 ) {
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val landscapeWide = cfg.screenWidthDp > cfg.screenHeightDp && cfg.screenWidthDp >= 600
@@ -495,7 +498,7 @@ internal fun YouTubeContent(
             YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, onAddToQueue, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew, hasChannels, onOpenChannels)
             YouTubeUi.Resolving -> Skeleton()
             is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, onChannelTab, recent, onRemoveRecent, onClearRecent, resultsList, onDownloadResult, onAddToQueue, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
-            is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview)
+            is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview, onOpenPlaylist)
             is YouTubeUi.Playlist -> PlaylistState(state, onReset, playlistActions, onChannel)
             is YouTubeUi.Error -> MessageState(
                 icon = Icons.Rounded.ErrorOutline,
@@ -1266,6 +1269,7 @@ private fun PreviewState(
     onOpenRelated: (YouTubeSearchResult) -> Unit = {},
     onAddToQueue: (YouTubeSearchResult) -> Unit = {},
     onClosePreview: () -> Unit = {},
+    onOpenPlaylist: () -> Unit = {},
 ) {
     val audio = p.selected.isAudio
     val firstFocus = remember { FocusRequester() }
@@ -1299,6 +1303,11 @@ private fun PreviewState(
             Column(Modifier.weight(1f)) {
                 Text(p.video.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 ChannelName(p.video.uploader, p.video.uploaderUrl, onChannel)
+                if (p.listId != null) {
+                    TextButton(onClick = onOpenPlaylist, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(if (isMixListId(p.listId)) R.string.yt_open_mix else R.string.yt_open_playlist))
+                    }
+                }
             }
             IconButton(onClick = onClosePreview) { Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.yt_another_link)) }
         }

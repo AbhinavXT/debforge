@@ -81,7 +81,9 @@ import javax.inject.Inject
 sealed interface YouTubeUi {
     data object Empty : YouTubeUi
     data object Resolving : YouTubeUi
-    data class Preview(val video: YouTubeVideo, val choices: List<FormatChoice>, val selected: FormatChoice, val subtitle: YouTubeSubtitle? = null) : YouTubeUi
+    data class Preview(val video: YouTubeVideo, val choices: List<FormatChoice>, val selected: FormatChoice, val subtitle: YouTubeSubtitle? = null,
+        /** The list the opened link also named (video + list links), offered as "Open whole playlist"; null for plain video links. */
+        val listId: String? = null) : YouTubeUi
     /** A search ([query] is the text) or, when [channelUrl] is set, a channel's videos ([query] is the channel name). */
     data class Results(val query: String, val items: List<YouTubeSearchResult>, val loadingMore: Boolean = false, val channelUrl: String? = null,
         /** The last page load failed: the list stops asking until the user scrolls again. */
@@ -370,6 +372,7 @@ class YouTubeViewModel @Inject constructor(
     /** [record]: a word search is added to the recent searches (not when restoring after process death). */
     private fun run(text: String, record: Boolean) {
         fromResults = null
+        playlistFromVideo = false
         previewBack.clear()
         if (channel != null) _channelClosed.trySend(false)
         channel = null
@@ -471,6 +474,8 @@ class YouTubeViewModel @Inject constructor(
     private var playlistNext: org.schabi.newpipe.extractor.Page? = null
     private var playlistUrl = ""
     private var playlistJob: Job? = null
+    /** The open playlist came from a video preview, so the field still holds the video link (retry reloads the list). */
+    private var playlistFromVideo = false
 
     private fun loadPlaylist(text: String) {
         playlistJob?.cancel()
@@ -780,8 +785,21 @@ class YouTubeViewModel @Inject constructor(
         moreJob?.cancel()
         _input.value = url
         saved[LINK_KEY] = url
+        playlistFromVideo = false
         previewBack.clear()
         fromResults = results?.copy(loadingMore = false)
+        loadPlaylist(url)
+    }
+
+    /** The preview's "Open whole playlist": the list its link named opens like a pasted playlist, and Back returns to the preview. */
+    fun openPlaylistOfVideo() {
+        val cur = _ui.value as? YouTubeUi.Preview ?: return
+        val link = _input.value
+        if (cur.listId == null) return
+        val url = YouTubeLinks.playlistFetchUrl(link) ?: return
+        job?.cancel()
+        previewBack.addLast(cur to link)
+        playlistFromVideo = true
         loadPlaylist(url)
     }
 
@@ -796,6 +814,7 @@ class YouTubeViewModel @Inject constructor(
     }
 
     private fun resolve(text: String, onResolved: (() -> Unit)? = null) {
+        playlistFromVideo = false
         _ui.value = YouTubeUi.Resolving
         job = viewModelScope.launch {
             _ui.value = try {
@@ -803,7 +822,7 @@ class YouTubeViewModel @Inject constructor(
                 onResolved?.invoke()
                 val choices = YouTubeFormats.choices(video.streams, Build.VERSION.SDK_INT, video.durationSec)
                 val pick = pickDefaultChoice(choices, settings.youTubeQualityFlow.first())
-                if (pick == null) YouTubeUi.Error(YouTubeErrorKind.UNAVAILABLE) else YouTubeUi.Preview(video, choices, pick)
+                if (pick == null) YouTubeUi.Error(YouTubeErrorKind.UNAVAILABLE) else YouTubeUi.Preview(video, choices, pick, listId = YouTubeLinks.videoListId(text))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -816,7 +835,8 @@ class YouTubeViewModel @Inject constructor(
     // A failed tapped result retries in place: submit() would drop fromResults and lose Back-to-results.
     fun retry() {
         val nav = channel
-        if (YouTubeLinks.isPlaylistOnly(_input.value)) { job?.cancel(); loadPlaylist(_input.value) }
+        if (playlistFromVideo) { job?.cancel(); YouTubeLinks.playlistFetchUrl(_input.value)?.let { loadPlaylist(it) } }
+        else if (YouTubeLinks.isPlaylistOnly(_input.value)) { job?.cancel(); loadPlaylist(_input.value) }
         else if (fromResults != null || previewBack.isNotEmpty()) { job?.cancel(); resolve(_input.value) }
         else if (nav != null) { job?.cancel(); loadChannel(nav) }
         else submit(_input.value)
@@ -833,6 +853,7 @@ class YouTubeViewModel @Inject constructor(
         moreJob?.cancel()
         batchJob?.cancel()
         pending = null // a download waiting on the folder prompt belongs to the screen being left
+        playlistFromVideo = false
         previewBack.removeLastOrNull()?.let { (preview, link) ->
             _input.value = link
             saved[LINK_KEY] = link
