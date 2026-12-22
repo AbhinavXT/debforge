@@ -28,6 +28,8 @@ class YouTubeChannelLinkTest {
 
     @Test fun otherChannelForms() {
         assertEquals("https://www.youtube.com/channel/$uc", link("https://www.youtube.com/channel/$uc")!!.url)
+        assertEquals("", link("https://www.youtube.com/channel/$uc")!!.name)
+        assertEquals("@veritasium", link("youtube.com/@veritasium")!!.name)
         assertEquals(ChannelTab.SHORTS, link("m.youtube.com/channel/$uc/shorts")!!.tab)
         assertEquals("https://www.youtube.com/c/Veritasium", link("https://www.youtube.com/c/Veritasium")!!.url)
         assertEquals("https://www.youtube.com/user/1veritasium", link("https://youtube.com/user/1veritasium/videos")!!.url)

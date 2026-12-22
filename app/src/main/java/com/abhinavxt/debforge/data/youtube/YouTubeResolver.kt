@@ -250,8 +250,15 @@ class YouTubeResolver @Inject constructor(@ApiHttpClient private val client: OkH
         ChannelTab.PLAYLISTS -> ChannelTabs.PLAYLISTS
     }
 
+    private val channelNames = ConcurrentHashMap<String, String>()
+
+    /** The display name of a channel whose tabs were read (see [channelTabs]), or null. */
+    fun channelName(channelUrl: String): String? = channelNames[channelUrl]
+
     private fun tabHandlers(channelUrl: String): Map<ChannelTab, ListLinkHandler> = channelHandlers.getOrPut(channelUrl) {
-        val tabs = ChannelInfo.getInfo(ServiceList.YouTube, channelUrl).tabs
+        val info = ChannelInfo.getInfo(ServiceList.YouTube, channelUrl)
+        info.name?.decoded()?.takeIf { it.isNotBlank() }?.let { channelNames[channelUrl] = it }
+        val tabs = info.tabs
         ChannelTab.values().mapNotNull { tab -> tabs.firstOrNull { tabFilter(tab) in it.contentFilters }?.let { tab to it } }.toMap()
     }
 

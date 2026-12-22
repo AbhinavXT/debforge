@@ -45,7 +45,7 @@ object YouTubeLinks {
         return id?.takeIf { idOnly.matches(it) }
     }
 
-    /** A channel page link: [url] is the page to open (www host, no query), [name] a title to show until the page loads, [tab] the tab the link names, if any. */
+    /** A channel page link: [url] is the page to open (www host, no query), [name] a title to show until the page loads (empty for a bare channel id: the caller shows a neutral word), [tab] the tab the link names, if any. */
     data class ChannelLink(val url: String, val name: String, val tab: ChannelTab?)
 
     private val channelId = Regex("UC[A-Za-z0-9_-]{22}")
@@ -76,7 +76,7 @@ object YouTubeLinks {
             "playlists" -> ChannelTab.PLAYLISTS
             else -> null
         }
-        return ChannelLink("https://www.youtube.com/$kind$name", name, tab)
+        return ChannelLink("https://www.youtube.com/$kind$name", if (kind == "channel/") "" else name, tab)
     }
 
     fun isVideoPage(url: String): Boolean = pageVideoId(url) != null

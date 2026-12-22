@@ -469,7 +469,7 @@ class YouTubeViewModel @Inject constructor(
             YouTubeLinks.channelLink(text) != null -> {
                 val link = YouTubeLinks.channelLink(text)!!
                 curFilters = YouTubeFilters()
-                loadChannel(ChannelNav(link.name, link.url, null, startTab = link.tab))
+                loadChannel(ChannelNav(link.name.ifEmpty { context.getString(com.abhinavxt.debforge.R.string.yt_kind_channel) }, link.url, null, startTab = link.tab))
             }
             looksLikeYouTube(text) -> { curFilters = YouTubeFilters(); resolve(text) }
             YouTubeLinks.isSearchQuery(text) -> {
@@ -717,7 +717,7 @@ class YouTubeViewModel @Inject constructor(
                 val page = resolver.channelTab(nav.url, start)
                 nextPage = page.next
                 resolveCanonical(nav.url)
-                YouTubeUi.Results(nav.name, page.items, channelUrl = nav.url, tabs = tabs.takeIf { it.size > 1 }.orEmpty(), tab = start)
+                YouTubeUi.Results(resolver.channelName(nav.url) ?: nav.name, page.items, channelUrl = nav.url, tabs = tabs.takeIf { it.size > 1 }.orEmpty(), tab = start)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
