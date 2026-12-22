@@ -1,0 +1,7 @@
+• YouTube playlists: no 200 limit, Load all, select a range, invert, audio only, save to a numbered playlist folder, downloaded badges
+• Auto-download new videos from playlists and channels
+• Channel pages: Videos, Shorts, Live and Playlists tabs; channel links open in the app
+• Open a whole playlist from a video link
+• Browser: tabs, private tabs, play found videos, redirect and pop-up blocking
+• App lock with fingerprint or PIN
+• Many fixes
