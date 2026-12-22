@@ -458,6 +458,57 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun subscriptionsFrom21GetTheObserveDefaultsAndPlaylistRulesHold() {
+        val name = create(21) { db ->
+            db.execSQL(
+                "INSERT INTO subscriptions (kind, url, title, autoDownload, since, lastChecked, hideShorts, pinned) " +
+                    "VALUES ('YT_CHANNEL', 'https://www.youtube.com/channel/UCx', 'Chan', 'AUDIO', 5, 6, 0, 1)"
+            )
+        }
+        val room = openWithRoom(name)
+        try {
+            runBlocking {
+                val dao = room.subscriptionDao()
+                val old = dao.all().single()
+                assertEquals(listOf("Chan", AutoDownload.AUDIO, 5L, true), listOf(old.title, old.autoDownload, old.since, old.pinned))
+                assertEquals(listOf(false, null, false, 0, null), listOf(old.folder, old.quality, old.paused, old.intervalHours, old.lastError))
+
+                val pl = dao.insert(SubscriptionEntity(kind = SubscriptionKind.YT_PLAYLIST, url = "https://www.youtube.com/playlist?list=PLx", title = "PL", autoDownload = AutoDownload.AUDIO, since = 1))
+                fun item(id: Long, key: String, at: Long, isNew: Boolean = true, queued: Boolean = false) =
+                    FeedItemEntity(id, key, key, null, at, null, null, isNew = isNew, queued = queued)
+                dao.insertItems(listOf(item(old.id, "c1", 10), item(pl, "p1", 10), item(pl, "p2", 20, isNew = false)))
+                // observed playlists never count as unseen uploads
+                assertEquals(1, dao.observeUnseenCount().first())
+                assertEquals(mapOf(old.id to 1), dao.observeUnseenBySub().first().associate { it.subId to it.count })
+                // and keep every item, however many
+                dao.insertItems((1..150).map { item(pl, "x$it", it.toLong(), isNew = false, queued = true) })
+                dao.trimItems(pl, 5)
+                assertEquals(152, dao.items(pl).size)
+                // a channel is still trimmed
+                dao.insertItems((1..150).map { item(old.id, "y$it", it.toLong(), isNew = false, queued = false) })
+                dao.trimItems(old.id, 5)
+                assertTrue(dao.items(old.id).size < 20)
+
+                // mark handled: pending empties, per-source settings
+                dao.setSince(pl, 0)
+                assertEquals(listOf("p1"), dao.pendingItems(pl).map { it.itemKey })
+                dao.markAllHandled(pl)
+                assertTrue(dao.pendingItems(pl).isEmpty())
+                assertEquals(1, dao.items(old.id).count { it.itemKey == "c1" && !it.queued })
+                dao.setObserveSettings(pl, AutoDownload.VIDEO, "P720", true, 6)
+                dao.setPaused(pl, true)
+                dao.setLastError(pl, "blocked")
+                val got = checkNotNull(dao.get(pl))
+                assertEquals(listOf(AutoDownload.VIDEO, "P720", true, 6, true, "blocked"), listOf(got.autoDownload, got.quality, got.folder, got.intervalHours, got.paused, got.lastError))
+                dao.setLastError(pl, null)
+                assertNull(dao.get(pl)!!.lastError)
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
     fun staleSponsorSegmentsAreListedNotDeleted() {
         val room = openWithRoom(create(13) {})
         try {

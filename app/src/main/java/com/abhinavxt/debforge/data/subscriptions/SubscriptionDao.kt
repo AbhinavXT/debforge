@@ -40,6 +40,26 @@ interface SubscriptionDao {
     @Query("UPDATE subscriptions SET hideShorts = :hideShorts, minMinutes = :min, maxMinutes = :max, titleContains = :contains WHERE id = :id")
     suspend fun setFilters(id: Long, hideShorts: Boolean, min: Int?, max: Int?, contains: String?)
 
+    /** Auto-download has handled every item of the source (backlog never downloads). */
+    @Query("UPDATE feed_items SET queued = 1 WHERE subId = :subId AND queued = 0")
+    suspend fun markAllHandled(subId: Long)
+
+    @Query("UPDATE subscriptions SET autoDownload = :mode, quality = :quality, folder = :folder, intervalHours = :intervalHours WHERE id = :id")
+    suspend fun setObserveSettings(id: Long, mode: AutoDownload, quality: String?, folder: Boolean, intervalHours: Int)
+
+    @Query("UPDATE subscriptions SET paused = :paused WHERE id = :id")
+    suspend fun setPaused(id: Long, paused: Boolean)
+
+    @Query("UPDATE subscriptions SET intervalHours = :hours WHERE id = :id")
+    suspend fun setIntervalHours(id: Long, hours: Int)
+
+    /** Null clears the error. */
+    @Query("UPDATE subscriptions SET lastError = :error WHERE id = :id")
+    suspend fun setLastError(id: Long, error: String?)
+
+    @Query("UPDATE subscriptions SET since = :since WHERE id = :id")
+    suspend fun setSince(id: Long, since: Long)
+
     @Query("UPDATE subscriptions SET pinned = :pinned WHERE id = :id")
     suspend fun setPinned(id: Long, pinned: Boolean)
 
@@ -91,11 +111,12 @@ interface SubscriptionDao {
     )
     fun observeNew(limit: Int = 30, kind: SubscriptionKind = SubscriptionKind.YT_CHANNEL): Flow<List<NewFeedItem>>
 
-    @Query("SELECT COUNT(*) FROM feed_items WHERE isNew = 1")
+    /** Observed playlists never count: their items are not "new uploads" to browse. */
+    @Query("SELECT COUNT(*) FROM feed_items WHERE isNew = 1 AND subId NOT IN (SELECT id FROM subscriptions WHERE kind = 'YT_PLAYLIST')")
     fun observeUnseenCount(): Flow<Int>
 
     /** New-item count per subscription (only subscriptions with some). */
-    @Query("SELECT subId AS subId, COUNT(*) AS count FROM feed_items WHERE isNew = 1 GROUP BY subId")
+    @Query("SELECT subId AS subId, COUNT(*) AS count FROM feed_items WHERE isNew = 1 AND subId NOT IN (SELECT id FROM subscriptions WHERE kind = 'YT_PLAYLIST') GROUP BY subId")
     fun observeUnseenBySub(): Flow<List<UnseenCount>>
 
     @Query("SELECT COUNT(*) FROM feed_items WHERE subId = :subId AND isNew = 1")
@@ -167,10 +188,11 @@ interface SubscriptionDao {
 
     /**
      * Keep the newest [keep] items of a subscription so podcasts with hundreds of episodes stay small.
-     * Items still marked new or queued are never deleted.
+     * Items still marked new or queued are never deleted. Observed playlists keep every item (it is how new ones are told apart).
      */
     @Query(
-        "DELETE FROM feed_items WHERE subId = :subId AND isNew = 0 AND queued = 0 AND itemKey NOT IN " +
+        "DELETE FROM feed_items WHERE subId = :subId AND isNew = 0 AND queued = 0 " +
+            "AND subId NOT IN (SELECT id FROM subscriptions WHERE kind = 'YT_PLAYLIST') AND itemKey NOT IN " +
             "(SELECT itemKey FROM feed_items WHERE subId = :subId ORDER BY publishedAt DESC LIMIT :keep)"
     )
     suspend fun trimItems(subId: Long, keep: Int)

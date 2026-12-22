@@ -7,12 +7,12 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /** Persisted by name: add entries, never rename. */
-enum class SubscriptionKind { YT_CHANNEL, PODCAST }
+enum class SubscriptionKind { YT_CHANNEL, PODCAST, YT_PLAYLIST }
 
 /** Persisted by name: add entries, never rename. */
 enum class AutoDownload { OFF, AUDIO, VIDEO }
 
-/** A followed YouTube channel or podcast feed. */
+/** A followed YouTube channel or podcast feed, or an observed YouTube playlist (auto-download of videos added to it). */
 @Entity(tableName = "subscriptions", indices = [Index(value = ["url"], unique = true)])
 data class SubscriptionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -32,7 +32,17 @@ data class SubscriptionEntity(
     val maxMinutes: Int? = null,
     val titleContains: String? = null,
     /** Pinned channels stay at the top of the followed channels list. */
-    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false
+    @ColumnInfo(defaultValue = "0") val pinned: Boolean = false,
+    /** Auto-downloads go into a folder named after the playlist / channel. */
+    @ColumnInfo(defaultValue = "0") val folder: Boolean = false,
+    /** [com.abhinavxt.debforge.domain.DefaultQuality] name for auto-downloads; null = the app default. */
+    val quality: String? = null,
+    /** Paused sources are skipped by the check. */
+    @ColumnInfo(defaultValue = "0") val paused: Boolean = false,
+    /** Minimum hours between checks of this source; 0 = every job run. */
+    @ColumnInfo(defaultValue = "0") val intervalHours: Int = 0,
+    /** The last check's failure, shown in the management dialog; null when it succeeded. */
+    val lastError: String? = null
 )
 
 /** One video or episode of a subscription. */

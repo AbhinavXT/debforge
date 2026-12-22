@@ -3,11 +3,15 @@ package com.abhinavxt.debforge.data.backup
 import com.abhinavxt.debforge.data.subscriptions.AutoDownload
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionEntity
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionKind
+import com.abhinavxt.debforge.domain.DefaultQuality
 import com.abhinavxt.debforge.domain.YouTubeChannelLinks
+import com.abhinavxt.debforge.domain.YouTubeLinks
+import com.abhinavxt.debforge.domain.isMixListId
 
 /**
  * Followed YouTube channels and podcasts as the "subscriptions" section of a backup:
  * `{"v":1,"items":[{"k":"YT_CHANNEL"|"PODCAST","u":url,"t":title,"a":artworkUrl,"ad":"OFF"|"AUDIO"|"VIDEO",
+ * optional "f":true (folder), "q":quality name, "p":true (paused), "iv":hours (missing = defaults),
  * optional filters "hs":true,"mn":minutes,"mx":minutes,"tc":keyword (missing = no filter)}]}`.
  * Feed items and sponsor segments are not included. Pure; the decoder never throws.
  */
@@ -26,6 +30,10 @@ object SubscriptionsBackup {
         val minMinutes: Int? = null,
         val maxMinutes: Int? = null,
         val titleContains: String? = null,
+        val folder: Boolean = false,
+        val quality: String? = null,
+        val paused: Boolean = false,
+        val intervalHours: Int = 0,
     )
 
     fun toJson(subs: List<SubscriptionEntity>): Map<String, Any?> = linkedMapOf(
@@ -38,6 +46,10 @@ object SubscriptionsBackup {
                 it.minMinutes?.let { v -> put("mn", v) }
                 it.maxMinutes?.let { v -> put("mx", v) }
                 it.titleContains?.let { v -> put("tc", v) }
+                if (it.folder) put("f", true)
+                it.quality?.let { v -> put("q", v) }
+                if (it.paused) put("p", true)
+                if (it.intervalHours > 0) put("iv", it.intervalHours)
             }
         }
     )
@@ -49,6 +61,7 @@ object SubscriptionsBackup {
             val kind = (o["k"] as? String)?.let { n -> SubscriptionKind.entries.firstOrNull { it.name == n } } ?: return@mapNotNull null
             val raw = (o["u"] as? String)?.trim()?.takeIf { it.length in 1..2048 } ?: return@mapNotNull null
             val url = if (kind == SubscriptionKind.YT_CHANNEL) YouTubeChannelLinks.canonicalUrl(raw) ?: return@mapNotNull null
+            else if (kind == SubscriptionKind.YT_PLAYLIST) YouTubeLinks.playlistUrl(raw)?.takeUnless { isMixListId(it.substringAfter("list=")) } ?: return@mapNotNull null
             else raw.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return@mapNotNull null
             val title = (o["t"] as? String)?.trim()?.take(300)?.takeIf { it.isNotEmpty() } ?: url
             val art = (o["a"] as? String)?.takeIf { it.length <= 2048 && (it.startsWith("https://") || it.startsWith("http://")) }
@@ -58,6 +71,10 @@ object SubscriptionsBackup {
                 kind, url, title, art, auto,
                 hideShorts = o["hs"] == true, minMinutes = minutes("mn"), maxMinutes = minutes("mx"),
                 titleContains = (o["tc"] as? String)?.trim()?.take(100)?.takeIf { it.isNotEmpty() },
+                folder = o["f"] == true,
+                quality = (o["q"] as? String)?.takeIf { n -> DefaultQuality.entries.any { it.name == n } },
+                paused = o["p"] == true,
+                intervalHours = (o["iv"] as? Number)?.toInt()?.takeIf { it in 1..720 } ?: 0,
             )
         }.distinctBy { it.url }
     }
@@ -73,6 +90,7 @@ object SubscriptionsBackup {
                 kind = it.kind, url = it.url, title = it.title, artworkUrl = it.artworkUrl,
                 autoDownload = it.autoDownload, since = now, lastChecked = 0,
                 hideShorts = it.hideShorts, minMinutes = it.minMinutes, maxMinutes = it.maxMinutes, titleContains = it.titleContains,
+                folder = it.folder, quality = it.quality, paused = it.paused, intervalHours = it.intervalHours,
             )
         }
 }

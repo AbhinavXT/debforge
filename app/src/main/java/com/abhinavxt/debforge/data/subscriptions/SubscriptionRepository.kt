@@ -6,11 +6,15 @@ import com.abhinavxt.debforge.data.podcast.PodcastFeeds
 import com.abhinavxt.debforge.data.podcast.PodcastFetchException
 import com.abhinavxt.debforge.data.podcast.PodcastFetchResult
 import com.abhinavxt.debforge.data.podcast.PodcastFetcher
+import com.abhinavxt.debforge.data.youtube.PlaylistWalk
 import com.abhinavxt.debforge.data.youtube.YouTubeResolver
 import com.abhinavxt.debforge.domain.ChannelFilter
 import com.abhinavxt.debforge.domain.FeedPlanner
 import com.abhinavxt.debforge.domain.ImportedChannel
+import com.abhinavxt.debforge.domain.DefaultQuality
 import com.abhinavxt.debforge.domain.OpmlFeed
+import com.abhinavxt.debforge.domain.YouTubeLinks
+import com.abhinavxt.debforge.domain.isMixListId
 import com.abhinavxt.debforge.domain.YouTubeChannelLinks
 import com.abhinavxt.debforge.download.follow.FollowJobService
 import com.abhinavxt.debforge.download.follow.SubscriptionChecker
@@ -174,11 +178,123 @@ class SubscriptionRepository @Inject constructor(
 
     suspend fun setAutoDownload(id: Long, mode: AutoDownload) = dao.setAutoDownload(id, mode)
 
+    private val playlistWalk by lazy { PlaylistWalk(resolver) }
+
+    /** Canonical url of the playlist named by [urlOrListId] (a playlist/watch link or a bare list id), or null for none / a Mix (endless, not observable). */
+    fun playlistKey(urlOrListId: String): String? {
+        val text = urlOrListId.trim()
+        val url = YouTubeLinks.playlistUrl(if (Regex("[A-Za-z0-9_-]+").matches(text)) "?list=$text" else text) ?: return null
+        return url.takeUnless { isMixListId(it.substringAfter("list=")) }
+    }
+
+    /** The observed playlist stored under [urlOrListId], if any. */
+    suspend fun observedPlaylist(urlOrListId: String): SubscriptionEntity? = playlistKey(urlOrListId)?.let { dao.getByUrl(it) }
+
+    /**
+     * Starts observing a playlist: walks it (up to [PlaylistWalk.MAX_IDS] videos) and records every current video
+     * as handled, so only videos added later are auto-downloaded. When the playlist is already observed its settings
+     * are replaced and nothing is walked. Throws when the playlist cannot be read (incl. YouTubeException.Blocked).
+     */
+    suspend fun observePlaylist(
+        urlOrListId: String, title: String, settings: ObserveSettings, now: Long = System.currentTimeMillis()
+    ): SubscriptionEntity {
+        val url = playlistKey(urlOrListId) ?: throw IllegalArgumentException("Not an observable YouTube playlist")
+        dao.getByUrl(url)?.let { existing ->
+            applySettings(existing, settings, now)
+            return checkNotNull(dao.get(existing.id))
+        }
+        val walked = playlistWalk.walk(url)
+        val sub = checker.exclusive {
+            val id = dao.insert(
+                SubscriptionEntity(
+                    kind = SubscriptionKind.YT_PLAYLIST, url = url, title = title.ifBlank { walked.title.ifBlank { url } },
+                    autoDownload = settings.mode, since = now, lastChecked = now, folder = settings.folder,
+                    quality = settings.quality?.name, intervalHours = settings.intervalHours,
+                )
+            )
+            if (id < 0) return@exclusive null
+            dao.upsertItems(handledItems(id, walked, now))
+            checkNotNull(dao.get(id))
+        } ?: return checkNotNull(dao.getByUrl(url)).also { applySettings(it, settings, now) }.let { checkNotNull(dao.get(it.id)) }
+        syncJob()
+        return sub
+    }
+
+    /**
+     * Changes auto-download settings of a followed channel or observed playlist. Turning it on (from OFF) marks the
+     * existing items handled and moves `since` to [now], so the backlog is never downloaded.
+     */
+    suspend fun setObserve(id: Long, settings: ObserveSettings, now: Long = System.currentTimeMillis()) {
+        val sub = dao.get(id) ?: return
+        applySettings(sub, settings, now)
+    }
+
+    private suspend fun applySettings(sub: SubscriptionEntity, s: ObserveSettings, now: Long) {
+        checker.exclusive {
+            if (sub.autoDownload == AutoDownload.OFF && s.mode != AutoDownload.OFF) {
+                dao.markAllHandled(sub.id)
+                dao.setSince(sub.id, now)
+            }
+            dao.setObserveSettings(sub.id, s.mode, s.quality?.name, s.folder, s.intervalHours)
+        }
+    }
+
+    suspend fun pause(id: Long) = dao.setPaused(id, true)
+
+    /**
+     * Resumes a paused source. What came out while it was paused is not downloaded: a channel's existing items are
+     * marked handled and `since` moves to [now]; a playlist is walked again and every video recorded as handled
+     * (throws, staying paused, if that fails).
+     */
+    suspend fun resume(id: Long, now: Long = System.currentTimeMillis()) {
+        val sub = dao.get(id) ?: return
+        val walked = if (sub.kind == SubscriptionKind.YT_PLAYLIST) playlistWalk.walk(sub.url) else null
+        checker.exclusive {
+            if (walked != null) dao.upsertItems(handledItems(id, walked, now, skip = dao.itemKeys(id).toSet()))
+            dao.markAllHandled(id)
+            dao.setSince(id, now)
+            dao.setLastError(id, null)
+            dao.setPaused(id, false)
+        }
+    }
+
+    /** Stops observing: a playlist row is deleted (its items with it); a channel keeps being followed with auto-download OFF. */
+    suspend fun removeObserve(id: Long) {
+        val sub = dao.get(id) ?: return
+        if (sub.kind == SubscriptionKind.YT_PLAYLIST) {
+            dao.delete(id)
+            syncJob()
+        } else {
+            dao.setAutoDownload(id, AutoDownload.OFF)
+        }
+    }
+
+    suspend fun setIntervalHours(id: Long, hours: Int) = dao.setIntervalHours(id, hours)
+
     /** Schedules or cancels the periodic check for the current set of follows. */
     suspend fun syncJob() {
         FollowJobService.sync(context, followStore.all().isNotEmpty())
     }
 }
+
+/** Auto-download settings of a followed channel or observed playlist. [quality] null = the app default; [intervalHours] 0 = every job run. */
+data class ObserveSettings(
+    val mode: AutoDownload,
+    val quality: DefaultQuality? = null,
+    val folder: Boolean = false,
+    val intervalHours: Int = 0,
+)
+
+/** Items for every video of [walked] (not in [skip]) recorded as already handled: not new, never queued by auto-download. */
+internal fun handledItems(subId: Long, walked: PlaylistWalk.Result, now: Long, skip: Set<String> = emptySet()): List<FeedItemEntity> =
+    walked.videos.mapNotNull { v ->
+        val id = YouTubeLinks.videoId(v.result.url) ?: return@mapNotNull null
+        if (id in skip) return@mapNotNull null
+        FeedItemEntity(
+            subId, id, v.result.title, YouTubeLinks.watchUrl(id, null), now, v.result.durationSec.takeIf { it > 0 },
+            v.result.thumbnailUrl, isNew = false, queued = true,
+        )
+    }.distinctBy { it.itemKey }
 
 /** The subscriptions an import creates: canonical url (as [SubscriptionRepository.follow] stores), the file's title, no artwork yet, nothing old counts as new. */
 internal fun importEntities(channels: List<ImportedChannel>, now: Long): List<SubscriptionEntity> =

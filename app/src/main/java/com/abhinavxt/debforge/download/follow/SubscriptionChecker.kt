@@ -63,6 +63,7 @@ class SubscriptionChecker @Inject constructor(
                         if (name.isNotBlank() && (sub.title.isBlank() || sub.title == com.abhinavxt.debforge.domain.SubscriptionExport.channelId(sub.url))) exclusive { dao.setTitle(sub.id, name) }
                     }
                     SubscriptionKind.PODCAST -> fetchPodcast(sub, validators, mimeTypes)
+                    SubscriptionKind.YT_PLAYLIST -> emptyList() // placeholder until the playlist check lands (M42.3 T2)
                 }
             },
             enqueue = { sub, item ->

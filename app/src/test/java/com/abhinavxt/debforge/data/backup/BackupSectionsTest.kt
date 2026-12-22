@@ -213,4 +213,26 @@ class BackupSectionsTest {
         val restored = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(viaJson(old)), emptySet(), 5).single()
         assertEquals(listOf(false, null, null, null), listOf(restored.hideShorts, restored.minMinutes, restored.maxMinutes, restored.titleContains))
     }
+
+    @Test fun observedPlaylistsAndPerSourceSettingsRoundTripAndOldBackupsRestoreWithDefaults() {
+        val pl = sub("https://www.youtube.com/playlist?list=PLabc", SubscriptionKind.YT_PLAYLIST, AutoDownload.VIDEO)
+            .copy(folder = true, quality = "P720", paused = true, intervalHours = 6)
+        val back = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(viaJson(SubscriptionsBackup.toJson(listOf(pl)))), emptySet(), 5).single()
+        assertEquals(SubscriptionKind.YT_PLAYLIST, back.kind)
+        assertEquals(listOf(true, "P720", true, 6, AutoDownload.VIDEO), listOf(back.folder, back.quality, back.paused, back.intervalHours, back.autoDownload))
+        // default values are not written; a backup without the keys restores with defaults
+        val plain = SubscriptionsBackup.toJson(listOf(sub("https://pod.example/f", SubscriptionKind.PODCAST)))
+        val json = plain.toString()
+        assertTrue("\"f\"" !in json && "\"q\"" !in json && "\"p\"" !in json && "\"iv\"" !in json)
+        val restored = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(viaJson(plain)), emptySet(), 5).single()
+        assertEquals(listOf(false, null, false, 0), listOf(restored.folder, restored.quality, restored.paused, restored.intervalHours))
+        // bad values and Mix playlists are dropped / defaulted
+        val odd = mapOf("items" to listOf(
+            mapOf("k" to "YT_PLAYLIST", "u" to "https://www.youtube.com/playlist?list=RDabc", "t" to "Mix"),
+            mapOf("k" to "YT_PLAYLIST", "u" to "https://youtu.be/x?list=PLzz", "t" to "Z", "q" to "NOPE", "iv" to -3),
+        ))
+        val items = SubscriptionsBackup.fromJson(odd)
+        assertEquals(listOf("https://www.youtube.com/playlist?list=PLzz"), items.map { it.url })
+        assertEquals(listOf(null, 0), listOf(items[0].quality, items[0].intervalHours))
+    }
 }
