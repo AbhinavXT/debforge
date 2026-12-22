@@ -108,6 +108,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.State
@@ -117,6 +118,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
@@ -544,6 +551,9 @@ internal fun YouTubeContent(
 ) {
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val landscapeWide = cfg.screenWidthDp > cfg.screenHeightDp && cfg.screenWidthDp >= 600
+    // Held out here: the field is rebuilt in a different place when the page changes, which would reset its own state.
+    val recentDismissed = rememberSaveable { mutableStateOf(false) }
+    CompositionLocalProvider(LocalRecentDismissed provides recentDismissed) {
     AnimatedContent(
         ui,
         contentKey = { it::class },
@@ -573,6 +583,7 @@ internal fun YouTubeContent(
             )
         }
     }
+    }
 }
 
 internal fun errorTitle(k: YouTubeErrorKind, search: Boolean = false, channel: Boolean = false) = when {
@@ -593,6 +604,8 @@ private fun errorText(k: YouTubeErrorKind) = when (k) {
     YouTubeErrorKind.GENERIC -> R.string.yt_err_generic
 }
 
+private val LocalRecentDismissed = staticCompositionLocalOf { mutableStateOf(false) }
+
 /** The search field with the recent searches dropping down under it while focus is anywhere in this group (field or list). */
 @Composable
 private fun FieldWithRecent(
@@ -610,10 +623,27 @@ private fun FieldWithRecent(
     var groupFocused by remember { mutableStateOf(false) }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val matches = remember(recent, input) { if (input.isBlank()) recent else recent.filter { it.contains(input, ignoreCase = true) } }
-    val showRecent = groupFocused && matches.isNotEmpty()
+    // Set on submit and kept (saveable, so it outlives the lazy item leaving composition) until the user types or
+    // touches the field again (focus is not a signal: it drops and returns when the results replace the page). Focus is
+    // never cleared on submit: that would let the Enter key-up click the next control.
+    var dismissed by LocalRecentDismissed.current
+    // The field is rebuilt (and the keyboard follows its focus back up) when the results replace the page.
+    LaunchedEffect(dismissed) { if (dismissed) { keyboard?.hide(); kotlinx.coroutines.delay(150); keyboard?.hide() } }
+    val showRecent = groupFocused && !dismissed && matches.isNotEmpty()
     androidx.activity.compose.BackHandler(showRecent) { focusManager.clearFocus() }
-    Column(Modifier.onFocusChanged { groupFocused = it.hasFocus }) {
-        LinkOrSearchField(input, onInput, onSubmit, onPaste, focus, if (showRecent) FocusRequester.Default else down)
+    val submit: (String) -> Unit = { dismissed = true; keyboard?.hide(); onSubmit(it) }
+    Column(
+        Modifier.onFocusChanged { groupFocused = it.hasFocus }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        if (e.changes.any { it.pressed }) dismissed = false
+                    }
+                }
+            },
+    ) {
+        LinkOrSearchField(input, { dismissed = false; onInput(it) }, submit, onPaste, focus, if (showRecent) FocusRequester.Default else down)
         if (showRecent) {
             RecentSearches(matches, onRun = { keyboard?.hide(); focusManager.clearFocus(); onSubmit(it) }, onRemove = onRemoveRecent, onClear = onClearRecent)
         }
@@ -637,6 +667,12 @@ private fun LinkOrSearchField(
         value = field,
         onValueChange = { setField(it); if (it.text != input) onInput(it.text) },
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).focusRequester(focus).focusProperties { this.down = down }.dpadEscape(field)
+            // Hardware Enter submits on key up and is eaten whole, so the key up can't click a control focused meanwhile.
+            .onPreviewKeyEvent { e ->
+                if (e.key != Key.Enter && e.key != Key.NumPadEnter) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyUp && input.isNotBlank()) onSubmit(input)
+                true
+            }
             .then(if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, FieldShape) else Modifier),
         interactionSource = source,
         placeholder = { Text(stringResource(R.string.yt_field_hint), maxLines = 1) },
