@@ -59,6 +59,9 @@ object FeedPlanner {
     /** Auto-downloads per subscription per check; the rest stay in the New row. */
     const val AUTO_CAP = 3
 
+    /** Earlier pending items (a live stream with no format yet, a failed enqueue) retried per channel per check, on top of [AUTO_CAP]. */
+    const val RETRY_CAP = 2
+
     /** Auto-downloads per observed playlist per check. */
     const val PLAYLIST_CAP = 10
 
@@ -163,6 +166,7 @@ class SubscriptionRun(
                 val entries = fetch(sub) ?: return@withPermit
                 val playlist = sub.kind == SubscriptionKind.YT_PLAYLIST
                 var toDownload = emptyList<FeedItemEntity>()
+                var transient: Throwable? = null
                 val dropped = mutableListOf<String>()
                 guard { if (playlist) {
                     val known = store.itemKeys(sub.id)
@@ -183,9 +187,14 @@ class SubscriptionRun(
                     plan.items.filter { !ChannelFilter.allows(sub, it.title, it.mediaUrl, it.durationSec) }.forEach { store.markSeen(sub.id, it.itemKey) }
                     labels += plan.items.filter { it.isNew }.sortedByDescending { it.publishedAt }.map { "${sub.title} · ${it.title}" }
                     // Newly found items plus earlier ones whose enqueue failed, within the cap, newest first.
+                    // Retries of earlier items never use the cap, so a stuck live stream cannot hold back new uploads.
                     toDownload = if (sub.autoDownload == AutoDownload.OFF) emptyList()
-                    else store.pendingItems(sub.id).filter { it.publishedAt > sub.since }
-                        .sortedByDescending { it.publishedAt }.take(FeedPlanner.AUTO_CAP)
+                    else {
+                        val fresh = plan.items.filter { it.isNew }.map { it.itemKey }.toSet()
+                        val (newOnes, retries) = store.pendingItems(sub.id).filter { it.publishedAt > sub.since }
+                            .sortedByDescending { it.publishedAt }.partition { it.itemKey in fresh }
+                        newOnes.take(FeedPlanner.AUTO_CAP) + retries.take(FeedPlanner.RETRY_CAP)
+                    }
                 } }
                 dropped.forEach { store.markQueued(sub.id, it) }
                 for (item in toDownload) {
@@ -199,6 +208,7 @@ class SubscriptionRun(
                     } catch (e: Exception) {
                         onError(sub, e)
                         permanent = isPermanent(e)
+                        if (!permanent) transient = e
                         if (permanent) EnqueueResult.NO_FORMAT else EnqueueResult.FAILED
                     }
                     // A live stream or premiere has no format yet: keep retrying for a while after it was first seen.
@@ -214,7 +224,8 @@ class SubscriptionRun(
                     // Podcasts keep (almost) everything: a trimmed old episode that is still in the feed would come back as new.
                     store.trim(sub.id, if (sub.kind == SubscriptionKind.PODCAST) maxOf(keep, PODCAST_KEEP_ITEMS) else keep)
                 }
-                onOutcome(sub, null)
+                // A transient enqueue failure keeps the source's last error until a fully clean run.
+                onOutcome(sub, transient)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: YouTubeException.Blocked) {

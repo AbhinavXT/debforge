@@ -26,6 +26,7 @@ import com.abhinavxt.debforge.ui.youtube.playlistFolderName
 import com.abhinavxt.debforge.ui.youtube.playlistNumberWidth
 import com.abhinavxt.debforge.download.youtube.EnqueueMode
 import com.abhinavxt.debforge.download.youtube.YouTubeEnqueuer
+import com.abhinavxt.debforge.data.subscriptions.CheckNowResult
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,17 +60,23 @@ class SubscriptionChecker @Inject constructor(
 
     /**
      * Checks one source now ("Check now"): ignores its interval but not a pause or the 6 h back-off after YouTube
-     * blocked us. Returns how many new items were found (0 for an unknown id).
+     * blocked us. Reports [CheckNowResult.Paused] / [CheckNowResult.Blocked] when skipped, else how many new items
+     * were found (0 for an unknown id).
      */
-    suspend fun checkOne(id: Long): Int = checkLock.withLock {
-        val sub = exclusive { dao.get(id) } ?: return@withLock 0
-        runChecks(listOf(sub), fromBackground = false, ignoreInterval = true)
+    suspend fun checkOne(id: Long): CheckNowResult = checkLock.withLock {
+        val sub = exclusive { dao.get(id) } ?: return@withLock CheckNowResult.Done(0)
+        if (sub.paused) return@withLock CheckNowResult.Paused
+        if (sub.kind != SubscriptionKind.PODCAST && isBackingOff()) return@withLock CheckNowResult.Blocked
+        CheckNowResult.Done(runChecks(listOf(sub), fromBackground = false, ignoreInterval = true))
     }
+
+    private fun isBackingOff(): Boolean =
+        System.currentTimeMillis() < context.getSharedPreferences(BLOCK_PREFS, Context.MODE_PRIVATE).getLong(BLOCK_UNTIL, 0L)
 
     private suspend fun runChecks(all: List<SubscriptionEntity>, fromBackground: Boolean, ignoreInterval: Boolean): Int {
         if (all.isEmpty()) return 0
         val blockPrefs = context.getSharedPreferences(BLOCK_PREFS, Context.MODE_PRIVATE)
-        val backingOff = System.currentTimeMillis() < blockPrefs.getLong(BLOCK_UNTIL, 0L)
+        val backingOff = isBackingOff()
         val subs = if (backingOff) all.filter { it.kind == SubscriptionKind.PODCAST } else all
         if (subs.isEmpty()) return 0
         val downloaded: Set<String> = if (subs.any { it.kind != SubscriptionKind.PODCAST }) enqueuer.downloadedVideoIds() else emptySet()

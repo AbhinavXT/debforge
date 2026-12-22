@@ -192,7 +192,7 @@ class SubscriptionFeedTest {
         assertEquals(1, enq)
     }
 
-    @Test fun retriesAtMostThreeStuckItemsPerCheck() = runBlocking {
+    @Test fun retriesAtMostTwoStuckItemsPerCheckAfterTheFirst() = runBlocking {
         val store = FakeStore()
         val s = sub(1); store.subs[1] = s
         val tried = mutableListOf<String>()
@@ -202,7 +202,7 @@ class SubscriptionFeedTest {
         assertEquals(listOf("v5", "v4", "v3"), tried)
         tried.clear()
         run.run(listOf(s))
-        assertEquals(listOf("v5", "v4", "v3"), tried)
+        assertEquals(listOf("v5", "v4"), tried) // retries are capped separately
     }
 
     @Test fun itemsNotAfterSinceAreNeverDownloaded() = runBlocking {
@@ -222,6 +222,41 @@ class SubscriptionFeedTest {
         assertEquals(0, enq)
         assertEquals(1, r.newLabels.size)
         assertTrue(store.items[1]!!["a"]!!.isNew && !store.items[1]!!["a"]!!.queued)
+    }
+
+    @Test fun stuckLiveItemsDoNotUseTheCapOfNewUploads() = runBlocking {
+        val store = FakeStore()
+        val s = sub(1); store.subs[1] = s
+        // Five live streams already known and still without a format.
+        store.items[1] = (1..5).associate { "L$it" to FeedItemEntity(1, "L$it", "t", null, 5000L + it, null, null, isNew = true, queued = false) }.toMutableMap()
+        val entries = (1..5).map { e("L$it", 5000L + it) } + (1..4).map { e("n$it", 6000L + it) }
+        val tried = mutableListOf<String>()
+        SubscriptionRun(store, { entries }, { _, i -> tried += i.itemKey; if (i.itemKey.startsWith("L")) EnqueueResult.NO_FORMAT else EnqueueResult.QUEUED }, now = { 7000 }).run(listOf(s))
+        assertEquals(listOf("n4", "n3", "n2"), tried.filter { it.startsWith("n") }) // new uploads: the cap of 3
+        assertEquals(2, tried.count { it.startsWith("L") }) // retries: at most 2
+    }
+
+    @Test fun transientEnqueueFailureKeepsTheErrorAndCleanRunClearsIt() = runBlocking {
+        val store = FakeStore()
+        val s = sub(1); store.subs[1] = s
+        val outcomes = mutableListOf<Throwable?>()
+        var fail = true
+        val run = SubscriptionRun(store, { listOf(e("a", 3000)) }, { _, _ -> if (fail) throw java.io.IOException("offline") else EnqueueResult.QUEUED },
+            now = { 9000 }, onOutcome = { _, e -> outcomes += e })
+        run.run(listOf(s))
+        assertTrue(outcomes.last() is java.io.IOException)
+        fail = false
+        run.run(listOf(s))
+        assertNull(outcomes.last())
+    }
+
+    @Test fun permanentEnqueueFailureDoesNotSetTheError() = runBlocking {
+        val store = FakeStore()
+        val s = sub(1); store.subs[1] = s
+        val outcomes = mutableListOf<Throwable?>()
+        SubscriptionRun(store, { listOf(e("a", 3000)) }, { _, _ -> throw YouTubeException.Unavailable("private") },
+            now = { 9000 }, isPermanent = { it is YouTubeException.Unavailable }, onOutcome = { _, e -> outcomes += e }).run(listOf(s))
+        assertNull(outcomes.last())
     }
 
     @Test fun permanentFailuresAreHandledAndStopCrowdingOlderItems() = runBlocking {
