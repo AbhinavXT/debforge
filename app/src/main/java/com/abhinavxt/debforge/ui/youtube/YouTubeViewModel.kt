@@ -132,6 +132,8 @@ sealed interface YouTubeEvent {
     data class BatchDone(val added: Int, val already: Int, val failed: Int) : YouTubeEvent
     /** Following a channel failed (unreadable channel or no connection). */
     data object FollowFailed : YouTubeEvent
+    /** Turning on auto-download failed (a mix, an unreadable playlist, no connection or a YouTube block). */
+    data object ObserveFailed : YouTubeEvent
     /** Playing without downloading failed before it started. */
     data class StreamFailed(val kind: YouTubeErrorKind) : YouTubeEvent
     /** A related video went to the end of the play queue. */
@@ -291,6 +293,77 @@ class YouTubeViewModel @Inject constructor(
             }
         }
     }
+
+    private val _observeBusy = MutableStateFlow(false)
+    /** True while a playlist is being read to start auto-download (it can take a while for a long one). */
+    val observeBusy: StateFlow<Boolean> = _observeBusy.asStateFlow()
+
+    /** Channel urls with auto-download on (the channel is followed and its mode is not OFF). */
+    val autoDownloadUrls: StateFlow<Set<String>> = subscriptions.subscriptions
+        .map { list -> list.filter { it.kind == com.abhinavxt.debforge.data.subscriptions.SubscriptionKind.YT_CHANNEL && it.autoDownload != com.abhinavxt.debforge.data.subscriptions.AutoDownload.OFF }.map { it.url }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /** The key an observed playlist is stored under, or null for a mix / no list. */
+    fun playlistKey(listId: String): String? = subscriptions.playlistKey(listId)
+
+    /**
+     * Starts observing the open playlist with [form]. When [alsoDownload], the form is applied to the screen, every
+     * available loaded video is ticked and the existing batch download runs.
+     */
+    fun observePlaylist(form: ObserveForm, alsoDownload: Boolean) {
+        val p = _ui.value as? YouTubeUi.Playlist ?: return
+        if (_observeBusy.value) return
+        _observeBusy.value = true
+        viewModelScope.launch {
+            try {
+                subscriptions.observePlaylist(p.listId, p.title, form.toSettings())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.trySend(YouTubeEvent.ObserveFailed)
+                return@launch
+            } finally {
+                _observeBusy.value = false
+            }
+            if (alsoDownload) {
+                updatePlaylist { cur ->
+                    cur.copy(
+                        audioOnly = form.audio, quality = form.quality, toFolder = form.folder,
+                        selected = cur.items.filter { !it.unavailable }.mapTo(LinkedHashSet()) { it.result.url },
+                    )
+                }
+                downloadPlaylist()
+            }
+        }
+    }
+
+    /** Follows the channel page's channel if needed, then turns auto-download on with [form] (or changes its settings). */
+    fun observeChannel(channelUrl: String, form: ObserveForm) {
+        if (_followBusy.value == channelUrl) return
+        _followBusy.value = channelUrl
+        viewModelScope.launch {
+            try {
+                val canonical = com.abhinavxt.debforge.domain.YouTubeChannelLinks.canonicalUrl(channelUrl)
+                    ?: _canonicalByPage.value[channelUrl] ?: subscriptions.canonicalChannelUrl(channelUrl)
+                val sub = canonical?.let { subscriptions.followedChannel(it) }
+                    ?: when (val r = subscriptions.follow(channelUrl)) {
+                        is com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository.FollowResult.Followed -> r.sub
+                        is com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository.FollowResult.AlreadyFollowing -> r.sub
+                    }
+                rememberCanonical(channelUrl, sub.url)
+                subscriptions.setObserve(sub.id, form.toSettings())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.trySend(YouTubeEvent.ObserveFailed)
+            } finally {
+                if (_followBusy.value == channelUrl) _followBusy.value = null
+            }
+        }
+    }
+
+    /** Stops auto-download of an observed playlist (its row is deleted) or a followed channel (it stays followed). */
+    fun stopObserving(id: Long) { viewModelScope.launch { runCatching { subscriptions.removeObserve(id) } } }
 
     /** Opens a "New" tile like a search result, and marks it seen. */
     fun openNew(item: com.abhinavxt.debforge.data.subscriptions.NewFeedItem) {

@@ -70,6 +70,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
@@ -224,6 +225,43 @@ fun YouTubeScreen(
         val channelSort by viewModel.channelSort.collectAsStateWithLifecycle()
         FollowedChannelsDialog(channels, channelSort, viewModel::setChannelSort, viewModel::setChannelPinned, viewModel::openChannel, { channelsOpen = false })
     }
+    var observedOpen by remember { mutableStateOf(false) }
+    if (observedOpen) ObservedSourcesHost({ observedOpen = false })
+    val autoDownloadUrls by viewModel.autoDownloadUrls.collectAsStateWithLifecycle()
+    val observeBusy by viewModel.observeBusy.collectAsStateWithLifecycle()
+    var observeAsk by remember { mutableStateOf<ObserveAsk?>(null) }
+    var observeAlso by remember { mutableStateOf<ObserveForm?>(null) }
+    var observeStop by remember { mutableStateOf<ObserveAsk?>(null) }
+    val playlistUi = ui as? YouTubeUi.Playlist
+    val observedPlaylistSub = playlistUi?.let { viewModel.playlistKey(it.listId) }?.let { followedSubs[it] }
+    observeAsk?.let { ask ->
+        ObserveDialog(
+            title = stringResource(if (ask.on) R.string.yt_observe_edit_title else R.string.yt_observe_title),
+            source = ask.name, initial = ask.form, playlist = ask.channelUrl == null,
+            confirmLabel = stringResource(if (ask.on) R.string.action_save else R.string.yt_observe_start),
+            onConfirm = { form ->
+                observeAsk = null
+                if (ask.channelUrl != null) viewModel.observeChannel(ask.channelUrl, form)
+                else if ((playlistUi?.items?.count { !it.unavailable } ?: 0) > 0) observeAlso = form
+                else viewModel.observePlaylist(form, alsoDownload = false)
+            },
+            onDismiss = { observeAsk = null },
+            onTurnOff = if (ask.on) ({ observeAsk = null; observeStop = ask }) else null,
+        )
+    }
+    observeAlso?.let { form ->
+        ObserveAlsoDialog(
+            count = playlistUi?.items?.count { !it.unavailable } ?: 0,
+            onAnswer = { also -> observeAlso = null; viewModel.observePlaylist(form, also) },
+            onDismiss = { observeAlso = null },
+        )
+    }
+    observeStop?.let { ask ->
+        ObserveStopDialog(ask.name, playlist = ask.channelUrl == null, onConfirm = {
+            observeStop = null
+            followedSubs[ask.subUrl]?.let { viewModel.stopObserving(it.id) }
+        }, onDismiss = { observeStop = null })
+    }
     val hasChannels = remember(followedSubs) { followedSubs.values.any { it.kind == com.abhinavxt.debforge.data.subscriptions.SubscriptionKind.YT_CHANNEL } }
     val canonicalByPage by viewModel.canonicalByPage.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -257,6 +295,7 @@ fun YouTubeScreen(
     val msgNoSubtitle = stringResource(R.string.yt_queued_no_subtitle)
     val msgSubtitleAdded = stringResource(R.string.yt_subtitle_added)
     val msgFollowFailed = stringResource(R.string.yt_follow_failed)
+    val msgObserveFailed = stringResource(R.string.yt_observe_failed)
     val msgQueueAdded = stringResource(R.string.yt_queue_added)
     val msgQueueAlready = stringResource(R.string.yt_queue_already)
     val viewDownloads = stringResource(R.string.yt_view_downloads)
@@ -290,6 +329,7 @@ fun YouTubeScreen(
                     YouTubeEvent.QUEUED_NO_SUBTITLE -> msgNoSubtitle
                     YouTubeEvent.SUBTITLE_ADDED -> msgSubtitleAdded
                     YouTubeEvent.FollowFailed -> msgFollowFailed
+                    YouTubeEvent.ObserveFailed -> msgObserveFailed
                     YouTubeEvent.AddedToPlayQueue -> msgQueueAdded
                     YouTubeEvent.AlreadyInPlayQueue -> msgQueueAlready
                     is YouTubeEvent.StreamFailed -> res.getString(errorText(e.kind))
@@ -300,7 +340,7 @@ fun YouTubeScreen(
                         e.failed.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.yt_batch_failed, it, it) },
                     ).joinToString(" · ")
                 },
-                actionLabel = if (e == YouTubeEvent.QUEUE_FAILED || e == YouTubeEvent.FollowFailed || e is YouTubeEvent.StreamFailed || e is YouTubeEvent.PlaylistAdd || e == YouTubeEvent.AddedToPlayQueue || e == YouTubeEvent.AlreadyInPlayQueue) null else viewDownloads,
+                actionLabel = if (e == YouTubeEvent.QUEUE_FAILED || e == YouTubeEvent.FollowFailed || e == YouTubeEvent.ObserveFailed || e is YouTubeEvent.StreamFailed || e is YouTubeEvent.PlaylistAdd || e == YouTubeEvent.AddedToPlayQueue || e == YouTubeEvent.AlreadyInPlayQueue) null else viewDownloads,
                 duration = if (queuedOk) SnackbarDuration.Long else SnackbarDuration.Short,
             )
             if (r == SnackbarResult.ActionPerformed) onOpenDownloads()
@@ -331,6 +371,9 @@ fun YouTubeScreen(
         Column(Modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.Companion.systemBars.only(androidx.compose.foundation.layout.WindowInsetsSides.Top + androidx.compose.foundation.layout.WindowInsetsSides.Horizontal)).clipToBounds().nestedScroll(bar.connection)) {
             Column(Modifier.slideAway(bar).onFocusChanged { if (it.hasFocus) bar.reset() }) {
             ScreenHeader(stringResource(R.string.yt_title), subtitle = stringResource(R.string.yt_subtitle)) {
+                if (segment == SEG_YOUTUBE) IconButton(onClick = { observedOpen = true }) {
+                    Icon(Icons.Rounded.Autorenew, contentDescription = stringResource(R.string.yt_observe_sources_title))
+                }
                 HeaderNavActions(onOpenSettings, onOpenDownloads = onOpenDownloads, activeCount = activeDownloads)
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -382,6 +425,16 @@ fun YouTubeScreen(
                         onLoadMore = viewModel::loadMorePlaylist, onLoadAll = viewModel::loadAllPlaylist,
                         onCancelLoad = viewModel::cancelLoadAll, onDownload = viewModel::downloadPlaylist,
                         onCancelBatch = viewModel::cancelBatch,
+                        observing = observedPlaylistSub != null, observeBusy = observeBusy,
+                        onObserve = { on ->
+                            val p = playlistUi
+                            if (p != null) {
+                                val key = viewModel.playlistKey(p.listId).orEmpty()
+                                val sub = observedPlaylistSub
+                                if (on) observeAsk = ObserveAsk(p.title, observeFormForPlaylist(p.audioOnly, p.quality, p.toFolder), null, false, key)
+                                else if (sub != null) observeStop = ObserveAsk(sub.title, observeFormOf(sub), null, true, key)
+                            }
+                        },
                     ),
                     onLoadMore = viewModel::loadMore,
                     onFilters = viewModel::setFilters,
@@ -403,6 +456,12 @@ fun YouTubeScreen(
                     canonicalByPage = canonicalByPage,
                     onToggleFollow = viewModel::toggleFollow,
                     onEditFilters = { filtersFor = it },
+                    autoDownloadUrls = autoDownloadUrls,
+                    onAutoDownload = { pageUrl, canonical, name ->
+                        val sub = canonical?.let { followedSubs[it] }
+                        val on = sub != null && sub.autoDownload != com.abhinavxt.debforge.data.subscriptions.AutoDownload.OFF
+                        observeAsk = ObserveAsk(name, observeFormForChannel(sub), pageUrl, on, canonical.orEmpty())
+                    },
                     hasChannels = hasChannels,
                     onOpenChannels = { channelsOpen = true },
                 )
@@ -474,6 +533,8 @@ internal fun YouTubeContent(
     canonicalByPage: Map<String, String> = emptyMap(),
     onToggleFollow: (String) -> Unit = {},
     onEditFilters: (String) -> Unit = {},
+    autoDownloadUrls: Set<String> = emptySet(),
+    onAutoDownload: (pageUrl: String, canonical: String?, name: String) -> Unit = { _, _, _ -> },
     hasChannels: Boolean = false,
     onOpenChannels: () -> Unit = {},
     onOpenRelated: (YouTubeSearchResult) -> Unit = {},
@@ -497,7 +558,7 @@ internal fun YouTubeContent(
         when (state) {
             YouTubeUi.Empty -> EmptyState(input, clipLink, onInput, onSubmit, onPaste, trending, recent, onRemoveRecent, onClearRecent, onPick, onChannel, onLoadTrending, onDownloadResult, onAddToQueue, streamingUrl, newItems, onNew, onMarkAllSeen, caughtUp, onDismissNew, hasChannels, onOpenChannels)
             YouTubeUi.Resolving -> Skeleton()
-            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, onChannelTab, recent, onRemoveRecent, onClearRecent, resultsList, onDownloadResult, onAddToQueue, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters)
+            is YouTubeUi.Results -> ResultsState(state, input, onInput, onSubmit, onPaste, onPick, onChannel, onLoadMore, onFilters, onChannelTab, recent, onRemoveRecent, onClearRecent, resultsList, onDownloadResult, onAddToQueue, streamingUrl, followedUrls, followBusy, canonicalByPage, onToggleFollow, onEditFilters, autoDownloadUrls, onAutoDownload)
             is YouTubeUi.Preview -> PreviewState(state, onReset, onMode, onSelect, onSubtitle, onDownload, onPlay, onChannel, onOpenRelated, onAddToQueue, onClosePreview, onOpenPlaylist)
             is YouTubeUi.Playlist -> PlaylistState(state, onReset, playlistActions, onChannel)
             is YouTubeUi.Error -> MessageState(
@@ -630,6 +691,8 @@ private fun ResultsState(
     canonicalByPage: Map<String, String>,
     onToggleFollow: (String) -> Unit,
     onEditFilters: (String) -> Unit,
+    autoDownloadUrls: Set<String>,
+    onAutoDownload: (pageUrl: String, canonical: String?, name: String) -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     val followFocus = remember { FocusRequester() }
@@ -687,6 +750,10 @@ private fun ResultsState(
                 val followBusy = followBusy == channelUrl
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(r.query, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
+                    val autoOn = canonical != null && canonical in autoDownloadUrls
+                    TextButton(onClick = { onAutoDownload(channelUrl, canonical, r.query) }, enabled = !followBusy, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(if (autoOn) R.string.yt_observe_channel_on else R.string.yt_observe_channel), maxLines = 1)
+                    }
                     if (following && canonical != null) TextButton(onClick = { onEditFilters(canonical) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_channel_filters)) }
                     val btnMod = Modifier.heightIn(min = 48.dp).focusRequester(followFocus)
                         .focusProperties { down = if (r.tabs.isNotEmpty()) tabFocus else if (r.items.isEmpty()) FocusRequester.Default else firstRow }
@@ -849,6 +916,9 @@ private fun ResultRow(
     }
 }
 
+/** An open auto-download dialog: [channelUrl] is the channel page it came from (null for a playlist), [subUrl] the stored url of the source, [on] whether it is already on. */
+internal class ObserveAsk(val name: String, val form: ObserveForm, val channelUrl: String?, val on: Boolean, val subUrl: String)
+
 /** What the playlist page can do; one holder keeps the screen's parameter list short. */
 class PlaylistActions(
     val onToggle: (String) -> Unit = {}, val onLongPress: (String) -> Unit = {},
@@ -856,6 +926,7 @@ class PlaylistActions(
     val onQuality: (DefaultQuality) -> Unit = {}, val onAudioOnly: (Boolean) -> Unit = {}, val onFolder: (Boolean) -> Unit = {},
     val onLoadMore: () -> Unit = {}, val onLoadAll: () -> Unit = {}, val onCancelLoad: () -> Unit = {},
     val onDownload: () -> Unit = {}, val onCancelBatch: () -> Unit = {},
+    val observing: Boolean = false, val observeBusy: Boolean = false, val onObserve: (Boolean) -> Unit = {},
 )
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -949,6 +1020,7 @@ private fun PlaylistState(
                 }
                 item { SwitchRow(stringResource(R.string.yt_audio_only), p.audioOnly, !busy, a.onAudioOnly, Modifier.fillMaxWidth().focusRequester(audioFocus)) }
                 if (!p.isMix) item { SwitchRow(stringResource(R.string.yt_playlist_folder), p.toFolder, !busy, a.onFolder, Modifier.fillMaxWidth()) }
+                if (!p.isMix) item { SwitchRow(stringResource(R.string.yt_observe_title), a.observing, !busy && !a.observeBusy, a.onObserve, Modifier.fillMaxWidth()) }
                 item {
                     FlowRow(Modifier.fillMaxWidth()) {
                         TextButton(onClick = { a.onSelectAll(true) }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_select_all)) }
@@ -1029,7 +1101,7 @@ private fun PlaylistState(
 
 /** A labelled switch whose whole row is the focus target and toggles. */
 @Composable
-private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+internal fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
     Row(
         modifier.heightIn(min = 48.dp).clip(RowShape).focusRing(source, RowShape)
@@ -1044,7 +1116,7 @@ private fun SwitchRow(label: String, checked: Boolean, enabled: Boolean, onChang
 }
 
 @Composable
-private fun qualityLabel(q: DefaultQuality) = when (q) {
+internal fun qualityLabel(q: DefaultQuality) = when (q) {
     DefaultQuality.BEST -> stringResource(R.string.set_yt_quality_best)
     DefaultQuality.AUDIO -> stringResource(R.string.set_yt_quality_audio)
     else -> "${q.height}p"

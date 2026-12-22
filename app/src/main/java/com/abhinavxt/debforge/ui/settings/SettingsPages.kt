@@ -74,6 +74,7 @@ internal class SettingsActions(
     val showSignOut: () -> Unit,
     val showFolderPicker: () -> Unit,
     val showFollows: () -> Unit,
+    val showObserved: () -> Unit,
     val showPosterSetup: () -> Unit,
 )
 
@@ -211,6 +212,13 @@ private fun LazyListScope.homeItems(viewModel: SettingsViewModel, actions: Setti
                 subtitle = if (follows.isEmpty() && channels.isEmpty() && podcasts.isEmpty()) stringResource(R.string.set_following_none)
                 else (follows.size + channels.size + podcasts.size).let { pluralRes(R.plurals.set_following_count, it, it) },
                 onClick = if (follows.isEmpty() && channels.isEmpty() && podcasts.isEmpty()) null else actions.showFollows
+            )
+            RowDivider()
+            SettingRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.yt_observe_sources_title),
+                subtitle = stringResource(R.string.set_observed_detail),
+                onClick = actions.showObserved
             )
             RowDivider()
             TmdbKeyRow(

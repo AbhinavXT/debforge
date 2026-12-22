@@ -135,6 +135,7 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
     val podcasts by viewModel.podcasts.collectAsStateWithLifecycle()
     var posterSetupOpen by remember { mutableStateOf(false) }
     var followsOpen by remember { mutableStateOf(false) }
+    var observedOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val activeName = providers.firstOrNull { it.active }?.info?.displayName
         ?: stringResource(R.string.set_service_fallback)
@@ -156,6 +157,7 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
         showSignOut = { showSignOutDialog = true },
         showFolderPicker = { showFolderDialog = true },
         showFollows = { followsOpen = true },
+        showObserved = { observedOpen = true },
         showPosterSetup = { posterSetupOpen = true }
     )
 
@@ -294,6 +296,7 @@ fun SettingsScreen(onConnect: () -> Unit, onBack: (() -> Unit)? = null, viewMode
 
     // Nothing left to list after the last unfollow: close the dialog.
     LaunchedEffect(follows.isEmpty() && channels.isEmpty() && podcasts.isEmpty()) { if (follows.isEmpty() && channels.isEmpty() && podcasts.isEmpty()) followsOpen = false }
+    if (observedOpen) com.abhinavxt.debforge.ui.youtube.ObservedSourcesHost({ observedOpen = false })
     if (followsOpen) {
         // Built once per open, not once per row.
         val autoDownloadOptions = remember {
