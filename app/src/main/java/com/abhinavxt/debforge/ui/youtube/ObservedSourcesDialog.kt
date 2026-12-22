@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -52,9 +53,10 @@ fun ObservedSourcesHost(onDismiss: () -> Unit, viewModel: ObservedSourcesViewMod
     val sources by viewModel.sources.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val note by viewModel.note.collectAsStateWithLifecycle()
     DisposableEffect(Unit) { onDispose { viewModel.clearMessage() } }
     ObservedSourcesDialog(
-        sources, busy, message?.let { stringResource(it) },
+        sources, busy, message?.let { stringResource(it) }, note?.let { checkNowText(it) },
         onPause = viewModel::pause, onResume = viewModel::resume, onCheckNow = viewModel::check,
         onSave = viewModel::save, onRemove = viewModel::remove, onDismiss = onDismiss,
     )
@@ -67,6 +69,7 @@ internal fun ObservedSourcesDialog(
     sources: List<SubscriptionEntity>,
     busy: Set<Long>,
     message: String?,
+    note: String?,
     onPause: (Long) -> Unit,
     onResume: (Long) -> Unit,
     onCheckNow: (Long) -> Unit,
@@ -102,6 +105,7 @@ internal fun ObservedSourcesDialog(
                     }
                 }
                 if (message != null) Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                if (note != null && message == null) Text(note, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 if (sources.isEmpty()) Text(
                     stringResource(R.string.yt_observe_empty), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -109,6 +113,7 @@ internal fun ObservedSourcesDialog(
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(sources, key = { it.id }, contentType = { "source" }) { s ->
                         val working = s.id in busy
+                        LaunchedEffect(s.id, s.lastError) { s.lastError?.let { android.util.Log.w("ObservedSources", "check of ${s.url} failed: $it") } }
                         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                             Text(s.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
@@ -139,7 +144,7 @@ private fun observeSubtitle(s: SubscriptionEntity): String {
     val kind = stringResource(if (s.kind == SubscriptionKind.YT_PLAYLIST) R.string.yt_observe_kind_playlist else R.string.yt_observe_kind_channel)
     val status = when (observeStatus(s)) {
         ObserveStatus.PAUSED -> stringResource(R.string.yt_observe_paused)
-        ObserveStatus.ERROR -> stringResource(R.string.yt_observe_error, s.lastError.orEmpty())
+        ObserveStatus.ERROR -> stringResource(if (isBlockedError(s.lastError)) R.string.yt_observe_error_blocked else R.string.yt_observe_error_generic)
         ObserveStatus.NEVER -> stringResource(R.string.yt_observe_never)
         ObserveStatus.CHECKED -> stringResource(
             R.string.yt_observe_checked,
@@ -147,4 +152,12 @@ private fun observeSubtitle(s: SubscriptionEntity): String {
         )
     }
     return "$kind · $status"
+}
+
+@Composable
+private fun checkNowText(note: CheckNowNote): String = when (note) {
+    is CheckNowNote.Queued -> pluralStringResource(R.plurals.yt_observe_check_queued, note.count, note.count)
+    CheckNowNote.NoNew -> stringResource(R.string.yt_observe_check_none)
+    CheckNowNote.Paused -> stringResource(R.string.yt_observe_check_paused)
+    CheckNowNote.Blocked -> stringResource(R.string.yt_observe_check_blocked)
 }

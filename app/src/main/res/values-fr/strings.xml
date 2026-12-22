@@ -1682,7 +1682,6 @@
     <string name="yt_observe_kind_playlist">Playlist</string>
     <string name="yt_observe_kind_channel">Chaîne</string>
     <string name="yt_observe_paused">En pause</string>
-    <string name="yt_observe_error">Dernière vérification échouée : %s</string>
     <string name="yt_observe_never">Pas encore vérifié</string>
     <string name="yt_observe_checked">Vérifié %s</string>
     <string name="yt_observe_pause">Pause</string>
@@ -1690,6 +1689,17 @@
     <string name="yt_observe_check_now">Vérifier maintenant</string>
     <string name="yt_observe_edit">Modifier</string>
     <string name="set_observed_detail">Playlists et chaînes vérifiées pour de nouvelles vidéos</string>
+    <string name="yt_observe_error_generic">Vérification impossible. Nouvel essai prévu.</string>
+    <string name="yt_observe_error_blocked">YouTube bloque les vérifications pour le moment</string>
+    <string name="yt_observe_check_none">Aucune nouvelle vidéo</string>
+    <string name="yt_observe_check_paused">En pause : reprenez pour vérifier</string>
+    <string name="yt_observe_check_blocked">YouTube bloque les vérifications ; réessayez plus tard</string>
+    <string name="yt_observe_also_title_all">Télécharger aussi toutes les vidéos ?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="one">Nouvelles vidéos en file : %1$d</item>
+        <item quantity="many">Nouvelles vidéos en file : %1$d</item>
+        <item quantity="other">Nouvelles vidéos en file : %1$d</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="one">Télécharger aussi la vidéo actuelle (%d) ?</item>
         <item quantity="many">Télécharger aussi les %d vidéos actuelles ?</item>

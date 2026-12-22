@@ -251,7 +251,7 @@ fun YouTubeScreen(
     }
     observeAlso?.let { form ->
         ObserveAlsoDialog(
-            count = playlistUi?.items?.count { !it.unavailable } ?: 0,
+            count = playlistUi?.let { alsoDownloadCount(it.total, it.items.size, it.hasMore) },
             onAnswer = { also -> observeAlso = null; viewModel.observePlaylist(form, also) },
             onDismiss = { observeAlso = null },
         )
@@ -748,21 +748,24 @@ private fun ResultsState(
                 val canonical = com.abhinavxt.debforge.domain.YouTubeChannelLinks.canonicalUrl(channelUrl) ?: canonicalByPage[channelUrl]
                 val following = canonical != null && canonical in followedUrls
                 val followBusy = followBusy == channelUrl
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(r.query, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).semantics { heading() })
-                    val autoOn = canonical != null && canonical in autoDownloadUrls
-                    TextButton(onClick = { onAutoDownload(channelUrl, canonical, r.query) }, enabled = !followBusy, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(stringResource(if (autoOn) R.string.yt_observe_channel_on else R.string.yt_observe_channel), maxLines = 1)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(r.query, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().semantics { heading() })
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+                        val btnMod = Modifier.heightIn(min = 48.dp).focusRequester(followFocus)
+                            .focusProperties { down = if (r.tabs.isNotEmpty()) tabFocus else if (r.items.isEmpty()) FocusRequester.Default else firstRow }
+                        val label: @Composable () -> Unit = {
+                            if (followBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            else Text(stringResource(if (following) R.string.yt_following else R.string.yt_follow))
+                        }
+                        if (following) OutlinedButton(onClick = { onToggleFollow(channelUrl) }, enabled = !followBusy, modifier = btnMod, content = { label() })
+                        else Button(onClick = { onToggleFollow(channelUrl) }, enabled = !followBusy, modifier = btnMod, content = { label() })
+                        val autoOn = canonical != null && canonical in autoDownloadUrls
+                        // Until the channel's canonical url is known we can't tell whether auto-download is on, and saving would overwrite its settings.
+                        TextButton(onClick = { onAutoDownload(channelUrl, canonical, r.query) }, enabled = !followBusy && canonical != null, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(if (autoOn) R.string.yt_observe_channel_on else R.string.yt_observe_channel), maxLines = 1)
+                        }
+                        if (following && canonical != null) TextButton(onClick = { onEditFilters(canonical) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_channel_filters)) }
                     }
-                    if (following && canonical != null) TextButton(onClick = { onEditFilters(canonical) }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.yt_channel_filters)) }
-                    val btnMod = Modifier.heightIn(min = 48.dp).focusRequester(followFocus)
-                        .focusProperties { down = if (r.tabs.isNotEmpty()) tabFocus else if (r.items.isEmpty()) FocusRequester.Default else firstRow }
-                    val label: @Composable () -> Unit = {
-                        if (followBusy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text(stringResource(if (following) R.string.yt_following else R.string.yt_follow))
-                    }
-                    if (following) OutlinedButton(onClick = { onToggleFollow(channelUrl) }, enabled = !followBusy, modifier = btnMod, content = { label() })
-                    else Button(onClick = { onToggleFollow(channelUrl) }, enabled = !followBusy, modifier = btnMod, content = { label() })
                 }
             }
         }

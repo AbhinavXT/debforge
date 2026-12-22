@@ -1614,7 +1614,6 @@
     <string name="yt_observe_kind_playlist">Playlist</string>
     <string name="yt_observe_kind_channel">Channel</string>
     <string name="yt_observe_paused">Paused</string>
-    <string name="yt_observe_error">Last check failed: %s</string>
     <string name="yt_observe_never">Not checked yet</string>
     <string name="yt_observe_checked">Checked %s</string>
     <string name="yt_observe_pause">Pause</string>
@@ -1622,6 +1621,16 @@
     <string name="yt_observe_check_now">Check now</string>
     <string name="yt_observe_edit">Edit</string>
     <string name="set_observed_detail">Playlists and channels checked for new videos</string>
+    <string name="yt_observe_error_generic">Couldn\'t check. Will try again.</string>
+    <string name="yt_observe_error_blocked">YouTube is blocking checks for now</string>
+    <string name="yt_observe_check_none">No new videos</string>
+    <string name="yt_observe_check_paused">Paused — resume to check</string>
+    <string name="yt_observe_check_blocked">YouTube is blocking checks; try again later</string>
+    <string name="yt_observe_also_title_all">Also download all videos?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="one">Queued %1$d new video</item>
+        <item quantity="other">Queued %1$d new videos</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="one">Also download the current %d video?</item>
         <item quantity="other">Also download the current %d videos?</item>

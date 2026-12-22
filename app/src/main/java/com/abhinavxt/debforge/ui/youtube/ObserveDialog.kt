@@ -87,10 +87,10 @@ internal fun ObserveDialog(
 
 /** "Also download the current N videos?" after turning auto-download on for a playlist. */
 @Composable
-internal fun ObserveAlsoDialog(count: Int, onAnswer: (also: Boolean) -> Unit, onDismiss: () -> Unit) {
+internal fun ObserveAlsoDialog(count: Int?, onAnswer: (also: Boolean) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.yt_observe_also_title, count, count)) },
+        title = { Text(if (count == null) stringResource(R.string.yt_observe_also_title_all) else androidx.compose.ui.res.pluralStringResource(R.plurals.yt_observe_also_title, count, count)) },
         text = { Text(stringResource(R.string.yt_observe_also_detail)) },
         confirmButton = { TextButton(onClick = { onAnswer(true) }) { Text(stringResource(R.string.yt_observe_also_yes)) } },
         dismissButton = { TextButton(onClick = { onAnswer(false) }) { Text(stringResource(R.string.yt_observe_also_no)) } },

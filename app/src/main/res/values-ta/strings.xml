@@ -1612,7 +1612,6 @@
     <string name="yt_observe_kind_playlist">பிளேலிஸ்ட்</string>
     <string name="yt_observe_kind_channel">சேனல்</string>
     <string name="yt_observe_paused">இடைநிறுத்தம்</string>
-    <string name="yt_observe_error">கடைசிச் சரிபார்ப்பு தோல்வி: %s</string>
     <string name="yt_observe_never">இன்னும் சரிபார்க்கவில்லை</string>
     <string name="yt_observe_checked">சரிபார்த்தது %s</string>
     <string name="yt_observe_pause">இடைநிறுத்து</string>
@@ -1620,6 +1619,16 @@
     <string name="yt_observe_check_now">இப்போது சரிபார்</string>
     <string name="yt_observe_edit">திருத்து</string>
     <string name="set_observed_detail">புதிய வீடியோக்களுக்குச் சரிபார்க்கப்படும் பிளேலிஸ்ட்கள், சேனல்கள்</string>
+    <string name="yt_observe_error_generic">சரிபார்க்க முடியவில்லை. மீண்டும் முயற்சிக்கப்படும்.</string>
+    <string name="yt_observe_error_blocked">YouTube தற்போது சரிபார்ப்பைத் தடுக்கிறது</string>
+    <string name="yt_observe_check_none">புதிய வீடியோக்கள் இல்லை</string>
+    <string name="yt_observe_check_paused">இடைநிறுத்தம் — சரிபார்க்க மீண்டும் தொடங்கவும்</string>
+    <string name="yt_observe_check_blocked">YouTube சரிபார்ப்பைத் தடுக்கிறது; பிறகு முயற்சிக்கவும்</string>
+    <string name="yt_observe_also_title_all">எல்லா வீடியோக்களையும் பதிவிறக்கவா?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="one">வரிசையில் புதிய வீடியோக்கள்: %1$d</item>
+        <item quantity="other">வரிசையில் புதிய வீடியோக்கள்: %1$d</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="one">தற்போதைய %d வீடியோவையும் பதிவிறக்கவா?</item>
         <item quantity="other">தற்போதைய %d வீடியோக்களையும் பதிவிறக்கவா?</item>

@@ -81,3 +81,34 @@ class ObserveFormTest {
         assertEquals(ObserveStatus.CHECKED, observeStatus(entity(checked = 5)))
     }
 }
+
+class ObserveCheckAndAlsoTest {
+    private fun video(i: Int, url: String = "https://youtu.be/v$i", unavailable: Boolean = false) = com.abhinavxt.debforge.domain.PlaylistVideo(
+        i, com.abhinavxt.debforge.domain.YouTubeSearchResult(url = url, title = "t$i", channel = "c", durationSec = 10, thumbnailUrl = null), unavailable,
+    )
+
+    @org.junit.Test fun checkNowMessages() {
+                org.junit.Assert.assertEquals(CheckNowNote.Queued(3), checkNowNote(com.abhinavxt.debforge.data.subscriptions.CheckNowResult.Done(3)))
+        org.junit.Assert.assertEquals(CheckNowNote.NoNew, checkNowNote(com.abhinavxt.debforge.data.subscriptions.CheckNowResult.Done(0)))
+        org.junit.Assert.assertEquals(CheckNowNote.Paused, checkNowNote(com.abhinavxt.debforge.data.subscriptions.CheckNowResult.Paused))
+        org.junit.Assert.assertEquals(CheckNowNote.Blocked, checkNowNote(com.abhinavxt.debforge.data.subscriptions.CheckNowResult.Blocked))
+    }
+
+    @org.junit.Test fun blockedErrorDetection() {
+        org.junit.Assert.assertTrue(isBlockedError("YouTube is temporarily blocking requests"))
+        org.junit.Assert.assertFalse(isBlockedError("java.net.UnknownHostException"))
+        org.junit.Assert.assertFalse(isBlockedError(null))
+    }
+
+    @org.junit.Test fun alsoCountUsesTotalWhenKnown() {
+        org.junit.Assert.assertEquals(250, alsoDownloadCount(250, 100, hasMore = true))
+        org.junit.Assert.assertEquals(100, alsoDownloadCount(50, 100, hasMore = false)) // a stale total never undercounts
+        org.junit.Assert.assertNull(alsoDownloadCount(-1, 100, hasMore = true))
+        org.junit.Assert.assertEquals(100, alsoDownloadCount(-1, 100, hasMore = false))
+    }
+
+    @org.junit.Test fun alsoSelectionSkipsUnavailableAndDownloaded() {
+        val items = listOf(video(1), video(2, unavailable = true), video(3), video(4))
+        org.junit.Assert.assertEquals(setOf("https://youtu.be/v1", "https://youtu.be/v4"), alsoDownloadSelection(items, setOf("https://youtu.be/v3")))
+    }
+}

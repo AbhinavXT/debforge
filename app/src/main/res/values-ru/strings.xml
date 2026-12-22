@@ -1752,7 +1752,6 @@
     <string name="yt_observe_kind_playlist">Плейлист</string>
     <string name="yt_observe_kind_channel">Канал</string>
     <string name="yt_observe_paused">Приостановлено</string>
-    <string name="yt_observe_error">Последняя проверка не удалась: %s</string>
     <string name="yt_observe_never">Ещё не проверялось</string>
     <string name="yt_observe_checked">Проверено %s</string>
     <string name="yt_observe_pause">Приостановить</string>
@@ -1760,6 +1759,18 @@
     <string name="yt_observe_check_now">Проверить сейчас</string>
     <string name="yt_observe_edit">Изменить</string>
     <string name="set_observed_detail">Плейлисты и каналы, которые проверяются на новые видео</string>
+    <string name="yt_observe_error_generic">Не удалось проверить. Попробуем снова.</string>
+    <string name="yt_observe_error_blocked">YouTube пока блокирует проверки</string>
+    <string name="yt_observe_check_none">Новых видео нет</string>
+    <string name="yt_observe_check_paused">На паузе — возобновите для проверки</string>
+    <string name="yt_observe_check_blocked">YouTube блокирует проверки; повторите позже</string>
+    <string name="yt_observe_also_title_all">Скачать также все видео?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="one">Новых видео в очереди: %1$d</item>
+        <item quantity="few">Новых видео в очереди: %1$d</item>
+        <item quantity="many">Новых видео в очереди: %1$d</item>
+        <item quantity="other">Новых видео в очереди: %1$d</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="one">Скачать также текущее видео (%d)?</item>
         <item quantity="few">Скачать также текущие видео (%d)?</item>

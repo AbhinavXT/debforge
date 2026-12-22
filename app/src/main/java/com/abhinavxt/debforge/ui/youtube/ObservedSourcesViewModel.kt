@@ -37,11 +37,16 @@ class ObservedSourcesViewModel @Inject constructor(
     /** A failure to show in the dialog (string resource), until [clearMessage]. */
     val message: StateFlow<Int?> = _message.asStateFlow()
 
-    fun clearMessage() { _message.value = null }
+    private val _note = MutableStateFlow<CheckNowNote?>(null)
+    /** What the last "Check now" did, until [clearMessage] or the next action. */
+    val note: StateFlow<CheckNowNote?> = _note.asStateFlow()
+
+    fun clearMessage() { _message.value = null; _note.value = null }
 
     private fun run(id: Long, @StringRes failure: Int = R.string.yt_observe_failed, block: suspend () -> Unit) {
         if (id in _busy.value) return
         _busy.update { it + id }
+        _note.value = null
         viewModelScope.launch {
             try { block() } catch (e: CancellationException) { throw e } catch (e: Exception) { _message.value = failure }
             finally { _busy.update { it - id } }
@@ -50,7 +55,7 @@ class ObservedSourcesViewModel @Inject constructor(
 
     fun pause(id: Long) = run(id) { subscriptions.pause(id) }
     fun resume(id: Long) = run(id) { subscriptions.resume(id) }
-    fun check(id: Long) = run(id) { checkNow.check(id) }
+    fun check(id: Long) = run(id) { _note.value = checkNowNote(checkNow.check(id)) }
     fun save(id: Long, form: ObserveForm) = run(id) { subscriptions.setObserve(id, form.toSettings()) }
     fun remove(id: Long) = run(id) { subscriptions.removeObserve(id) }
 }

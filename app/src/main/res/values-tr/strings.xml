@@ -1612,7 +1612,6 @@
     <string name="yt_observe_kind_playlist">Oynatma listesi</string>
     <string name="yt_observe_kind_channel">Kanal</string>
     <string name="yt_observe_paused">Duraklatıldı</string>
-    <string name="yt_observe_error">Son kontrol başarısız: %s</string>
     <string name="yt_observe_never">Henüz kontrol edilmedi</string>
     <string name="yt_observe_checked">Kontrol: %s</string>
     <string name="yt_observe_pause">Duraklat</string>
@@ -1620,6 +1619,16 @@
     <string name="yt_observe_check_now">Şimdi kontrol et</string>
     <string name="yt_observe_edit">Düzenle</string>
     <string name="set_observed_detail">Yeni videolar için kontrol edilen listeler ve kanallar</string>
+    <string name="yt_observe_error_generic">Kontrol edilemedi. Yeniden denenecek.</string>
+    <string name="yt_observe_error_blocked">YouTube şimdilik kontrolleri engelliyor</string>
+    <string name="yt_observe_check_none">Yeni video yok</string>
+    <string name="yt_observe_check_paused">Duraklatıldı — kontrol için devam ettirin</string>
+    <string name="yt_observe_check_blocked">YouTube kontrolleri engelliyor; sonra tekrar deneyin</string>
+    <string name="yt_observe_also_title_all">Tüm videolar da indirilsin mi?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="one">Sıraya eklenen yeni video: %1$d</item>
+        <item quantity="other">Sıraya eklenen yeni video: %1$d</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="one">Mevcut %d video da indirilsin mi?</item>
         <item quantity="other">Mevcut %d video da indirilsin mi?</item>

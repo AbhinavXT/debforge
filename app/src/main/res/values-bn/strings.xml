@@ -1612,7 +1612,6 @@
     <string name="yt_observe_kind_playlist">প্লেলিস্ট</string>
     <string name="yt_observe_kind_channel">চ্যানেল</string>
     <string name="yt_observe_paused">বিরতিতে</string>
-    <string name="yt_observe_error">শেষ পরীক্ষা ব্যর্থ: %s</string>
     <string name="yt_observe_never">এখনো পরীক্ষা হয়নি</string>
     <string name="yt_observe_checked">পরীক্ষা করা হয়েছে %s</string>
     <string name="yt_observe_pause">বিরতি</string>
@@ -1620,6 +1619,16 @@
     <string name="yt_observe_check_now">এখনই পরীক্ষা করুন</string>
     <string name="yt_observe_edit">সম্পাদনা</string>
     <string name="set_observed_detail">নতুন ভিডিওর জন্য পরীক্ষা করা প্লেলিস্ট ও চ্যানেল</string>
+    <string name="yt_observe_error_generic">চেক করা যায়নি। আবার চেষ্টা করা হবে।</string>
+    <string name="yt_observe_error_blocked">YouTube আপাতত চেক ব্লক করছে</string>
+    <string name="yt_observe_check_none">নতুন ভিডিও নেই</string>
+    <string name="yt_observe_check_paused">বিরতিতে — চেক করতে আবার চালু করুন</string>
+    <string name="yt_observe_check_blocked">YouTube চেক ব্লক করছে; পরে আবার চেষ্টা করুন</string>
+    <string name="yt_observe_also_title_all">সব ভিডিও-ও ডাউনলোড করবেন?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="one">নতুন ভিডিও সারিতে: %1$d</item>
+        <item quantity="other">নতুন ভিডিও সারিতে: %1$d</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="one">বর্তমান %dটি ভিডিওও ডাউনলোড করবেন?</item>
         <item quantity="other">বর্তমান %dটি ভিডিওও ডাউনলোড করবেন?</item>

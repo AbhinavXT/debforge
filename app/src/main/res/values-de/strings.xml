@@ -1612,7 +1612,6 @@
     <string name="yt_observe_kind_playlist">Playlist</string>
     <string name="yt_observe_kind_channel">Kanal</string>
     <string name="yt_observe_paused">Pausiert</string>
-    <string name="yt_observe_error">Letzte Prüfung fehlgeschlagen: %s</string>
     <string name="yt_observe_never">Noch nicht geprüft</string>
     <string name="yt_observe_checked">Geprüft %s</string>
     <string name="yt_observe_pause">Pausieren</string>
@@ -1620,6 +1619,16 @@
     <string name="yt_observe_check_now">Jetzt prüfen</string>
     <string name="yt_observe_edit">Bearbeiten</string>
     <string name="set_observed_detail">Playlists und Kanäle, die auf neue Videos geprüft werden</string>
+    <string name="yt_observe_error_generic">Prüfung nicht möglich. Es wird erneut versucht.</string>
+    <string name="yt_observe_error_blocked">YouTube blockiert vorerst Prüfungen</string>
+    <string name="yt_observe_check_none">Keine neuen Videos</string>
+    <string name="yt_observe_check_paused">Pausiert – zum Prüfen fortsetzen</string>
+    <string name="yt_observe_check_blocked">YouTube blockiert Prüfungen; später erneut versuchen</string>
+    <string name="yt_observe_also_title_all">Auch alle Videos laden?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="one">In die Warteschlange: %1$d neue Videos</item>
+        <item quantity="other">In die Warteschlange: %1$d neue Videos</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="one">Auch das aktuelle Video (%d) laden?</item>
         <item quantity="other">Auch die aktuellen %d Videos laden?</item>

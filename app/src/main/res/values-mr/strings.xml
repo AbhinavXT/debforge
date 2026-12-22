@@ -1612,7 +1612,6 @@
     <string name="yt_observe_kind_playlist">प्लेलिस्ट</string>
     <string name="yt_observe_kind_channel">चॅनेल</string>
     <string name="yt_observe_paused">थांबवले</string>
-    <string name="yt_observe_error">मागील तपासणी अयशस्वी: %s</string>
     <string name="yt_observe_never">अजून तपासले नाही</string>
     <string name="yt_observe_checked">तपासले %s</string>
     <string name="yt_observe_pause">थांबवा</string>
@@ -1620,6 +1619,16 @@
     <string name="yt_observe_check_now">आता तपासा</string>
     <string name="yt_observe_edit">बदला</string>
     <string name="set_observed_detail">नवीन व्हिडिओसाठी तपासल्या जाणाऱ्या प्लेलिस्ट आणि चॅनेल</string>
+    <string name="yt_observe_error_generic">तपासता आले नाही. पुन्हा प्रयत्न केला जाईल.</string>
+    <string name="yt_observe_error_blocked">YouTube सध्या तपासणी रोखत आहे</string>
+    <string name="yt_observe_check_none">नवीन व्हिडिओ नाहीत</string>
+    <string name="yt_observe_check_paused">थांबवले — तपासण्यासाठी पुन्हा सुरू करा</string>
+    <string name="yt_observe_check_blocked">YouTube तपासणी रोखत आहे; नंतर पुन्हा प्रयत्न करा</string>
+    <string name="yt_observe_also_title_all">सर्व व्हिडिओ देखील डाउनलोड करायचे?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="one">रांगेत नवीन व्हिडिओ: %1$d</item>
+        <item quantity="other">रांगेत नवीन व्हिडिओ: %1$d</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="one">सध्याचा %d व्हिडिओही डाउनलोड करायचा?</item>
         <item quantity="other">सध्याचे %d व्हिडिओही डाउनलोड करायचे?</item>

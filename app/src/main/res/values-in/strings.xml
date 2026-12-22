@@ -1543,7 +1543,6 @@
     <string name="yt_observe_kind_playlist">Daftar putar</string>
     <string name="yt_observe_kind_channel">Kanal</string>
     <string name="yt_observe_paused">Dijeda</string>
-    <string name="yt_observe_error">Pemeriksaan terakhir gagal: %s</string>
     <string name="yt_observe_never">Belum diperiksa</string>
     <string name="yt_observe_checked">Diperiksa %s</string>
     <string name="yt_observe_pause">Jeda</string>
@@ -1551,6 +1550,15 @@
     <string name="yt_observe_check_now">Periksa sekarang</string>
     <string name="yt_observe_edit">Ubah</string>
     <string name="set_observed_detail">Daftar putar dan kanal yang diperiksa untuk video baru</string>
+    <string name="yt_observe_error_generic">Tidak bisa memeriksa. Akan dicoba lagi.</string>
+    <string name="yt_observe_error_blocked">YouTube sedang memblokir pemeriksaan</string>
+    <string name="yt_observe_check_none">Tidak ada video baru</string>
+    <string name="yt_observe_check_paused">Dijeda — lanjutkan untuk memeriksa</string>
+    <string name="yt_observe_check_blocked">YouTube memblokir pemeriksaan; coba lagi nanti</string>
+    <string name="yt_observe_also_title_all">Unduh juga semua video?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="other">Video baru diantrekan: %1$d</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="other">Unduh juga %d video saat ini?</item>
     </plurals>

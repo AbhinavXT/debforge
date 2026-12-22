@@ -1612,7 +1612,6 @@
     <string name="yt_observe_kind_playlist">ప్లేలిస్ట్</string>
     <string name="yt_observe_kind_channel">ఛానెల్</string>
     <string name="yt_observe_paused">పాజ్ చేయబడింది</string>
-    <string name="yt_observe_error">చివరి తనిఖీ విఫలమైంది: %s</string>
     <string name="yt_observe_never">ఇంకా తనిఖీ చేయలేదు</string>
     <string name="yt_observe_checked">తనిఖీ చేసింది %s</string>
     <string name="yt_observe_pause">పాజ్</string>
@@ -1620,6 +1619,16 @@
     <string name="yt_observe_check_now">ఇప్పుడే తనిఖీ చేయి</string>
     <string name="yt_observe_edit">సవరించు</string>
     <string name="set_observed_detail">కొత్త వీడియోల కోసం తనిఖీ చేసే ప్లేలిస్ట్‌లు, ఛానెల్‌లు</string>
+    <string name="yt_observe_error_generic">తనిఖీ చేయలేకపోయాం. మళ్లీ ప్రయత్నిస్తాం.</string>
+    <string name="yt_observe_error_blocked">YouTube ప్రస్తుతం తనిఖీలను అడ్డుకుంటోంది</string>
+    <string name="yt_observe_check_none">కొత్త వీడియోలు లేవు</string>
+    <string name="yt_observe_check_paused">పాజ్ చేయబడింది — తనిఖీకి తిరిగి ప్రారంభించండి</string>
+    <string name="yt_observe_check_blocked">YouTube తనిఖీలను అడ్డుకుంటోంది; తర్వాత మళ్లీ ప్రయత్నించండి</string>
+    <string name="yt_observe_also_title_all">అన్ని వీడియోలను కూడా డౌన్‌లోడ్ చేయాలా?</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="one">క్యూలో కొత్త వీడియోలు: %1$d</item>
+        <item quantity="other">క్యూలో కొత్త వీడియోలు: %1$d</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="one">ప్రస్తుత %d వీడియోను కూడా డౌన్‌లోడ్ చేయాలా?</item>
         <item quantity="other">ప్రస్తుత %d వీడియోలను కూడా డౌన్‌లోడ్ చేయాలా?</item>

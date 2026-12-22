@@ -1543,7 +1543,6 @@
     <string name="yt_observe_kind_playlist">播放列表</string>
     <string name="yt_observe_kind_channel">频道</string>
     <string name="yt_observe_paused">已暂停</string>
-    <string name="yt_observe_error">上次检查失败：%s</string>
     <string name="yt_observe_never">尚未检查</string>
     <string name="yt_observe_checked">检查于 %s</string>
     <string name="yt_observe_pause">暂停</string>
@@ -1551,6 +1550,15 @@
     <string name="yt_observe_check_now">立即检查</string>
     <string name="yt_observe_edit">编辑</string>
     <string name="set_observed_detail">正在检查新视频的播放列表和频道</string>
+    <string name="yt_observe_error_generic">无法检查，稍后将重试。</string>
+    <string name="yt_observe_error_blocked">YouTube 暂时阻止检查</string>
+    <string name="yt_observe_check_none">没有新视频</string>
+    <string name="yt_observe_check_paused">已暂停 — 恢复后再检查</string>
+    <string name="yt_observe_check_blocked">YouTube 正在阻止检查，请稍后再试</string>
+    <string name="yt_observe_also_title_all">同时下载所有视频？</string>
+    <plurals name="yt_observe_check_queued">
+        <item quantity="other">已加入队列的新视频：%1$d</item>
+    </plurals>
     <plurals name="yt_observe_also_title">
         <item quantity="other">同时下载当前的 %d 个视频？</item>
     </plurals>

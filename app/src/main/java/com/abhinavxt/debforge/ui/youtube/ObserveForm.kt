@@ -59,3 +59,34 @@ fun observeStatus(sub: SubscriptionEntity): ObserveStatus = when {
     sub.lastChecked == 0L -> ObserveStatus.NEVER
     else -> ObserveStatus.CHECKED
 }
+
+/** What the "Also download" question says it will download: the playlist's [total] when known, else null ("all videos"). */
+fun alsoDownloadCount(total: Long, loaded: Int, hasMore: Boolean): Int? = when {
+    total > 0 -> total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(loaded)
+    !hasMore -> loaded
+    else -> null
+}
+
+/** Videos to download for "Also download": every available one that is not already downloaded or queued. */
+fun alsoDownloadSelection(items: List<com.abhinavxt.debforge.domain.PlaylistVideo>, downloaded: Set<String>): Set<String> =
+    items.filter { !it.unavailable && it.result.url !in downloaded }.mapTo(LinkedHashSet()) { it.result.url }
+
+/** The raw text YouTube's block error carries (see YouTubeException.Blocked). */
+private const val BLOCKED_ERROR_MARK = "blocking requests"
+
+/** Whether a source's saved last error means YouTube is blocking checks. */
+fun isBlockedError(raw: String?): Boolean = raw?.contains(BLOCKED_ERROR_MARK, ignoreCase = true) == true
+
+/** What the user is told after "Check now". */
+sealed interface CheckNowNote {
+    data class Queued(val count: Int) : CheckNowNote
+    data object NoNew : CheckNowNote
+    data object Paused : CheckNowNote
+    data object Blocked : CheckNowNote
+}
+
+fun checkNowNote(result: com.abhinavxt.debforge.data.subscriptions.CheckNowResult): CheckNowNote = when (result) {
+    is com.abhinavxt.debforge.data.subscriptions.CheckNowResult.Done -> if (result.queued > 0) CheckNowNote.Queued(result.queued) else CheckNowNote.NoNew
+    com.abhinavxt.debforge.data.subscriptions.CheckNowResult.Paused -> CheckNowNote.Paused
+    com.abhinavxt.debforge.data.subscriptions.CheckNowResult.Blocked -> CheckNowNote.Blocked
+}

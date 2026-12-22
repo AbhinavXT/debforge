@@ -307,8 +307,9 @@ class YouTubeViewModel @Inject constructor(
     fun playlistKey(listId: String): String? = subscriptions.playlistKey(listId)
 
     /**
-     * Starts observing the open playlist with [form]. When [alsoDownload], the form is applied to the screen, every
-     * available loaded video is ticked and the existing batch download runs.
+     * Starts observing the open playlist with [form]. When [alsoDownload], the whole playlist is loaded first (the baseline
+     * marks every video handled, so unloaded ones would never download), then every available video not yet downloaded is
+     * ticked, the form is applied to the screen and the existing batch download runs. Skipped if another playlist is open by then.
      */
     fun observePlaylist(form: ObserveForm, alsoDownload: Boolean) {
         val p = _ui.value as? YouTubeUi.Playlist ?: return
@@ -316,23 +317,30 @@ class YouTubeViewModel @Inject constructor(
         _observeBusy.value = true
         viewModelScope.launch {
             try {
-                subscriptions.observePlaylist(p.listId, p.title, form.toSettings())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _events.trySend(YouTubeEvent.ObserveFailed)
-                return@launch
+                try {
+                    subscriptions.observePlaylist(p.listId, p.title, form.toSettings())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _events.trySend(YouTubeEvent.ObserveFailed)
+                    return@launch
+                }
+                if (!alsoDownload) return@launch
+                fun open() = (_ui.value as? YouTubeUi.Playlist)?.takeIf { it.listId == p.listId }
+                var rounds = 0
+                while (open()?.hasMore == true && rounds++ < 3) {
+                    if (playlistJob?.isActive != true) loadAllPlaylist()
+                    val job = playlistJob
+                    job?.join()
+                    if (job?.isCancelled == true) return@launch // the user stopped loading: nothing is downloaded
+                }
+                val cur = open() ?: return@launch
+                val selected = alsoDownloadSelection(cur.items, downloadedUrls(cur.items, cur.status))
+                if (selected.isEmpty()) return@launch
+                updatePlaylist { it.copy(audioOnly = form.audio, quality = form.quality, toFolder = form.folder, selected = selected) }
+                downloadPlaylist()
             } finally {
                 _observeBusy.value = false
-            }
-            if (alsoDownload) {
-                updatePlaylist { cur ->
-                    cur.copy(
-                        audioOnly = form.audio, quality = form.quality, toFolder = form.folder,
-                        selected = cur.items.filter { !it.unavailable }.mapTo(LinkedHashSet()) { it.result.url },
-                    )
-                }
-                downloadPlaylist()
             }
         }
     }
