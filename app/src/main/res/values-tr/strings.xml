@@ -589,6 +589,8 @@
     <string name="notif_sub_one">Yeni öğe: %1$s</string>
     <string name="notif_feed_gone">%1$s podcast akışı artık bulunamıyor</string>
     <string name="notif_sub_body">Takip ettiğin kanallardan ve podcast\'lerden.</string>
+    <string name="notif_youtube_blocked">YouTube istekleri sınırlıyor</string>
+    <string name="notif_youtube_blocked_body">Kanallardan ve oynatma listelerinden otomatik indirmeler birkaç saat sonra yeniden denenecek.</string>
     <plurals name="notif_sub_many">
         <item quantity="one">%d yeni öğe</item>
         <item quantity="other">%d yeni öğe</item>

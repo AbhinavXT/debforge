@@ -645,6 +645,8 @@
     <string name="notif_sub_one">Новый элемент: %1$s</string>
     <string name="notif_feed_gone">Лента подкаста %1$s больше не найдена</string>
     <string name="notif_sub_body">От каналов и подкастов, на которые вы подписаны.</string>
+    <string name="notif_youtube_blocked">YouTube ограничивает запросы</string>
+    <string name="notif_youtube_blocked_body">Автоматические загрузки с каналов и плейлистов повторятся через несколько часов.</string>
     <plurals name="notif_sub_many">
         <item quantity="one">%d новый элемент</item>
         <item quantity="few">%d новых элемента</item>

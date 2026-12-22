@@ -617,6 +617,8 @@
     <string name="notif_sub_one">Elemento nuevo: %1$s</string>
     <string name="notif_feed_gone">El feed de podcast %1$s ya no se encuentra</string>
     <string name="notif_sub_body">De los canales y podcasts que sigues.</string>
+    <string name="notif_youtube_blocked">YouTube está limitando las solicitudes</string>
+    <string name="notif_youtube_blocked_body">Las descargas automáticas de canales y listas se reintentarán en unas horas.</string>
     <plurals name="notif_sub_many">
         <item quantity="one">%d elemento nuevo</item>
         <item quantity="many">%d elementos nuevos</item>

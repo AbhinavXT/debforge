@@ -590,6 +590,8 @@
     <string name="notif_sub_one">New item: %1$s</string>
     <string name="notif_feed_gone">Podcast feed %1$s can\'t be found any more</string>
     <string name="notif_sub_body">From channels and podcasts you follow.</string>
+    <string name="notif_youtube_blocked">YouTube is limiting requests</string>
+    <string name="notif_youtube_blocked_body">Automatic downloads from channels and playlists will try again in a few hours.</string>
     <plurals name="notif_sub_many">
         <item quantity="one">%d new item</item>
         <item quantity="other">%d new items</item>

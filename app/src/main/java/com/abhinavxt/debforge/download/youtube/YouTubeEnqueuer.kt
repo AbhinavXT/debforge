@@ -30,8 +30,8 @@ import javax.inject.Singleton
 internal fun playlistSubfolder(folder: String, isAudio: Boolean, organize: Boolean): String? =
     folder.takeIf { it.isNotBlank() }?.let { if (organize && isAudio) "Audio/$it" else it }
 
-/** One video's place in a playlist download: its [folder], 1-based [index], number [width] in digits, and [album] tag. */
-data class PlaylistNaming(val folder: String, val index: Int, val width: Int, val album: String)
+/** One video's place in a download folder: its [folder], 1-based [index] (null = no number prefix and no track number, e.g. channel uploads), number [width] in digits, and [album] tag. */
+data class PlaylistNaming(val folder: String, val index: Int?, val width: Int, val album: String)
 
 /** videoId -> DONE or QUEUED from the stored `yt:` rows; FAILED does not count as downloaded. */
 enum class PlaylistVideoStatus { DONE, QUEUED }
@@ -108,8 +108,11 @@ class YouTubeEnqueuer @Inject constructor(
         url = video.streams.firstOrNull { it.itag == (c.videoItag ?: c.audioItag) }?.url,
         subfolder = naming?.let { playlistSubfolder(it.folder, c.videoItag == null, organize) },
         album = naming?.album, trackNo = naming?.index,
-        namePrefix = naming?.let { playlistPrefix(it.index, it.width) }.orEmpty(),
+        namePrefix = naming?.index?.let { playlistPrefix(it, naming.width) }.orEmpty(),
     )
+
+    /** Ids of the videos already downloaded or queued, in any quality (failed ones do not count). */
+    suspend fun downloadedVideoIds(): Set<String> = playlistStatusMap(dao.observeYouTubeRefs().first()).keys
 
     /** Re-queues the download [id] when it exists and FAILED (the downloads screen's retry). True when it did. */
     suspend fun retryIfFailed(id: String): Boolean = try {

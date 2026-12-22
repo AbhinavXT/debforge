@@ -236,7 +236,7 @@ class SubscriptionFeedTest {
                 "v3" -> EnqueueResult.NO_FORMAT
                 else -> throw java.io.IOException("offline")
             }
-        }, now = { 9000 }, isPermanent = { it is YouTubeException.Unavailable })
+        }, now = { 200_000_000 }, isPermanent = { it is YouTubeException.Unavailable }) // past the 48h live/premiere retry window
         run.run(listOf(s))
         val v4 = store.items[1]!!["v4"]!!
         assertTrue(v4.queued && v4.isNew) // handled, still in the New row

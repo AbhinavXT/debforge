@@ -589,6 +589,8 @@
     <string name="notif_sub_one">नया आइटम: %1$s</string>
     <string name="notif_feed_gone">पॉडकास्ट फ़ीड %1$s अब नहीं मिल रही</string>
     <string name="notif_sub_body">आपके फ़ॉलो किए चैनलों और पॉडकास्ट से।</string>
+    <string name="notif_youtube_blocked">YouTube अनुरोध सीमित कर रहा है</string>
+    <string name="notif_youtube_blocked_body">चैनल और प्लेलिस्ट के स्वचालित डाउनलोड कुछ घंटों बाद फिर कोशिश करेंगे।</string>
     <plurals name="notif_sub_many">
         <item quantity="one">%d नया आइटम</item>
         <item quantity="other">%d नए आइटम</item>

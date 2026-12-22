@@ -18,6 +18,12 @@ import com.abhinavxt.debforge.domain.FeedStore
 import com.abhinavxt.debforge.domain.SubscriptionRun
 import com.abhinavxt.debforge.download.DownloadNotifications
 import com.abhinavxt.debforge.download.podcast.PodcastEnqueuer
+import com.abhinavxt.debforge.data.youtube.PlaylistWalk
+import com.abhinavxt.debforge.domain.DefaultQuality
+import com.abhinavxt.debforge.download.youtube.EnqueueResult
+import com.abhinavxt.debforge.download.youtube.PlaylistNaming
+import com.abhinavxt.debforge.ui.youtube.playlistFolderName
+import com.abhinavxt.debforge.ui.youtube.playlistNumberWidth
 import com.abhinavxt.debforge.download.youtube.EnqueueMode
 import com.abhinavxt.debforge.download.youtube.YouTubeEnqueuer
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -48,8 +54,28 @@ class SubscriptionChecker @Inject constructor(
 
     /** Returns how many new uploads were found. */
     suspend fun check(fromBackground: Boolean): Int = checkLock.withLock {
-        val subs = exclusive { dao.all() }
+        runChecks(exclusive { dao.all() }, fromBackground, ignoreInterval = false)
+    }
+
+    /**
+     * Checks one source now ("Check now"): ignores its interval but not a pause or the 6 h back-off after YouTube
+     * blocked us. Returns how many new items were found (0 for an unknown id).
+     */
+    suspend fun checkOne(id: Long): Int = checkLock.withLock {
+        val sub = exclusive { dao.get(id) } ?: return@withLock 0
+        runChecks(listOf(sub), fromBackground = false, ignoreInterval = true)
+    }
+
+    private suspend fun runChecks(all: List<SubscriptionEntity>, fromBackground: Boolean, ignoreInterval: Boolean): Int {
+        if (all.isEmpty()) return 0
+        val blockPrefs = context.getSharedPreferences(BLOCK_PREFS, Context.MODE_PRIVATE)
+        val backingOff = System.currentTimeMillis() < blockPrefs.getLong(BLOCK_UNTIL, 0L)
+        val subs = if (backingOff) all.filter { it.kind == SubscriptionKind.PODCAST } else all
         if (subs.isEmpty()) return 0
+        val downloaded: Set<String> = if (subs.any { it.kind != SubscriptionKind.PODCAST }) enqueuer.downloadedVideoIds() else emptySet()
+        // Playlist positions of the videos of this check, by subscription id and video id, and the number width per playlist.
+        val positions = java.util.concurrent.ConcurrentHashMap<Pair<Long, String>, Int>()
+        val widths = java.util.concurrent.ConcurrentHashMap<Long, Int>()
         // Validators of the feeds fetched in this check, stored with markChecked.
         val validators = java.util.concurrent.ConcurrentHashMap<Long, Pair<String?, String?>>()
         // Enclosure MIME types of the feeds fetched in this check, by subscription id and guid, for the file extension.
@@ -63,20 +89,54 @@ class SubscriptionChecker @Inject constructor(
                         if (name.isNotBlank() && (sub.title.isBlank() || sub.title == com.abhinavxt.debforge.domain.SubscriptionExport.channelId(sub.url))) exclusive { dao.setTitle(sub.id, name) }
                     }
                     SubscriptionKind.PODCAST -> fetchPodcast(sub, validators, mimeTypes)
-                    SubscriptionKind.YT_PLAYLIST -> emptyList() // placeholder until the playlist check lands (M42.3 T2)
+                    SubscriptionKind.YT_PLAYLIST -> fetchPlaylist(sub, positions, widths)
                 }
             },
             enqueue = { sub, item ->
                 if (sub.kind == SubscriptionKind.PODCAST) podcastEnqueuer.enqueue(sub, item, mimeTypes[sub.id to item.itemKey])
-                else enqueuer.enqueue(YouTubeLinks.watchUrl(item.itemKey, item.mediaUrl), modeFor(sub), foreground = false)
+                else if (item.itemKey in downloaded) EnqueueResult.ALREADY_QUEUED
+                else enqueuer.enqueue(
+                    YouTubeLinks.watchUrl(item.itemKey, item.mediaUrl), modeFor(sub), qualityFor(sub), foreground = false,
+                    naming = namingFor(sub, positions[sub.id to item.itemKey], widths[sub.id] ?: 1),
+                )
             },
             onError = { sub, e -> Log.w("SubscriptionCheck", "Check of ${sub.url} failed", e) },
             guard = { block -> exclusive { block() } },
             isPermanent = { it is YouTubeException.Unavailable || (it is PodcastFetchException && it.permanent) },
+            onOutcome = { sub, e ->
+                if (sub.kind != SubscriptionKind.PODCAST) {
+                    val msg = e?.let { it.message ?: it.javaClass.simpleName }
+                    if (msg != sub.lastError) exclusive { dao.setLastError(sub.id, msg) }
+                }
+            },
+            ignoreInterval = ignoreInterval,
         )
         val result = run.run(subs)
+        if (result.blocked) {
+            blockPrefs.edit().putLong(BLOCK_UNTIL, System.currentTimeMillis() + BLOCK_BACKOFF_MS).apply()
+            if (fromBackground && !isAppInForeground()) DownloadNotifications.notifyYouTubeBlocked(context)
+        }
         if (fromBackground && result.newLabels.isNotEmpty() && !isAppInForeground()) DownloadNotifications.notifyNewUploads(context, result.newLabels)
-        result.newLabels.size
+        return result.newLabels.size
+    }
+
+    private suspend fun fetchPlaylist(
+        sub: SubscriptionEntity,
+        positions: MutableMap<Pair<Long, String>, Int>,
+        widths: MutableMap<Long, Int>,
+    ): List<com.abhinavxt.debforge.domain.FeedEntry> {
+        val walked = PlaylistWalk(resolver).walk(sub.url)
+        widths[sub.id] = playlistNumberWidth(walked.videos.size.toLong(), walked.videos.size)
+        val entries = ArrayList<com.abhinavxt.debforge.domain.FeedEntry>()
+        for (v in walked.videos) {
+            val id = YouTubeLinks.videoId(v.result.url) ?: continue
+            if (v.unavailable) continue
+            positions[sub.id to id] = v.index
+            entries += com.abhinavxt.debforge.domain.FeedEntry(
+                id, v.result.title, YouTubeLinks.watchUrl(id, null), null, v.result.durationSec.takeIf { it > 0 }, v.result.thumbnailUrl, v.index,
+            )
+        }
+        return entries
     }
 
     /**
@@ -128,11 +188,29 @@ class SubscriptionChecker @Inject constructor(
 
     private companion object {
         const val FAILURE_PREFS = "podcast_feed_failures"
+        const val BLOCK_PREFS = "youtube_block"
+        const val BLOCK_UNTIL = "until"
+        const val BLOCK_BACKOFF_MS = 6L * 60 * 60 * 1000
         const val GONE_AFTER = 3
         const val DAY_MS = 24L * 60 * 60 * 1000
     }
 
     private fun modeFor(sub: SubscriptionEntity) = if (sub.autoDownload == AutoDownload.VIDEO) EnqueueMode.VIDEO else EnqueueMode.AUDIO
+
+    private fun qualityFor(sub: SubscriptionEntity) = sub.quality?.let { q -> DefaultQuality.entries.firstOrNull { it.name == q } }
+}
+
+/**
+ * Where an auto-download goes. Folder off: nowhere special (null). Playlist: its folder, numbered by [index] with
+ * [width] digits. Channel: a folder named after it, no number prefix and no track number.
+ */
+internal fun namingFor(sub: SubscriptionEntity, index: Int?, width: Int): PlaylistNaming? {
+    if (!sub.folder) return null
+    return when (sub.kind) {
+        SubscriptionKind.YT_PLAYLIST -> PlaylistNaming(playlistFolderName(sub.title, ""), index, width, sub.title)
+        SubscriptionKind.YT_CHANNEL -> PlaylistNaming(playlistFolderName(sub.title, "channel"), null, width, sub.title)
+        SubscriptionKind.PODCAST -> null
+    }
 }
 
 internal class DaoFeedStore(

@@ -40,6 +40,7 @@ object DownloadNotifications {
     private const val READY_ID = 1003
     private const val FOLLOW_ID = 1004
     private const val SUBSCRIPTION_ID = 1010
+    private const val BLOCKED_ID = 1011
     private const val FEED_GONE_BASE = 20000
     private const val STOPPED_ID = 1005
     private const val STORAGE_ID = 1006
@@ -333,6 +334,19 @@ object DownloadNotifications {
             .setContentIntent(openAppIntent(context))
             .build()
         runCatching { context.getSystemService(NotificationManager::class.java).notify(SUBSCRIPTION_ID, n) }
+    }
+
+    /** YouTube is blocking requests; automatic downloads of channels and playlists pause for a few hours. */
+    fun notifyYouTubeBlocked(context: Context) {
+        ensureChannel(context)
+        val n = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_download)
+            .setContentTitle(context.getString(R.string.notif_youtube_blocked))
+            .setContentText(context.getString(R.string.notif_youtube_blocked_body))
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context))
+            .build()
+        runCatching { context.getSystemService(NotificationManager::class.java).notify(BLOCKED_ID, n) }
     }
 
     /**

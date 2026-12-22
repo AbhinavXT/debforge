@@ -46,7 +46,7 @@ class PlaylistDownloadTest {
         val n = PlaylistNaming("Mix", 7, 3, "Mix")
         val i = youTubeDownloadItem(
             "vid", "Song", "Artist", null, 140, "m4a", 0, 10, null,
-            subfolder = n.folder, album = n.album, trackNo = n.index, namePrefix = playlistPrefix(n.index, n.width),
+            subfolder = n.folder, album = n.album, trackNo = n.index, namePrefix = playlistPrefix(n.index!!, n.width),
         )
         assertEquals("007 - Song.m4a", i.filename)
         assertEquals("Mix", i.subfolder); assertEquals("Mix", i.album); assertEquals(7, i.trackNo)

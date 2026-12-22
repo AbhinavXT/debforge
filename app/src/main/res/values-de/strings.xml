@@ -589,6 +589,8 @@
     <string name="notif_sub_one">Neuer Eintrag: %1$s</string>
     <string name="notif_feed_gone">Der Podcast-Feed %1$s ist nicht mehr auffindbar</string>
     <string name="notif_sub_body">Von Kanälen und Podcasts, denen du folgst.</string>
+    <string name="notif_youtube_blocked">YouTube begrenzt Anfragen</string>
+    <string name="notif_youtube_blocked_body">Automatische Downloads von Kanälen und Playlists werden in einigen Stunden erneut versucht.</string>
     <plurals name="notif_sub_many">
         <item quantity="one">%d neuer Eintrag</item>
         <item quantity="other">%d neue Einträge</item>

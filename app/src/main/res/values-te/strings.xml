@@ -589,6 +589,8 @@
     <string name="notif_sub_one">కొత్త అంశం: %1$s</string>
     <string name="notif_feed_gone">పాడ్‌కాస్ట్ ఫీడ్ %1$s ఇకపై కనుగొనబడలేదు</string>
     <string name="notif_sub_body">మీరు ఫాలో అయ్యే ఛానెల్‌లు మరియు పాడ్‌కాస్ట్‌ల నుండి.</string>
+    <string name="notif_youtube_blocked">YouTube అభ్యర్థనలను పరిమితం చేస్తోంది</string>
+    <string name="notif_youtube_blocked_body">ఛానెల్స్ మరియు ప్లేలిస్ట్‌ల ఆటోమేటిక్ డౌన్‌లోడ్‌లు కొన్ని గంటల్లో మళ్లీ ప్రయత్నిస్తాయి.</string>
     <plurals name="notif_sub_many">
         <item quantity="one">%d కొత్త అంశం</item>
         <item quantity="other">%d కొత్త అంశాలు</item>

@@ -617,6 +617,8 @@
     <string name="notif_sub_one">Nouvel élément : %1$s</string>
     <string name="notif_feed_gone">Le flux de podcast %1$s est introuvable</string>
     <string name="notif_sub_body">Des chaînes et podcasts que vous suivez.</string>
+    <string name="notif_youtube_blocked">YouTube limite les requêtes</string>
+    <string name="notif_youtube_blocked_body">Les téléchargements automatiques des chaînes et playlists seront retentés dans quelques heures.</string>
     <plurals name="notif_sub_many">
         <item quantity="one">%d nouvel élément</item>
         <item quantity="many">%d nouveaux éléments</item>

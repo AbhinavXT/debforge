@@ -589,6 +589,8 @@
     <string name="notif_sub_one">புதிய உருப்படி: %1$s</string>
     <string name="notif_feed_gone">பாட்காஸ்ட் ஃபீட் %1$s இனி கிடைக்கவில்லை</string>
     <string name="notif_sub_body">நீங்கள் பின்தொடரும் சேனல்கள் மற்றும் பாட்காஸ்ட்களிலிருந்து.</string>
+    <string name="notif_youtube_blocked">YouTube கோரிக்கைகளை வரம்பிடுகிறது</string>
+    <string name="notif_youtube_blocked_body">சேனல்கள் மற்றும் பிளேலிஸ்ட்களின் தானியங்கி பதிவிறக்கங்கள் சில மணி நேரத்தில் மீண்டும் முயற்சிக்கும்.</string>
     <plurals name="notif_sub_many">
         <item quantity="one">%d புதிய உருப்படி</item>
         <item quantity="other">%d புதிய உருப்படிகள்</item>

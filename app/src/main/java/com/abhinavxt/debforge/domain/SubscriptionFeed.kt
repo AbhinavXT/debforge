@@ -4,6 +4,7 @@ import com.abhinavxt.debforge.data.subscriptions.AutoDownload
 import com.abhinavxt.debforge.data.subscriptions.FeedItemEntity
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionEntity
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionKind
+import com.abhinavxt.debforge.data.youtube.YouTubeException
 import com.abhinavxt.debforge.download.youtube.EnqueueResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -20,6 +21,8 @@ data class FeedEntry(
     val publishedAt: Long?,
     val durationSec: Long? = null,
     val thumbUrl: String? = null,
+    /** 1-based position in an observed playlist (null for channels and podcasts). */
+    val index: Int? = null,
 )
 
 /** A channel's filters decide which items may count as new. Pure. */
@@ -56,6 +59,9 @@ object FeedPlanner {
     /** Auto-downloads per subscription per check; the rest stay in the New row. */
     const val AUTO_CAP = 3
 
+    /** Auto-downloads per observed playlist per check. */
+    const val PLAYLIST_CAP = 10
+
     /** Stored as publishedAt when the source gave no date; never overwrites a real date. */
     const val UNKNOWN_DATE = 0L
 
@@ -80,6 +86,24 @@ object FeedPlanner {
         val download = if (sub.autoDownload == AutoDownload.OFF) emptyList()
         else items.filter { it.isNew }.sortedByDescending { it.publishedAt }.take(cap)
         return Plan(items, download)
+    }
+}
+
+/** Decides which videos of an observed playlist are new. Pure: a playlist has no publish dates, so "new" means "not seen in an earlier check". */
+object PlaylistPlanner {
+    /**
+     * Entries not in [known] are new, dated [now] (the check time). With [initial] (the source has no items yet,
+     * e.g. a restored row) everything is recorded as handled instead: nothing is new and nothing downloads.
+     * Reordering changes nothing: only ids matter.
+     */
+    fun plan(sub: SubscriptionEntity, known: Set<String>, entries: List<FeedEntry>, now: Long, initial: Boolean = false): FeedPlanner.Plan {
+        val items = entries.distinctBy { it.key }.filter { it.key !in known || initial }.map {
+            FeedItemEntity(
+                subId = sub.id, itemKey = it.key, title = it.title, mediaUrl = it.url, publishedAt = now,
+                durationSec = it.durationSec, thumbUrl = it.thumbUrl, isNew = !initial, queued = initial,
+            )
+        }
+        return FeedPlanner.Plan(items, emptyList())
     }
 }
 
@@ -117,20 +141,40 @@ class SubscriptionRun(
     private val guard: suspend (suspend () -> Unit) -> Unit = { it() },
     /** True for an enqueue error that retrying can never fix (video unavailable, private, members-only...). */
     private val isPermanent: (Throwable) -> Boolean = { false },
+    /** Called after each source was checked: null error = success, else why it failed (the "last error" shown to the user). */
+    private val onOutcome: suspend (SubscriptionEntity, Throwable?) -> Unit = { _, _ -> },
+    /** True skips the per-source interval (a manual "check now"). Paused sources are always skipped. */
+    private val ignoreInterval: Boolean = false,
 ) {
-    class Result(val newLabels: List<String>, val queued: Int)
+    /** [blocked]: YouTube blocked a request, so the rest of the run was abandoned. */
+    class Result(val newLabels: List<String>, val queued: Int, val blocked: Boolean = false)
 
     suspend fun run(subs: List<SubscriptionEntity>): Result {
         val labels = java.util.Collections.synchronizedList(mutableListOf<String>())
         val queued = java.util.concurrent.atomic.AtomicInteger()
         val gate = Semaphore(PARALLEL)
+        val blocked = java.util.concurrent.atomic.AtomicBoolean()
         // Bounded parallelism so hundreds of subscriptions don't take hours one by one; each failure stays its own.
         coroutineScope { subs.map { sub -> async { gate.withPermit {
             try {
-                val entries = fetch(sub) ?: return@withPermit
+                if (blocked.get() || sub.paused) return@withPermit
                 val t = now()
+                if (!ignoreInterval && sub.intervalHours > 0 && t - sub.lastChecked < sub.intervalHours * HOUR_MS) return@withPermit
+                val entries = fetch(sub) ?: return@withPermit
+                val playlist = sub.kind == SubscriptionKind.YT_PLAYLIST
                 var toDownload = emptyList<FeedItemEntity>()
-                guard {
+                val dropped = mutableListOf<String>()
+                guard { if (playlist) {
+                    val known = store.itemKeys(sub.id)
+                    val plan = PlaylistPlanner.plan(sub, known, entries, t, initial = known.isEmpty())
+                    store.upsertItems(plan.items)
+                    labels += plan.items.filter { it.isNew }.map { "${sub.title} · ${it.title}" }
+                    // Playlist order decides the download order; a pending video no longer in the playlist is dropped (never downloaded).
+                    val position = entries.mapNotNull { e -> e.index?.let { e.key to it } }.toMap()
+                    val pending = if (sub.autoDownload == AutoDownload.OFF) emptyList() else store.pendingItems(sub.id)
+                    dropped += pending.filter { it.itemKey !in position }.map { it.itemKey }
+                    toDownload = pending.filter { it.itemKey in position }.sortedBy { position[it.itemKey] }.take(FeedPlanner.PLAYLIST_CAP)
+                } else {
                     val undated = store.undatedKeys(sub.id)
                     val plan = FeedPlanner.plan(sub, store.itemKeys(sub.id), entries, t, undated = undated)
                     store.upsertItems(plan.items)
@@ -142,16 +186,23 @@ class SubscriptionRun(
                     toDownload = if (sub.autoDownload == AutoDownload.OFF) emptyList()
                     else store.pendingItems(sub.id).filter { it.publishedAt > sub.since }
                         .sortedByDescending { it.publishedAt }.take(FeedPlanner.AUTO_CAP)
-                }
+                } }
+                dropped.forEach { store.markQueued(sub.id, it) }
                 for (item in toDownload) {
+                    var permanent = false
                     val r = try {
                         enqueue(sub, item)
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (e: YouTubeException.Blocked) {
+                        throw e
                     } catch (e: Exception) {
                         onError(sub, e)
-                        if (isPermanent(e)) EnqueueResult.NO_FORMAT else EnqueueResult.FAILED
+                        permanent = isPermanent(e)
+                        if (permanent) EnqueueResult.NO_FORMAT else EnqueueResult.FAILED
                     }
+                    // A live stream or premiere has no format yet: keep retrying for a while after it was first seen.
+                    if (r == EnqueueResult.NO_FORMAT && !permanent && sub.kind != SubscriptionKind.PODCAST && t - item.publishedAt < LIVE_RETRY_MS) continue
                     // NO_FORMAT / permanent errors are marked handled so they stop crowding out older pending items.
                     if (r != EnqueueResult.FAILED) {
                         store.markQueued(sub.id, item.itemKey)
@@ -163,18 +214,28 @@ class SubscriptionRun(
                     // Podcasts keep (almost) everything: a trimmed old episode that is still in the feed would come back as new.
                     store.trim(sub.id, if (sub.kind == SubscriptionKind.PODCAST) maxOf(keep, PODCAST_KEEP_ITEMS) else keep)
                 }
+                onOutcome(sub, null)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: YouTubeException.Blocked) {
+                blocked.set(true)
+                onError(sub, e)
+                onOutcome(sub, e)
             } catch (e: Exception) {
                 onError(sub, e)
+                onOutcome(sub, e)
             }
         } } }.awaitAll() }
-        return Result(labels.toList(), queued.get())
+        return Result(labels.toList(), queued.get(), blocked.get())
     }
 
     companion object {
         const val KEEP_ITEMS = 100
         const val PARALLEL = 4
+        const val HOUR_MS = 60L * 60 * 1000
+
+        /** How long a video without a downloadable format (live, premiere) is retried after it was first seen. */
+        const val LIVE_RETRY_MS = 48L * HOUR_MS
         const val PODCAST_KEEP_ITEMS = 5000
     }
 }
