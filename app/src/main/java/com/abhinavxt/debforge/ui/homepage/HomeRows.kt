@@ -1,9 +1,11 @@
 package com.abhinavxt.debforge.ui.homepage
 
+import com.abhinavxt.debforge.data.metadata.MediaMeta
 import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.domain.SortOrder
 import com.abhinavxt.debforge.ui.browse.TitleGroup
 import com.abhinavxt.debforge.ui.browse.buildTitleGroups
+import com.abhinavxt.debforge.ui.browse.withMatches
 import com.abhinavxt.debforge.domain.ReleaseNameParser
 
 /** The rows of the Home tab, in display order. [key] is persisted (as hidden rows): never rename. */
@@ -33,8 +35,12 @@ fun visibleHomeRows(hidden: Set<HomeRow>, counts: Map<HomeRow, Int>): List<HomeR
     HomeRow.entries.filter { it != HomeRow.SHORTCUTS && it !in hidden && (counts[it] ?: 0) > 0 }
 
 /** The Library's own title groups (same keys, so a tap opens the same sheet), newest first, with a video in them. */
-fun recentTitles(items: List<DownloadItem>, max: Int = RECENT_MAX): List<TitleGroup> {
-    val parsed = items.associate { it.id to ReleaseNameParser.parse(it.filename) }
+fun recentTitles(
+    items: List<DownloadItem>,
+    max: Int = RECENT_MAX,
+    meta: Map<String, MediaMeta?> = emptyMap()
+): List<TitleGroup> {
+    val parsed = withMatches(items.associate { it.id to ReleaseNameParser.parse(it.filename) }, meta)
     return buildTitleGroups(items, parsed, "", SortOrder.DATE_DESC)
         .filter { g -> g.files.any { it.info.isVideo } }
         .take(max)

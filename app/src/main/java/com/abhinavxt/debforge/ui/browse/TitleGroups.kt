@@ -1,5 +1,7 @@
 package com.abhinavxt.debforge.ui.browse
 
+import com.abhinavxt.debforge.data.metadata.MediaMeta
+import com.abhinavxt.debforge.domain.BareTitle
 import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.domain.MediaKind
 import com.abhinavxt.debforge.domain.ReleaseInfo
@@ -34,6 +36,15 @@ data class TitleGroup(
             ).thenByDescending { it.item.filesize }
         )
 }
+
+/** A bare-titled video that TMDB recognised, as the movie it is; anything else unchanged. */
+fun asMatched(info: ReleaseInfo, meta: MediaMeta?): ReleaseInfo =
+    if (meta == null || BareTitle.query(info) == null) info
+    else info.copy(kind = MediaKind.MOVIE, title = meta.title, year = meta.year)
+
+/** [asMatched] over a whole list; [meta] is keyed by the parsed group key. */
+fun withMatches(parsed: Map<String, ReleaseInfo>, meta: Map<String, MediaMeta?>): Map<String, ReleaseInfo> =
+    parsed.mapValues { (_, info) -> asMatched(info, meta[info.groupKey]) }
 
 /** Filter -> group by title -> sort groups. Pure; call from `remember`. */
 fun buildTitleGroups(

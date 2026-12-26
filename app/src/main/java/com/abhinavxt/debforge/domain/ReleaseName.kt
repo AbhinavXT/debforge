@@ -31,7 +31,8 @@ data class ReleaseInfo(
         get() = when (kind) {
             MediaKind.SHOW -> "show:" + normalize(title)
             MediaKind.MOVIE -> "movie:" + normalize(title) + ":" + (year ?: "")
-            MediaKind.OTHER -> "other:" + normalize(title)
+            // Videos apart, so a "Sintel.zip" never shares a looked-up poster with "Sintel.mp4".
+            MediaKind.OTHER -> (if (isVideo) "video:" else "other:") + normalize(title)
         }
 
     /** "S02E05" / "E12" / null. */

@@ -138,4 +138,11 @@ class ExtraFilesTest {
         val clean = listOf(file("Movie.mkv", 800 * MB))
         assertTrue(ExtraFiles.hideSubtitles(clean) === clean)
     }
+
+    // A video named only by its title still takes its poster image out of the list.
+    @Test fun bareTitledVideoHidesItsPosterImage() {
+        val files = listOf(file("Sintel.mp4", 123 * MB), file("poster.jpg", 35 * 1024), file("sintel.en.srt", 1_514))
+        assertEquals(listOf("Sintel.mp4", "sintel.en.srt"), names(ExtraFiles.hide(files)))
+        assertEquals(listOf("Sintel.mp4"), names(ExtraFiles.hideSubtitles(ExtraFiles.hide(files))))
+    }
 }

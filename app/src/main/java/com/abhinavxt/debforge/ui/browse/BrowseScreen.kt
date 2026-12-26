@@ -147,6 +147,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.domain.DownloadState
+import com.abhinavxt.debforge.domain.BareTitle
 import com.abhinavxt.debforge.domain.ExtraFiles
 import com.abhinavxt.debforge.domain.ReleaseInfo
 import com.abhinavxt.debforge.domain.ReleaseNameParser
@@ -279,9 +280,11 @@ fun BrowseScreen(
         if (showExtras) listed else ExtraFiles.hide(listed)
     }
     // Parse every filename once per list change (cheap, but not per frame).
-    val parsed: Map<String, ReleaseInfo> = remember(shown) {
+    val named: Map<String, ReleaseInfo> = remember(shown) {
         shown.associate { it.id to ReleaseNameParser.parse(it.filename) }
     }
+    // Videos named only by their title become movies once TMDB recognises them.
+    val parsed: Map<String, ReleaseInfo> = remember(named, meta) { withMatches(named, meta) }
     val visible: List<DownloadItem> = remember(shown, parsed, state.quickFilters, playback, traktWatched) {
         // An episode is watched when any of its versions is.
         val watched = watchedKeys(shown.mapNotNull { i -> parsed[i.id]?.let { ParsedItem(i, it) } }, playback, traktWatched)
@@ -347,7 +350,11 @@ fun BrowseScreen(
     val twoPane = config.screenWidthDp >= 840 && config.screenHeightDp >= 480
     // Looked up without the search so the page stays while the query changes.
     val pageGroup = remember(openGroupKey, shown, parsed, state.sort) {
-        openGroupKey?.let { key -> buildTitleGroups(shown, parsed, "", state.sort).firstOrNull { it.key == key } }
+        openGroupKey?.let { key ->
+            val all = buildTitleGroups(shown, parsed, "", state.sort)
+            // A file's own page stays open when a match turns it into a movie.
+            all.firstOrNull { it.key == key } ?: all.firstOrNull { g -> g.files.any { "file:" + it.item.id == key } }
+        }
     }
     // Only a restore after process death may page in a title that is not loaded yet, a few pages at most;
     // a title that was showing and vanished (removed, other service, signed out) closes the page at once.
@@ -542,7 +549,7 @@ fun BrowseScreen(
         }
     ) { padding ->
         // Only worth asking when there's a movie or show to put a poster on.
-        val hasTitles = remember(parsed) { parsed.values.any { it.kind != MediaKind.OTHER } }
+        val hasTitles = remember(parsed) { parsed.values.any { it.kind != MediaKind.OTHER || BareTitle.query(it) != null } }
         val promptVisible = showPosterPrompt && state.posterView && hasTitles
         // Keep the last jobs while the strip animates out.
         var lastJobs by remember { mutableStateOf(processing) }

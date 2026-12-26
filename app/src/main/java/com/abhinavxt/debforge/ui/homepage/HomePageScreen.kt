@@ -119,7 +119,7 @@ fun HomePageScreen(
         activeState.rows.filter { it.entity.state == DownloadState.DOWNLOADING || it.entity.state == DownloadState.QUEUED }
             .sortedBy { it.entity.state != DownloadState.DOWNLOADING }
     }
-    val recent = remember(state.items) { recentTitles(state.items) }
+    val recent = remember(state.items, meta) { recentTitles(state.items, meta = meta) }
     // First load in flight: hold the row's place so it doesn't pop in when the list arrives (gone if it ends empty).
     val loadingRecent = HomeRow.RECENT !in hidden && state.isInitialLoad
     val rows = visibleHomeRows(

@@ -2,6 +2,7 @@ package com.abhinavxt.debforge.data.metadata
 
 import com.abhinavxt.debforge.BuildConfig
 import com.abhinavxt.debforge.data.prefs.SettingsStore
+import com.abhinavxt.debforge.domain.BareTitle
 import com.abhinavxt.debforge.domain.MediaKind
 import com.abhinavxt.debforge.domain.AiringEpisode
 import com.abhinavxt.debforge.domain.ReleaseInfo
@@ -89,7 +90,7 @@ class MetadataRepository @Inject constructor(
     fun peek(groupKey: String): MediaMeta? = memory[groupKey]?.meta
 
     suspend fun lookup(info: ReleaseInfo): MediaMeta? {
-        if (info.kind == MediaKind.OTHER) return null
+        if (info.kind == MediaKind.OTHER && BareTitle.query(info) == null) return null
         val key = info.groupKey
         memory[key]?.let { return it.meta }
         if (effectiveKey(settings.tmdbKeyFlow.first()).isBlank()) return null
@@ -221,18 +222,20 @@ class MetadataRepository @Inject constructor(
         MediaKind.MOVIE -> {
             val hits = api.searchMovie(info.title, info.year).results.orEmpty()
                 .ifEmpty { if (info.year != null) api.searchMovie(info.title).results.orEmpty() else emptyList() }
-            hits.firstOrNull()?.let {
-                MediaMeta(
-                    title = it.title ?: info.title,
-                    year = it.releaseDate?.take(4)?.toIntOrNull() ?: info.year,
-                    posterUrl = TmdbApi.posterUrl(it.posterPath),
-                    backdropUrl = TmdbApi.posterUrl(it.backdropPath, "w780"),
-                    overview = it.overview?.takeIf { o -> o.isNotBlank() }
-                )
-            }
+            hits.firstOrNull()?.toMeta(info)
         }
-        MediaKind.OTHER -> null
+        MediaKind.OTHER -> BareTitle.query(info)?.let { query ->
+            exactMatch(query, api.searchMovie(query).results.orEmpty())?.toMeta(info)
+        }
     }
+
+    private fun TmdbMovieResult.toMeta(info: ReleaseInfo) = MediaMeta(
+        title = title ?: info.title,
+        year = releaseDate?.take(4)?.toIntOrNull() ?: info.year,
+        posterUrl = TmdbApi.posterUrl(posterPath),
+        backdropUrl = TmdbApi.posterUrl(backdropPath, "w780"),
+        overview = overview?.takeIf { it.isNotBlank() }
+    )
 
     // The entity stores full URLs (not TMDB paths) so the UI never needs to
     // know about TMDB's image CDN.
@@ -244,6 +247,11 @@ class MetadataRepository @Inject constructor(
         private const val FOUND_TTL_MS = 30L * 24 * 60 * 60 * 1000
         private const val MISS_TTL_MS = 7L * 24 * 60 * 60 * 1000
         private const val NEXT_TTL_MS = 6L * 60 * 60 * 1000
+
+        /** The most popular hit that is exactly [query] by name; near misses don't count. */
+        fun exactMatch(query: String, hits: List<TmdbMovieResult>): TmdbMovieResult? =
+            hits.filter { hit -> listOfNotNull(hit.title, hit.originalTitle).any { BareTitle.sameTitle(query, it) } }
+                .maxByOrNull { it.popularity ?: 0.0 }
 
         /** User key wins; otherwise the key baked in at build time (may be empty). */
         fun effectiveKey(userKey: String?): String =
