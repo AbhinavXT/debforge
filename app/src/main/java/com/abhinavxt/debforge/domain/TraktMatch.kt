@@ -9,7 +9,7 @@ package com.abhinavxt.debforge.domain
 object TraktMatch {
 
     /** Key for a file, or null if it isn't a recognisable episode or movie. */
-    fun keyOf(info: ReleaseInfo): String? = when (info.kind) {
+    fun keyOf(info: ReleaseInfo): String? = if (info.matchedFrom != null) null else when (info.kind) {
         MediaKind.SHOW -> if (info.season != null && info.episode != null) {
             episodeKey(info.title, info.season, info.episode)
         } else null

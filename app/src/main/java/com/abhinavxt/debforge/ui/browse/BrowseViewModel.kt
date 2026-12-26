@@ -945,17 +945,13 @@ class BrowseViewModel @Inject constructor(
         val key = info.groupKey
         if (!requestedMeta.add(key)) return
         metadata.peek(key)?.let { cached ->
-            publishMeta(info, cached)
+            _meta.update { it + (key to cached) }
             return
         }
-        viewModelScope.launch { publishMeta(info, metadata.lookup(info)) }
-    }
-
-    private fun publishMeta(info: ReleaseInfo, found: MediaMeta?) {
-        // A matched bare title turns into a movie with its own key: same artwork there, no second search.
-        val matched = asMatched(info, found).groupKey
-        requestedMeta.add(matched)
-        _meta.update { it + (info.groupKey to found) + (matched to found) }
+        viewModelScope.launch {
+            val found = metadata.lookup(info)
+            _meta.update { it + (key to found) }
+        }
     }
 
     /** No TMDB key and the user hasn't closed the "Turn on posters" banner. */

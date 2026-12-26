@@ -6,8 +6,10 @@ import org.junit.Test
 
 class ExactMatchTest {
 
-    private fun hit(id: Long, title: String, original: String? = null, popularity: Double = 1.0) =
-        TmdbMovieResult(id, title, null, null, null, null, original, popularity)
+    private fun hit(
+        id: Long, title: String, original: String? = null, popularity: Double = 1.0,
+        votes: Int = 500, poster: String? = "/p.jpg"
+    ) = TmdbMovieResult(id, title, null, poster, null, null, original, popularity, votes)
 
     private fun match(vararg hits: TmdbMovieResult) = MetadataRepository.exactMatch("Sintel", hits.toList())?.id
 
@@ -25,5 +27,16 @@ class ExactMatchTest {
     @Test
     fun `original title counts`() {
         assertEquals(4L, match(hit(4, "Translated", original = "Sintel")))
+    }
+
+    @Test
+    fun `obscure or posterless films are rejected`() {
+        assertNull(match(hit(1, "Sintel", votes = 99), hit(2, "Sintel", poster = null)))
+    }
+
+    @Test
+    fun `one-word titles need more votes than longer ones`() {
+        assertNull(MetadataRepository.exactMatch("Sunset", listOf(hit(1, "Sunset", votes = 60))))
+        assertEquals(2L, MetadataRepository.exactMatch("Cosmos Laundromat", listOf(hit(2, "Cosmos Laundromat", votes = 60)))?.id)
     }
 }

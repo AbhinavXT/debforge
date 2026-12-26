@@ -248,10 +248,21 @@ class MetadataRepository @Inject constructor(
         private const val MISS_TTL_MS = 7L * 24 * 60 * 60 * 1000
         private const val NEXT_TTL_MS = 6L * 60 * 60 * 1000
 
-        /** The most popular hit that is exactly [query] by name; near misses don't count. */
-        fun exactMatch(query: String, hits: List<TmdbMovieResult>): TmdbMovieResult? =
-            hits.filter { hit -> listOfNotNull(hit.title, hit.originalTitle).any { BareTitle.sameTitle(query, it) } }
-                .maxByOrNull { it.popularity ?: 0.0 }
+        /**
+         * The most popular hit that is exactly [query] by name and well enough
+         * known to be what a file is called after: nearly any word is the title
+         * of some obscure film, so one-word names need more votes.
+         */
+        fun exactMatch(query: String, hits: List<TmdbMovieResult>): TmdbMovieResult? {
+            val minVotes = if (query.trim().contains(' ')) MIN_VOTES else MIN_VOTES_ONE_WORD
+            return hits.filter { hit ->
+                hit.posterPath != null && (hit.voteCount ?: 0) >= minVotes &&
+                    listOfNotNull(hit.title, hit.originalTitle).any { BareTitle.sameTitle(query, it) }
+            }.maxByOrNull { it.popularity ?: 0.0 }
+        }
+
+        private const val MIN_VOTES = 30
+        private const val MIN_VOTES_ONE_WORD = 100
 
         /** User key wins; otherwise the key baked in at build time (may be empty). */
         fun effectiveKey(userKey: String?): String =

@@ -40,9 +40,9 @@ data class TitleGroup(
 /** A bare-titled video that TMDB recognised, as the movie it is; anything else unchanged. */
 fun asMatched(info: ReleaseInfo, meta: MediaMeta?): ReleaseInfo =
     if (meta == null || BareTitle.query(info) == null) info
-    else info.copy(kind = MediaKind.MOVIE, title = meta.title, year = meta.year)
+    else info.copy(kind = MediaKind.MOVIE, title = meta.title, year = meta.year, matchedFrom = info.groupKey)
 
-/** [asMatched] over a whole list; [meta] is keyed by the parsed group key. */
+/** [asMatched] over a whole list; [meta] is keyed by group key, which a match keeps. */
 fun withMatches(parsed: Map<String, ReleaseInfo>, meta: Map<String, MediaMeta?>): Map<String, ReleaseInfo> =
     parsed.mapValues { (_, info) -> asMatched(info, meta[info.groupKey]) }
 
@@ -64,7 +64,8 @@ fun buildTitleGroups(
         ParsedItem(item, info)
     }
     val groups = parsedItems
-        .groupBy { if (it.info.kind == MediaKind.OTHER) "file:" + it.item.id else it.info.groupKey }
+        // A match is a guess from the name alone, so two files never merge on it.
+        .groupBy { if (it.info.kind == MediaKind.OTHER || it.info.matchedFrom != null) "file:" + it.item.id else it.info.groupKey }
         .map { (key, files) -> TitleGroup(key, files.first().info, files) }
 
     val comparator: Comparator<TitleGroup> = when (sort) {

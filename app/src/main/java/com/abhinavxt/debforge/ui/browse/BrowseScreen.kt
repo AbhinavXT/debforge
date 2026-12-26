@@ -350,11 +350,7 @@ fun BrowseScreen(
     val twoPane = config.screenWidthDp >= 840 && config.screenHeightDp >= 480
     // Looked up without the search so the page stays while the query changes.
     val pageGroup = remember(openGroupKey, shown, parsed, state.sort) {
-        openGroupKey?.let { key ->
-            val all = buildTitleGroups(shown, parsed, "", state.sort)
-            // A file's own page stays open when a match turns it into a movie.
-            all.firstOrNull { it.key == key } ?: all.firstOrNull { g -> g.files.any { "file:" + it.item.id == key } }
-        }
+        openGroupKey?.let { key -> buildTitleGroups(shown, parsed, "", state.sort).firstOrNull { it.key == key } }
     }
     // Only a restore after process death may page in a title that is not loaded yet, a few pages at most;
     // a title that was showing and vanished (removed, other service, signed out) closes the page at once.

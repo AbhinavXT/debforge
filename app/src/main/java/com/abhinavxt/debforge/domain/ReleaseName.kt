@@ -21,14 +21,19 @@ data class ReleaseInfo(
     val source: String?,
     /** "HDR", "DV" (Dolby Vision) — first match only. */
     val hdr: String?,
-    val extension: String?
+    val extension: String?,
+    /**
+     * Set when a bare-titled video was shown as the movie TMDB guessed for it:
+     * the group key it was parsed with, which stays its key.
+     */
+    val matchedFrom: String? = null
 ) {
     /** Playable in a video player (drives the Play button). */
     val isVideo: Boolean get() = extension != null && extension in VIDEO_EXTENSIONS
 
     /** Stable key for grouping the same show/movie across files and pages. */
     val groupKey: String
-        get() = when (kind) {
+        get() = matchedFrom ?: when (kind) {
             MediaKind.SHOW -> "show:" + normalize(title)
             MediaKind.MOVIE -> "movie:" + normalize(title) + ":" + (year ?: "")
             // Videos apart, so a "Sintel.zip" never shares a looked-up poster with "Sintel.mp4".

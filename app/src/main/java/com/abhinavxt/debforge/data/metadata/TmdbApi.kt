@@ -101,5 +101,6 @@ data class TmdbMovieResult(
     @Json(name = "backdrop_path") val backdropPath: String?,
     @Json(name = "overview") val overview: String?,
     @Json(name = "original_title") val originalTitle: String? = null,
-    @Json(name = "popularity") val popularity: Double? = null
+    @Json(name = "popularity") val popularity: Double? = null,
+    @Json(name = "vote_count") val voteCount: Int? = null
 )
