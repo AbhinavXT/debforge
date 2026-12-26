@@ -46,6 +46,9 @@ fun asMatched(info: ReleaseInfo, meta: MediaMeta?): ReleaseInfo =
 fun withMatches(parsed: Map<String, ReleaseInfo>, meta: Map<String, MediaMeta?>): Map<String, ReleaseInfo> =
     parsed.mapValues { (_, info) -> asMatched(info, meta[info.groupKey]) }
 
+/** This card's artwork. Looked up by title, which for a file's own card is not [TitleGroup.key]. */
+fun TitleGroup.artwork(meta: Map<String, MediaMeta?>): MediaMeta? = meta[info.groupKey]
+
 /** Filter -> group by title -> sort groups. Pure; call from `remember`. */
 fun buildTitleGroups(
     items: List<DownloadItem>,

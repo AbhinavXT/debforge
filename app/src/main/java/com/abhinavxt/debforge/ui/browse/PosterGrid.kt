@@ -160,7 +160,7 @@ fun PosterGrid(
             PosterCard(
                 modifier = Modifier.animateItem().focusRequester(tileFocus),
                 group = group,
-                meta = meta[group.key],
+                meta = group.artwork(meta),
                 allDone = group.files.all { downloadStates[it.item.id] == DownloadState.COMPLETED },
                 onClick = { onOpen(group) },
                 selected = group.key in selectedKeys,

@@ -37,6 +37,12 @@ class MatchedGroupingTest {
     }
 
     @Test
+    fun `a matched file's card gets the poster`() {
+        val card = buildTitleGroups(items, withMatches(named, meta), "", SortOrder.NAME_ASC).first { it.key == "file:a" }
+        assertEquals("url", card.artwork(meta)?.posterUrl)
+    }
+
+    @Test
     fun `a match has no Trakt key`() {
         assertNull(TraktMatch.keyOf(withMatches(named, meta).getValue("a")))
     }
