@@ -79,6 +79,7 @@ fun SearchScreen(
     onOpenSettings: () -> Unit,
     onOpenDownloads: () -> Unit,
     activeDownloads: Int,
+    onOpenWatchlist: () -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

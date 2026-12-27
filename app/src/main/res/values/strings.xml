@@ -1690,7 +1690,7 @@
     <string name="watchlist_add">Add</string>
     <string name="watchlist_remove">Remove</string>
     <string name="watchlist_empty_title">Your watchlist is empty</string>
-    <string name="watchlist_empty_body">Open a movie or show in Discover and tap Want to watch.</string>
+    <string name="watchlist_empty_body">Open a movie or show in Search and tap Want to watch.</string>
     <string name="watchlist_browse">Browse Movies &amp; TV</string>
 
     <!-- watchlist settings -->

@@ -42,17 +42,17 @@ import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.watchlist.WatchState
 import com.abhinavxt.debforge.data.watchlist.WatchlistEntity
 import com.abhinavxt.debforge.domain.ReleaseNameParser
-import com.abhinavxt.debforge.domain.SearchKind
 import com.abhinavxt.debforge.ui.browse.formatSize
 import com.abhinavxt.debforge.ui.components.MessageState
 import com.abhinavxt.debforge.ui.components.ScreenHeader
+import com.abhinavxt.debforge.ui.home.SearchFor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 @Composable
 fun WatchlistScreen(
-    onSearch: (String, SearchKind) -> Unit,
+    onSearch: (SearchFor) -> Unit,
     onBrowse: () -> Unit,
     onOpenSearchSources: () -> Unit,
     viewModel: WatchlistViewModel = hiltViewModel()
@@ -122,7 +122,7 @@ fun WatchlistScreen(
                     serviceName = viewModel.serviceName(row.addedTo),
                     busy = row.id in busy,
                     firstButton = if (target == row.id) focus else Modifier,
-                    onSearch = { onSearch(row.title, row.kind.searchKind) },
+                    onSearch = { onSearch(row.searchRequest()) },
                     onAdd = {
                         hold(row.id)
                         viewModel.add(row.id)
@@ -142,6 +142,9 @@ fun WatchlistScreen(
 }
 
 private const val CHIPS = -1L
+
+/** "Search now" on a row: its stored title and IMDb id, so Search needs no lookup first. */
+internal fun WatchlistEntity.searchRequest() = SearchFor(title, kind.searchKind, asTitle(), imdbId)
 
 @Composable
 private fun WatchRow(

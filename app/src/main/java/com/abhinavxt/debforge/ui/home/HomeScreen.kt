@@ -98,11 +98,9 @@ import com.abhinavxt.debforge.ui.homepage.HomeShortcut
 import com.abhinavxt.debforge.ui.browser.BrowserScreen
 import com.abhinavxt.debforge.ui.browser.BrowserViewModel
 import com.abhinavxt.debforge.ui.youtube.SEG_WEB
-import com.abhinavxt.debforge.ui.youtube.SEG_TITLES
-import com.abhinavxt.debforge.ui.discover.TitlesPane
+import com.abhinavxt.debforge.ui.youtube.knownSegment
 import com.abhinavxt.debforge.ui.discover.WatchlistScreen
 import com.abhinavxt.debforge.ui.settings.SettingsTarget
-import com.abhinavxt.debforge.domain.SearchKind
 import com.abhinavxt.debforge.ui.youtube.SEG_YOUTUBE
 import com.abhinavxt.debforge.ui.youtube.segmentAfterChannel
 import com.abhinavxt.debforge.ui.youtube.segmentBeforeChannel
@@ -438,11 +436,13 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
     var discoverSegment by rememberSaveable {
         mutableIntStateOf(if (TabConfig.opensWeb(TabConfig.startTab(prefs.storedStart, signedIn), prefs.bar)) SEG_WEB else SEG_YOUTUBE)
     }
+    // Process death can bring back a segment from an older build.
+    if (discoverSegment != knownSegment(discoverSegment)) discoverSegment = knownSegment(discoverSegment)
     // The segment showing when a channel page opened (-1: none), restored when Back closes it.
     var channelFromSegment by rememberSaveable { mutableIntStateOf(-1) }
     LaunchedEffect(Unit) {
         youtubeViewModel.channelClosed.collect { byBack ->
-            if (byBack && channelFromSegment >= 0) discoverSegment = segmentAfterChannel(channelFromSegment, discoverSegment)
+            if (byBack && channelFromSegment >= 0) discoverSegment = knownSegment(segmentAfterChannel(channelFromSegment, discoverSegment))
             channelFromSegment = -1
         }
     }
@@ -468,9 +468,9 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
         if (TabConfig.opensWeb(key, bar)) discoverSegment = SEG_WEB
         go(HomeTab.of(if (key == TabConfig.BROWSER) TabConfig.browserTab(bar) else key) ?: return)
     }
-    // "Search now" on a movie or show: the Search tab takes the query itself.
-    fun searchFor(query: String, kind: SearchKind) {
-        NowPlayingRequest.searchFor.value = SearchFor(query, kind)
+    // "Search now" on a watchlist row: the Search tab takes the request itself.
+    fun searchFor(request: SearchFor) {
+        NowPlayingRequest.searchFor.value = request
         go(HomeTab.Search)
     }
     fun openSearchSources() {
@@ -541,7 +541,8 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
                         onAdd = { addViewModel.open(prefillText = it) },
                         onOpenSettings = { push(HomeTab.Settings) },
                         onOpenDownloads = { push(HomeTab.Active) },
-                        activeDownloads = activeCount
+                        activeDownloads = activeCount,
+                        onOpenWatchlist = { pushRoute(WATCHLIST_ROUTE) }
                     )
                 }
                 composable(HomeTab.YouTube.route) {
@@ -562,10 +563,6 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
                                 viewModel = browserViewModel()
                             )
                         },
-                        titles = {
-                            TitlesPane(onSearch = ::searchFor, onOpenWatchlist = { pushRoute(WATCHLIST_ROUTE) })
-                        },
-                        onOpenWatchlist = { pushRoute(WATCHLIST_ROUTE) },
                         viewModel = youtubeViewModel)
                 }
                 composable(HomeTab.Media.route) {
@@ -588,7 +585,7 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
                     Pushed(wide, onBack = ::backFromPushed) {
                         WatchlistScreen(
                             onSearch = ::searchFor,
-                            onBrowse = { discoverSegment = SEG_TITLES; go(HomeTab.YouTube) },
+                            onBrowse = { NowPlayingRequest.searchBrowse.value = true; go(HomeTab.Search) },
                             onOpenSearchSources = ::openSearchSources
                         )
                     }
