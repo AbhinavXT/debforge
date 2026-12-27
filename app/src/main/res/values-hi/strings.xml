@@ -1690,4 +1690,13 @@
     <string name="watchlist_empty_title">आपकी वॉचलिस्ट खाली है</string>
     <string name="watchlist_empty_body">Discover में कोई फ़िल्म या शो खोलें और “देखना है” पर टैप करें।</string>
     <string name="watchlist_browse">फ़िल्में और टीवी देखें</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">रिलीज़ मिलने पर</string>
+    <string name="watchlist_set_notify">मुझे सूचित करें</string>
+    <string name="watchlist_set_auto_add">अपने आप जोड़ें</string>
+    <string name="watchlist_set_auto_add_detail">इसे आपकी डेब्रिड सेवा में जोड़ा जाता है, इस डिवाइस पर डाउनलोड नहीं होता। सिर्फ़ आपके अपने खोज स्रोतों की रिलीज़।</string>
+    <string name="watchlist_set_min_quality">न्यूनतम क्वालिटी</string>
+    <string name="watchlist_set_max_size">अधिकतम साइज़</string>
+    <string name="watchlist_set_any_size">कोई भी साइज़</string>
 </resources>

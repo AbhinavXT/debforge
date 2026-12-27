@@ -1690,4 +1690,13 @@
     <string name="watchlist_empty_title">İzleme listeniz boş</string>
     <string name="watchlist_empty_body">Keşfet\'te bir film veya dizi açıp İzlemek istiyorum\'a dokunun.</string>
     <string name="watchlist_browse">Film ve Dizi\'ye göz at</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">Bir sürüm bulunduğunda</string>
+    <string name="watchlist_set_notify">Bana bildir</string>
+    <string name="watchlist_set_auto_add">Otomatik ekle</string>
+    <string name="watchlist_set_auto_add_detail">Debrid hizmetinize ekler, bu cihaza indirmez. Yalnızca kendi arama kaynaklarınızdaki sürümler.</string>
+    <string name="watchlist_set_min_quality">En düşük kalite</string>
+    <string name="watchlist_set_max_size">En büyük boyut</string>
+    <string name="watchlist_set_any_size">Her boyut</string>
 </resources>

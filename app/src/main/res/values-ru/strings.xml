@@ -1836,4 +1836,13 @@
     <string name="watchlist_empty_title">Ваш список пуст</string>
     <string name="watchlist_empty_body">Откройте фильм или сериал в разделе «Обзор» и нажмите «Хочу посмотреть».</string>
     <string name="watchlist_browse">Открыть «Кино и ТВ»</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">Когда релиз найден</string>
+    <string name="watchlist_set_notify">Уведомить меня</string>
+    <string name="watchlist_set_auto_add">Добавлять автоматически</string>
+    <string name="watchlist_set_auto_add_detail">Добавляет в ваш debrid-сервис, а не скачивает на это устройство. Только релизы из ваших источников поиска.</string>
+    <string name="watchlist_set_min_quality">Минимальное качество</string>
+    <string name="watchlist_set_max_size">Максимальный размер</string>
+    <string name="watchlist_set_any_size">Любой размер</string>
 </resources>

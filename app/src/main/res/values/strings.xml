@@ -1692,4 +1692,13 @@
     <string name="watchlist_empty_title">Your watchlist is empty</string>
     <string name="watchlist_empty_body">Open a movie or show in Discover and tap Want to watch.</string>
     <string name="watchlist_browse">Browse Movies &amp; TV</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">When a release is found</string>
+    <string name="watchlist_set_notify">Notify me</string>
+    <string name="watchlist_set_auto_add">Add automatically</string>
+    <string name="watchlist_set_auto_add_detail">Adds it to your debrid service, not to this device. Only releases from your own search sources.</string>
+    <string name="watchlist_set_min_quality">Minimum quality</string>
+    <string name="watchlist_set_max_size">Maximum size</string>
+    <string name="watchlist_set_any_size">Any size</string>
 </resources>

@@ -1618,4 +1618,13 @@
     <string name="watchlist_empty_title">Daftar tontonan kosong</string>
     <string name="watchlist_empty_body">Buka film atau serial di Jelajahi lalu ketuk Ingin ditonton.</string>
     <string name="watchlist_browse">Jelajahi Film &amp; TV</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">Saat rilis ditemukan</string>
+    <string name="watchlist_set_notify">Beri tahu saya</string>
+    <string name="watchlist_set_auto_add">Tambahkan otomatis</string>
+    <string name="watchlist_set_auto_add_detail">Ditambahkan ke layanan debrid Anda, bukan diunduh ke perangkat ini. Hanya rilis dari sumber pencarian Anda sendiri.</string>
+    <string name="watchlist_set_min_quality">Kualitas minimum</string>
+    <string name="watchlist_set_max_size">Ukuran maksimum</string>
+    <string name="watchlist_set_any_size">Ukuran apa saja</string>
 </resources>

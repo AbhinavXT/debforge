@@ -1690,4 +1690,13 @@
     <string name="watchlist_empty_title">तुमची वॉचलिस्ट रिकामी आहे</string>
     <string name="watchlist_empty_body">Discover मध्ये एखादा चित्रपट किंवा शो उघडा आणि “पाहायचे आहे” वर टॅप करा.</string>
     <string name="watchlist_browse">चित्रपट व टीव्ही पहा</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">रिलीज सापडल्यावर</string>
+    <string name="watchlist_set_notify">मला कळवा</string>
+    <string name="watchlist_set_auto_add">आपोआप जोडा</string>
+    <string name="watchlist_set_auto_add_detail">ते तुमच्या डेब्रिड सेवेत जोडले जाते, या डिव्हाइसवर डाउनलोड होत नाही. फक्त तुमच्या स्वतःच्या शोध स्रोतांतील रिलीज.</string>
+    <string name="watchlist_set_min_quality">किमान क्वालिटी</string>
+    <string name="watchlist_set_max_size">कमाल आकार</string>
+    <string name="watchlist_set_any_size">कोणताही आकार</string>
 </resources>

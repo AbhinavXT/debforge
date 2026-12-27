@@ -1690,4 +1690,13 @@
     <string name="watchlist_empty_title">আপনার ওয়াচলিস্ট খালি</string>
     <string name="watchlist_empty_body">Discover-এ কোনো সিনেমা বা শো খুলে “দেখতে চাই” ট্যাপ করুন।</string>
     <string name="watchlist_browse">সিনেমা ও টিভি দেখুন</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">রিলিজ পাওয়া গেলে</string>
+    <string name="watchlist_set_notify">আমাকে জানান</string>
+    <string name="watchlist_set_auto_add">নিজে থেকে যোগ করুন</string>
+    <string name="watchlist_set_auto_add_detail">আপনার ডেব্রিড সার্ভিসে যোগ হয়, এই ডিভাইসে ডাউনলোড হয় না। শুধু আপনার নিজের খোঁজার উৎস থেকে পাওয়া রিলিজ।</string>
+    <string name="watchlist_set_min_quality">ন্যূনতম কোয়ালিটি</string>
+    <string name="watchlist_set_max_size">সর্বোচ্চ আকার</string>
+    <string name="watchlist_set_any_size">যেকোনো আকার</string>
 </resources>

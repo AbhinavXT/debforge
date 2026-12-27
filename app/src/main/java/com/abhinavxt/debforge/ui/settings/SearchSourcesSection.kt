@@ -9,6 +9,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.AlertDialog
@@ -40,9 +43,11 @@ import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.search.SearchRepository
 import com.abhinavxt.debforge.data.search.SearchSource
 import com.abhinavxt.debforge.data.search.SearchSourceStore
+import com.abhinavxt.debforge.domain.SearchQuality
 import com.abhinavxt.debforge.ui.components.RowDivider
 import com.abhinavxt.debforge.ui.components.SectionCard
 import com.abhinavxt.debforge.ui.components.SettingRow
+import com.abhinavxt.debforge.ui.search.label
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -63,6 +68,15 @@ class SearchSourcesViewModel @Inject constructor(
 
     val avoid: StateFlow<String> = settings.releaseAvoidFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
     val prefer: StateFlow<String> = settings.releasePreferFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    val watchlistAutoAdd: StateFlow<Boolean> = settings.watchlistAutoAddFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val watchlistMinQuality: StateFlow<SearchQuality> =
+        settings.watchlistMinQualityFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchQuality.FULL_HD)
+    val watchlistMaxSizeGb: StateFlow<Int> = settings.watchlistMaxSizeGbFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun setWatchlistAutoAdd(v: Boolean) { viewModelScope.launch { settings.setWatchlistAutoAdd(v) } }
+    fun setWatchlistMinQuality(v: SearchQuality) { viewModelScope.launch { settings.setWatchlistMinQuality(v) } }
+    fun setWatchlistMaxSizeGb(v: Int) { viewModelScope.launch { settings.setWatchlistMaxSizeGb(v) } }
 
     fun setAvoid(v: String) { viewModelScope.launch { settings.setReleaseAvoid(v) } }
     fun setPrefer(v: String) { viewModelScope.launch { settings.setReleasePrefer(v) } }
@@ -159,6 +173,8 @@ fun SearchSourcesSection(viewModel: SearchSourcesViewModel = hiltViewModel()) {
         }
     }
 
+    WatchlistSettings(viewModel, hasSources = sources.isNotEmpty())
+
     if (adding) AddSourceDialog(viewModel, onDismiss = { adding = false })
     if (editingAvoid) {
         WordsDialog(stringResource(R.string.release_avoid), avoid, onSave = viewModel::setAvoid, onDismiss = { editingAvoid = false })
@@ -167,6 +183,53 @@ fun SearchSourcesSection(viewModel: SearchSourcesViewModel = hiltViewModel()) {
         WordsDialog(stringResource(R.string.release_prefer), prefer, onSave = viewModel::setPrefer, onDismiss = { editingPrefer = false })
     }
 }
+
+/** What the watchlist does with a release it finds; it only looks in the user's own sources, so without one there is nothing to set. */
+@Composable
+private fun WatchlistSettings(viewModel: SearchSourcesViewModel, hasSources: Boolean) {
+    val autoAdd by viewModel.watchlistAutoAdd.collectAsStateWithLifecycle()
+    val minQuality by viewModel.watchlistMinQuality.collectAsStateWithLifecycle()
+    val maxSizeGb by viewModel.watchlistMaxSizeGb.collectAsStateWithLifecycle()
+
+    SectionCard(modifier = Modifier.padding(top = 20.dp), title = stringResource(R.string.watchlist_title)) {
+        if (!hasSources) {
+            SettingRow(icon = Icons.Rounded.NotificationsActive, title = stringResource(R.string.watchlist_state_no_source))
+            return@SectionCard
+        }
+        ChoiceRow(
+            icon = Icons.Rounded.NotificationsActive,
+            title = stringResource(R.string.watchlist_set_when_found),
+            current = autoAdd,
+            options = listOf(false, true),
+            label = { stringResource(if (it) R.string.watchlist_set_auto_add else R.string.watchlist_set_notify) },
+            onPick = viewModel::setWatchlistAutoAdd,
+            subtitle = if (autoAdd) {
+                stringResource(R.string.watchlist_set_auto_add) + "\n" + stringResource(R.string.watchlist_set_auto_add_detail)
+            } else null
+        )
+        RowDivider()
+        ChoiceRow(
+            icon = Icons.Rounded.HighQuality,
+            title = stringResource(R.string.watchlist_set_min_quality),
+            current = minQuality,
+            options = listOf(SearchQuality.ANY, SearchQuality.SD, SearchQuality.HD, SearchQuality.FULL_HD, SearchQuality.UHD),
+            label = { it.label() },
+            onPick = viewModel::setWatchlistMinQuality
+        )
+        RowDivider()
+        ChoiceRow(
+            icon = Icons.Rounded.SdStorage,
+            title = stringResource(R.string.watchlist_set_max_size),
+            current = maxSizeGb,
+            options = WATCHLIST_SIZE_CHOICES_GB,
+            label = { if (it == 0) stringResource(R.string.watchlist_set_any_size) else "$it GB" },
+            onPick = viewModel::setWatchlistMaxSizeGb
+        )
+    }
+}
+
+/** Largest release the watchlist takes, in GB; 0 = any size. */
+private val WATCHLIST_SIZE_CHOICES_GB = listOf(0, 2, 5, 10, 20, 40, 80)
 
 /** Edits a comma-separated list of release-name words. */
 @Composable

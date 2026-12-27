@@ -1690,4 +1690,13 @@
     <string name="watchlist_empty_title">మీ వాచ్‌లిస్ట్ ఖాళీగా ఉంది</string>
     <string name="watchlist_empty_body">Discoverలో ఒక సినిమా లేదా షో తెరిచి “చూడాలనుకుంటున్నా” నొక్కండి.</string>
     <string name="watchlist_browse">సినిమాలు &amp; టీవీ చూడండి</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">రిలీజ్ దొరికినప్పుడు</string>
+    <string name="watchlist_set_notify">నాకు తెలియజేయి</string>
+    <string name="watchlist_set_auto_add">ఆటోమేటిక్‌గా జోడించు</string>
+    <string name="watchlist_set_auto_add_detail">ఇది మీ డెబ్రిడ్ సేవకు జోడించబడుతుంది, ఈ పరికరంలో డౌన్‌లోడ్ కాదు. మీ సొంత శోధన మూలాల రిలీజ్‌లు మాత్రమే.</string>
+    <string name="watchlist_set_min_quality">కనీస క్వాలిటీ</string>
+    <string name="watchlist_set_max_size">గరిష్ఠ పరిమాణం</string>
+    <string name="watchlist_set_any_size">ఏ పరిమాణమైనా</string>
 </resources>

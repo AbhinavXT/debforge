@@ -1690,4 +1690,13 @@
     <string name="watchlist_empty_title">உங்கள் பார்வைப் பட்டியல் காலியாக உள்ளது</string>
     <string name="watchlist_empty_body">Discover-இல் ஒரு படம் அல்லது தொடரைத் திறந்து “பார்க்க வேண்டும்” என்பதைத் தட்டவும்.</string>
     <string name="watchlist_browse">படம் &amp; டிவியைப் பார்</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">வெளியீடு கிடைக்கும்போது</string>
+    <string name="watchlist_set_notify">எனக்கு அறிவி</string>
+    <string name="watchlist_set_auto_add">தானாகச் சேர்</string>
+    <string name="watchlist_set_auto_add_detail">உங்கள் டெப்ரிட் சேவையில் சேர்க்கப்படும், இந்தச் சாதனத்தில் பதிவிறக்கப்படாது. உங்கள் சொந்தத் தேடல் மூலங்களின் வெளியீடுகள் மட்டும்.</string>
+    <string name="watchlist_set_min_quality">குறைந்தபட்சத் தரம்</string>
+    <string name="watchlist_set_max_size">அதிகபட்ச அளவு</string>
+    <string name="watchlist_set_any_size">எந்த அளவும்</string>
 </resources>

@@ -1618,4 +1618,13 @@
     <string name="watchlist_empty_title">你的想看清单是空的</string>
     <string name="watchlist_empty_body">在“发现”中打开电影或剧集，然后点按“想看”。</string>
     <string name="watchlist_browse">浏览影视</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">找到资源时</string>
+    <string name="watchlist_set_notify">通知我</string>
+    <string name="watchlist_set_auto_add">自动添加</string>
+    <string name="watchlist_set_auto_add_detail">添加到你的 Debrid 服务，不会下载到本设备。仅限来自你自己搜索源的资源。</string>
+    <string name="watchlist_set_min_quality">最低画质</string>
+    <string name="watchlist_set_max_size">最大体积</string>
+    <string name="watchlist_set_any_size">任意大小</string>
 </resources>

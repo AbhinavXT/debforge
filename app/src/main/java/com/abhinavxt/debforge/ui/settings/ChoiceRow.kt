@@ -26,11 +26,12 @@ internal fun <T> ChoiceRow(
     current: T,
     options: List<T>,
     label: @Composable (T) -> String,
-    onPick: (T) -> Unit
+    onPick: (T) -> Unit,
+    subtitle: String? = null
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        SettingRow(icon = icon, title = title, subtitle = label(current), onClick = { open = true })
+        SettingRow(icon = icon, title = title, subtitle = subtitle ?: label(current), onClick = { open = true })
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { option ->
                 DropdownMenuItem(

@@ -1763,4 +1763,13 @@
     <string name="watchlist_empty_title">Sua lista está vazia</string>
     <string name="watchlist_empty_body">Abra um filme ou série em Descobrir e toque em Quero assistir.</string>
     <string name="watchlist_browse">Explorar Filmes e TV</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">Quando um lançamento for encontrado</string>
+    <string name="watchlist_set_notify">Me avisar</string>
+    <string name="watchlist_set_auto_add">Adicionar automaticamente</string>
+    <string name="watchlist_set_auto_add_detail">Adiciona ao seu serviço debrid, sem baixar neste aparelho. Só lançamentos das suas próprias fontes de busca.</string>
+    <string name="watchlist_set_min_quality">Qualidade mínima</string>
+    <string name="watchlist_set_max_size">Tamanho máximo</string>
+    <string name="watchlist_set_any_size">Qualquer tamanho</string>
 </resources>

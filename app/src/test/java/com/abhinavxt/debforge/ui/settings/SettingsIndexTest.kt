@@ -61,6 +61,14 @@ class SettingsIndexTest {
         assertNull(SettingsCategory.fromKey("gone"))
     }
 
+    @Test fun watchlistNameFindsItsSettings() {
+        val found = searchSettings("watchlist") { if (it == R.string.watchlist_title) "Watchlist" else "" }
+        assertEquals(
+            listOf(R.string.watchlist_set_when_found, R.string.watchlist_set_min_quality, R.string.watchlist_set_max_size),
+            found.map { it.title }
+        )
+    }
+
     @Test fun everyCategoryHasSettings() {
         val used = SETTINGS_INDEX.map { it.category }.toSet()
         assertEquals(SettingsCategory.entries.toSet(), used)

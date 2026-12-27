@@ -421,7 +421,7 @@ private const val MAX_SEASON = 30
 private const val MAX_EPISODE = 50
 
 @Composable
-private fun SearchQuality.label(): String = when (this) {
+internal fun SearchQuality.label(): String = when (this) {
     SearchQuality.ANY -> stringResource(R.string.search_any_quality)
     SearchQuality.UHD -> "4K"
     SearchQuality.FULL_HD -> "1080p"

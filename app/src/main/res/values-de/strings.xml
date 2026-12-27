@@ -1690,4 +1690,13 @@
     <string name="watchlist_empty_title">Deine Merkliste ist leer</string>
     <string name="watchlist_empty_body">Öffne in Entdecken einen Film oder eine Serie und tippe auf „Will ich sehen“.</string>
     <string name="watchlist_browse">Filme &amp; Serien ansehen</string>
+
+    <!-- watchlist settings -->
+    <string name="watchlist_set_when_found">Wenn ein Release gefunden wird</string>
+    <string name="watchlist_set_notify">Benachrichtigen</string>
+    <string name="watchlist_set_auto_add">Automatisch hinzufügen</string>
+    <string name="watchlist_set_auto_add_detail">Fügt es deinem Debrid-Dienst hinzu, lädt es nicht auf dieses Gerät. Nur Releases aus deinen eigenen Suchquellen.</string>
+    <string name="watchlist_set_min_quality">Mindestqualität</string>
+    <string name="watchlist_set_max_size">Maximale Größe</string>
+    <string name="watchlist_set_any_size">Beliebige Größe</string>
 </resources>
