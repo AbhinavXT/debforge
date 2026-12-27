@@ -25,6 +25,8 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.cancellation.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,6 +48,12 @@ class PlayerWidgetSync @Inject constructor(
     private val startBlocked = MutableStateFlow(false)
 
     @Volatile private var art: Pair<String, Bitmap>? = null
+
+    private val drawing = LockedDraw(
+        appLock = { settings.appLockFlow.first() },
+        passed = { access.passed() },
+        push = { PlayerWidgetRenderer.push(context, it) }
+    )
 
     fun start(scope: CoroutineScope) {
         scope.launch {
@@ -75,7 +83,7 @@ class PlayerWidgetSync @Inject constructor(
         if (PlayerWidgetRenderer.widgetIds(context).isEmpty()) return
         if (hidden()) {
             art = null
-            runCatching { PlayerWidgetRenderer.push(context, LOCKED_PLAYER_STATE) }
+            show(LOCKED_PLAYER_STATE)
             return
         }
         if (!audio.isActive) { renderSaved(); return }
@@ -95,10 +103,7 @@ class PlayerWidgetSync @Inject constructor(
 
     private suspend fun hidden() = settings.appLockFlow.first() || !access.passed()
 
-    /** Looks at the locks again right before drawing: loading takes long enough for one to go on. */
-    private suspend fun show(state: PlayerWidgetState) {
-        runCatching { PlayerWidgetRenderer.push(context, playerState(settings.appLockFlow.first(), access.passed(), state)) }
-    }
+    private suspend fun show(state: PlayerWidgetState) = drawing.draw(state)
 
     /**
      * No player in this process (it was just started, or the queue was cleared): show the saved queue's
@@ -146,5 +151,27 @@ class PlayerWidgetSync @Inject constructor(
     private companion object {
         /** RemoteViews bitmaps count against a binder size limit, so keep them small. */
         const val ART_PX = 256
+    }
+}
+
+/**
+ * Looks at the locks again right before drawing, as loading takes long enough for one to change, and draws
+ * one at a time: a lock that changes during a draw is followed by its own redraw, never overwritten by it.
+ */
+internal class LockedDraw(
+    private val appLock: suspend () -> Boolean,
+    private val passed: suspend () -> Boolean,
+    private val push: (PlayerWidgetState) -> Unit
+) {
+    private val mutex = Mutex()
+
+    suspend fun draw(state: PlayerWidgetState) = mutex.withLock {
+        runCatching {
+            val lockOn = appLock()
+            val open = passed()
+            // A locked state asked for before an unlock is dropped: the unlock's own redraw has the content.
+            if (!state.locked || lockOn || !open) push(playerState(lockOn, open, state))
+        }
+        Unit
     }
 }
