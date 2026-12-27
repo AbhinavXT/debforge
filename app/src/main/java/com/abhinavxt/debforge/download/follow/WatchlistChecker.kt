@@ -7,6 +7,7 @@ import com.abhinavxt.debforge.data.repository.AuthRepository
 import com.abhinavxt.debforge.data.repository.DownloadsRepository
 import com.abhinavxt.debforge.data.search.SearchRepository
 import com.abhinavxt.debforge.data.search.SearchSourceStore
+import com.abhinavxt.debforge.data.watchlist.ADD_UNCONFIRMED
 import com.abhinavxt.debforge.data.watchlist.WatchState
 import com.abhinavxt.debforge.data.watchlist.WatchlistDao
 import com.abhinavxt.debforge.data.watchlist.WatchlistEntity
@@ -120,8 +121,9 @@ class WatchlistChecker @Inject constructor(
             if (isolated { checkTitle(rows, sources, settings, now, cachedOn) }) answered = true else failed += rows
         }
         // A title that failed while others were answered waits twice as long (due()). When nothing
-        // was answered it is the sources or the network, so the usual wait applies.
-        failed.forEach { dao.setChecked(it.id, now, if (answered) env.checkFailedMessage() else it.lastError) }
+        // was answered it is the sources or the network, so the usual wait applies, also to a title
+        // that had failed before.
+        failed.forEach { dao.setChecked(it.id, now, if (answered) env.checkFailedMessage() else null) }
         announce(settings, cachedOn)
     }
 
@@ -201,6 +203,10 @@ class WatchlistChecker @Inject constructor(
         for (rows in titles) {
             isolated {
                 if (settings.autoAdd && target != null) autoAdd(rows, target)
+                // No add is running now: one still unconfirmed was cut off.
+                rows.mapNotNull { dao.get(it.id) }
+                    .filter { it.state == WatchState.FOUND && it.lastError == ADD_UNCONFIRMED }
+                    .forEach { dao.setChecked(it.id, it.lastCheckedAt, env.addTimeoutMessage()) }
                 val row = rows.firstNotNullOfOrNull { dao.get(it.id) } ?: return@isolated true
                 val resolution = row.foundTitle?.let { WatchlistMatch.resolutionOf(releaseNamed(it)) }
                 notices += notice(row, resolution, row.foundSize, row.foundCached == true).copy(
@@ -221,17 +227,22 @@ class WatchlistChecker @Inject constructor(
         // Read again under the lock: the user may have added or removed it meanwhile.
         val waiting = rows.mapNotNull { dao.get(it.id) }.filter { it.state == WatchState.FOUND }
         val first = waiting.firstOrNull() ?: return@withLock
-        val already = dao.sameTitle(first.kind, first.tmdbId)
-            .firstOrNull { it.state == WatchState.ADDED && it.foundHash == first.foundHash }
-        if (already?.addedTo != null) {
-            waiting.forEach { dao.setAdded(it.id, already.addedTo) }
+        // One release is sent by itself only once, whichever title or profile found it.
+        val same = first.foundHash?.let { dao.withHash(it) }.orEmpty()
+        val addedTo = same.firstOrNull { it.state == WatchState.ADDED }?.let { it.addedTo ?: return@withLock }
+        if (addedTo != null) {
+            waiting.forEach { dao.setAdded(it.id, addedTo) }
+            return@withLock
+        }
+        // An error means an earlier try failed or was cut off, perhaps after the service got it.
+        // Never send it a second time by itself: the notice offers Add instead.
+        val error = same.firstNotNullOfOrNull { it.lastError }
+        if (error != null) {
+            waiting.forEach { dao.setChecked(it.id, it.lastCheckedAt, error) }
             return@withLock
         }
         val magnet = first.foundMagnet ?: return@withLock
-        // An error here means an earlier try failed or was cut off, perhaps after the service got it.
-        // Never send it a second time by itself: the notice offers Add instead.
-        if (waiting.any { it.lastError != null }) return@withLock
-        waiting.forEach { dao.setChecked(it.id, it.lastCheckedAt, env.addTimeoutMessage()) }
+        waiting.forEach { dao.setChecked(it.id, it.lastCheckedAt, ADD_UNCONFIRMED) }
         when (val result = env.add(target, magnet)) {
             is DataResult.Success -> withContext(NonCancellable) { waiting.forEach { dao.setAdded(it.id, target.name) } }
             is DataResult.Error -> waiting.forEach { dao.setChecked(it.id, it.lastCheckedAt, result.message) }

@@ -173,7 +173,7 @@ fun SearchSourcesSection(viewModel: SearchSourcesViewModel = hiltViewModel()) {
         }
     }
 
-    WatchlistSettings(viewModel, hasSources = sources.isNotEmpty())
+    WatchlistSettings(viewModel, hasSources = sources.isNotEmpty(), onAddSource = { viewModel.resetCheck(); adding = true })
 
     if (adding) AddSourceDialog(viewModel, onDismiss = { adding = false })
     if (editingAvoid) {
@@ -186,14 +186,19 @@ fun SearchSourcesSection(viewModel: SearchSourcesViewModel = hiltViewModel()) {
 
 /** What the watchlist does with a release it finds; it only looks in the user's own sources, so without one there is nothing to set. */
 @Composable
-private fun WatchlistSettings(viewModel: SearchSourcesViewModel, hasSources: Boolean) {
+private fun WatchlistSettings(viewModel: SearchSourcesViewModel, hasSources: Boolean, onAddSource: () -> Unit) {
     val autoAdd by viewModel.watchlistAutoAdd.collectAsStateWithLifecycle()
     val minQuality by viewModel.watchlistMinQuality.collectAsStateWithLifecycle()
     val maxSizeGb by viewModel.watchlistMaxSizeGb.collectAsStateWithLifecycle()
 
     SectionCard(modifier = Modifier.padding(top = 20.dp), title = stringResource(R.string.watchlist_title)) {
         if (!hasSources) {
-            SettingRow(icon = Icons.Rounded.NotificationsActive, title = stringResource(R.string.watchlist_state_no_source))
+            // Clickable so a D-pad can reach it, and scroll to it.
+            SettingRow(
+                icon = Icons.Rounded.NotificationsActive,
+                title = stringResource(R.string.watchlist_state_no_source),
+                onClick = onAddSource
+            )
             return@SectionCard
         }
         ChoiceRow(
@@ -201,11 +206,12 @@ private fun WatchlistSettings(viewModel: SearchSourcesViewModel, hasSources: Boo
             title = stringResource(R.string.watchlist_set_when_found),
             current = autoAdd,
             options = listOf(false, true),
-            label = { stringResource(if (it) R.string.watchlist_set_auto_add else R.string.watchlist_set_notify) },
-            onPick = viewModel::setWatchlistAutoAdd,
-            subtitle = if (autoAdd) {
-                stringResource(R.string.watchlist_set_auto_add) + "\n" + stringResource(R.string.watchlist_set_auto_add_detail)
-            } else null
+            // The explanation is part of the choice, so it is read before picking it.
+            label = {
+                if (it) stringResource(R.string.watchlist_set_auto_add) + "\n" + stringResource(R.string.watchlist_set_auto_add_detail)
+                else stringResource(R.string.watchlist_set_notify)
+            },
+            onPick = viewModel::setWatchlistAutoAdd
         )
         RowDivider()
         ChoiceRow(

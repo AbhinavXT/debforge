@@ -167,7 +167,7 @@ private fun WatchRow(
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (line == WatchLine.Found) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                row.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                row.lastError?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Never disabled while busy (that would drop D-pad focus): the ViewModel ignores repeats.

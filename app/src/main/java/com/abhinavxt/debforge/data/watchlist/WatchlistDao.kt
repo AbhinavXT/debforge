@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 private const val UNANNOUNCED =
     "state IN ('FOUND', 'ADDED') AND foundHash IS NOT NULL AND (notifiedHash IS NULL OR notifiedHash != foundHash)"
 
+/** [WatchlistEntity.lastError] while an automatic add has not answered yet: not a message, so not shown. */
+const val ADD_UNCONFIRMED = ""
+
 @Dao
 interface WatchlistDao {
 
@@ -38,6 +41,10 @@ interface WatchlistDao {
     /** Every profile's row for one title. */
     @Query("SELECT * FROM watchlist WHERE kind = :kind AND tmdbId = :tmdbId")
     suspend fun sameTitle(kind: MediaKind, tmdbId: Long): List<WatchlistEntity>
+
+    /** Every row, of any title or profile, that found this release. */
+    @Query("SELECT * FROM watchlist WHERE foundHash = :hash")
+    suspend fun withHash(hash: String): List<WatchlistEntity>
 
     /** Replaces any row with the same id, or the same profile, kind and TMDB id. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)

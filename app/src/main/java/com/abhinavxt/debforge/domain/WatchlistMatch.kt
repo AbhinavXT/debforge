@@ -30,19 +30,22 @@ object WatchlistMatch {
     private val LEADING_TAGS = Regex("""^(?:\s*[\[(][^\])]*[\])]\s*)+""")
     private val TRAILING_YEAR = Regex("""[\s._\-(\[]+((?:19|20)\d{2})[\s._\-)\]]*$""")
     private val TRAILING_COMPLETE = Regex("""(?i)[\s._\-\[(]+(?:the[\s._]+)?complete[\s._\-\[(]*$""")
-    private val EXTRAS = Regex("""(?i)(?<!\p{L})(extras?|featurettes?|bonus|behind[\s._-]the[\s._-]scenes|deleted[\s._-]scenes)(?!\p{L})""")
+    private const val EXTRA_WORDS = """(?:extras?|featurettes?|bonus|bloopers?|specials|outtakes|""" +
+        """behind[\s._-]the[\s._-]scenes|deleted[\s._-]scenes)"""
+    private val EXTRAS = Regex("""(?i)(?<!\p{L})$EXTRA_WORDS(?!\p{L})""")
     private val ACCENTS = Regex("[\\u0300-\\u036f]")
     private val SEPARATORS = Regex("[^\\p{L}\\p{M}\\p{N}]+")
     /** Edition and release tags that can stand between a movie's name and its year. */
     private val EDITION = Regex(
-        """(?i)[\s._\-\[(]+(?:imax|extended(?:[\s._\-]+(?:cut|edition))?|unrated|proper|repack|remastered|""" +
+        """(?i)[\s._\-\[(]+(?:imax(?:[\s._\-]+enhanced)?|extended(?:[\s._\-]+(?:cut|edition|version))?|unrated|proper|repack|remastered|""" +
             """theatrical(?:[\s._\-]+cut)?|director['’]?s?[\s._\-]+cut|final[\s._\-]+cut|""" +
-            """(?:special|anniversary|ultimate|collector['’]?s)[\s._\-]+edition|web[\s._\-]?(?:dl|rip))[\s._\-\])]*$"""
+            """(?:special|anniversary|ultimate|collector['’]?s)[\s._\-]+edition|ultimate[\s._\-]+cut|web[\s._\-]?(?:dl|rip))[\s._\-\])]*$"""
     )
-    /** Bare "WEB" only in capitals among other casing: "Madame.Web" is a title. */
-    private val WEB_TAG = Regex("""[\s._\-\[(]+WEB[\s._\-\])]*$""")
-    /** Extras that come with something ("Complete+Extras", "BluRay + Extras"), as opposed to on their own. */
-    private val WITH_EXTRAS = Regex("""(?i)(?:\+|&|(?<!\p{L})(?:and|plus|with|incl|including))[\s._\-]*(?:all[\s._\-]+)?(?:extras?|featurettes?|bonus|behind[\s._-]the[\s._-]scenes|deleted[\s._-]scenes)""")
+    /** Extras that come with something ("Complete+Extras", "Extras Included"), as opposed to on their own. */
+    private val WITH_EXTRAS = Regex(
+        """(?i)(?:\+|&|(?<!\p{L})(?:and|plus|with|incl|including))[\s._\-]*(?:all[\s._\-]+)?$EXTRA_WORDS|""" +
+            """(?<!\p{L})$EXTRA_WORDS[\s._\-]+included(?!\p{L})"""
+    )
     private val COMPLETE = Regex("""(?i)[\s._\-\[(]+(?:the[\s._]+)?complete(?![\p{L}\p{N}])""")
 
     /** The results that are this title in an acceptable quality and size, whether or not they can be had. */
@@ -109,10 +112,12 @@ object WatchlistMatch {
         return withoutTags(beforeYear).any { normalize(it) in names }
     }
 
-    /** [name] as it is, then with one more trailing edition tag taken off each time. */
+    /**
+     * [name] as it is, then with one more trailing edition tag taken off each time. A bare "WEB" is
+     * not one: before the year it is part of the name ("Madame.WEB.2024").
+     */
     private fun withoutTags(name: String): Sequence<String> = generateSequence(name) { current ->
         val tag = EDITION.find(current)
-            ?: WEB_TAG.find(current)?.takeIf { current.any(Char::isLowerCase) }
         tag?.let { current.substring(0, it.range.first) }?.takeIf { it.isNotEmpty() }
     }
 

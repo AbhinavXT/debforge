@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.abhinavxt.debforge.data.local.DebForgeDatabase
 import com.abhinavxt.debforge.data.search.SearchRepository
+import com.abhinavxt.debforge.data.watchlist.ADD_UNCONFIRMED
 import com.abhinavxt.debforge.data.watchlist.WatchState
 import com.abhinavxt.debforge.data.watchlist.WatchlistBackup
 import com.abhinavxt.debforge.data.watchlist.WatchlistEntity
@@ -286,6 +287,51 @@ class WatchlistCheckerTest {
         assertNull(dao.get(id)!!.lastError)
         assertEquals(now, dao.get(id)!!.lastCheckedAt)
         assertEquals(1, dao.due(now + 25 * 3_600_000L, 10).size)
+    }
+
+    @Test
+    fun aTitleThatFailedBeforeWaitsTheUsualTimeWhenOffline() = runBlocking {
+        val id = dune()
+        dao.setChecked(id, 0, "failed")
+        env.failingTitle = "Dune: Part Two"
+        val now = System.currentTimeMillis()
+        checker.check(now)
+        assertNull(dao.get(id)!!.lastError)
+        assertEquals(1, dao.due(now + 25 * 3_600_000L, 10).size)
+    }
+
+    @Test
+    fun noErrorShowsWhileAnAutomaticAddRuns() = runBlocking {
+        env.autoAdd = true
+        env.addDelayMs = 60_000
+        val id = dune()
+        assertNull(withTimeoutOrNull(1_000) { checker.check() })
+        assertEquals(ADD_UNCONFIRMED, dao.get(id)!!.lastError)
+    }
+
+    @Test
+    fun aReleaseThatFailedForOneProfileIsNotAutoAddedForAnother() = runBlocking {
+        env.autoAdd = true
+        env.addError = "full"
+        dune()
+        checker.check()
+        env.addError = null
+        val other = dune(profileId = 2)
+        checker.check()
+        assertTrue(env.added.isEmpty())
+        assertEquals(WatchState.FOUND, dao.get(other)!!.state)
+        assertEquals("full", env.notices.last().error)
+    }
+
+    @Test
+    fun aReleaseAddedUnderAnotherTitleIsNotAddedAgain() = runBlocking {
+        env.autoAdd = true
+        dune()
+        checker.check()
+        val other = dune(tmdbId = 2)
+        checker.check()
+        assertEquals(1, env.added.size)
+        assertEquals(WatchState.ADDED, dao.get(other)!!.state)
     }
 
     @Test

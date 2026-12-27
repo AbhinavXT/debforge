@@ -73,7 +73,7 @@ class WatchlistMatchTest {
         val oppenheimer = Wanted(MediaKind.MOVIE, "Oppenheimer", year = 2023)
         listOf(
             "IMAX", "Extended", "Extended.Cut", "Unrated", "PROPER", "REPACK", "Remastered", "Directors.Cut",
-            "Director's.Cut", "Theatrical", "Theatrical.Cut", "WEB", "WEB-DL", "WEBRip", "IMAX.REPACK", "(Extended)"
+            "Director's.Cut", "Theatrical", "Theatrical.Cut", "Extended.Version", "Ultimate.Cut", "IMAX.Enhanced", "WEB-DL", "WEBRip", "IMAX.REPACK", "(Extended)"
         ).forEach { assertTrue(it, matches(oppenheimer, "Oppenheimer.$it.2023.2160p")) }
         assertTrue(matches(Wanted(MediaKind.MOVIE, "Aliens", year = 1986), "Aliens.Extended.1986.1080p"))
         assertTrue(matches(dune, "Dune.Part.Two.IMAX.2024.1080p"))
@@ -88,6 +88,22 @@ class WatchlistMatchTest {
         assertTrue(matches(bear, "The.Bear.S01.Complete.+.Extras.1080p"))
         assertFalse(matches(bear, "The.Bear.S01.Extras.1080p"))
         assertFalse(matches(bear, "The.Bear.Complete.Extras.Only.1080p"))
+    }
+
+    @Test
+    fun packsOfOnlyExtrasAreNotTaken() {
+        listOf("S01.Specials+Extras", "S01 Bloopers & Extras", "S01.Specials", "Complete.Bloopers.and.Extras").forEach {
+            assertFalse(it, matches(bear, "The.Bear.$it.1080p"))
+        }
+        listOf("S01 (Extras Included)", "S01 + Specials + Extras", "Complete.Extras.Included").forEach {
+            assertTrue(it, matches(bear, "The.Bear.$it.1080p"))
+        }
+    }
+
+    @Test
+    fun aBareWebBeforeTheYearIsPartOfTheName() {
+        assertFalse(matches(Wanted(MediaKind.MOVIE, "Madame", year = 2024), "Madame.WEB.2024.1080p"))
+        assertTrue(matches(Wanted(MediaKind.MOVIE, "Madame Web", year = 2024), "Madame.WEB.2024.1080p"))
     }
 
     @Test
