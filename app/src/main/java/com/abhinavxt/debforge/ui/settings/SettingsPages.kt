@@ -82,6 +82,7 @@ internal class SettingsActions(
 internal fun LazyListScope.settingsPage(category: SettingsCategory, viewModel: SettingsViewModel, actions: SettingsActions) {
     when (category) {
         SettingsCategory.ACCOUNT -> accountItems(viewModel, actions)
+        SettingsCategory.PROFILES -> item(key = "profiles") { ProfilesSection() }
         SettingsCategory.APPEARANCE -> appearanceItems(viewModel)
         SettingsCategory.HOME -> { homeItems(viewModel, actions); tabsItem(viewModel); homeRowsItem(viewModel) }
         SettingsCategory.DOWNLOADS -> downloadsItems(viewModel, actions)

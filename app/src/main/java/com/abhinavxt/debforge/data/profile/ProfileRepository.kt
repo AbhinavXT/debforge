@@ -6,9 +6,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -45,15 +49,14 @@ class ProfileRepository @Inject constructor(
     internal val changes = Mutex()
 
     /** The profiles this process has been let into and not left since. Not saved: a restart asks again. */
-    private val passed = ConcurrentHashMap.newKeySet<Long>()
+    private val passed = MutableStateFlow(emptySet<Long>())
 
-    internal fun unlocked(id: Long) {
-        passed += id
-    }
+    /** Changes whenever a profile is passed or left, for what has to follow [isUnlockedThisSession]. */
+    val unlockedIds: StateFlow<Set<Long>> = passed.asStateFlow()
 
-    internal fun left(id: Long) {
-        passed -= id
-    }
+    internal fun unlocked(id: Long) = passed.update { it + id }
+
+    internal fun left(id: Long) = passed.update { it - id }
 
     /**
      * Whether [id]'s content may be shown without asking: it has no lock, or it was passed with
@@ -62,7 +65,7 @@ class ProfileRepository @Inject constructor(
      */
     suspend fun isUnlockedThisSession(id: Long): Boolean {
         val profile = dao.get(id) ?: return false
-        return !profile.locked || id in passed
+        return !profile.locked || id in passed.value
     }
 
     val profiles: Flow<List<Profile>> = dao.observeAll()
@@ -105,10 +108,11 @@ class ProfileRepository @Inject constructor(
             if (id == DEFAULT_PROFILE_ID || pin == null || !lock.isValid(pin)) return@withLock false
             lock.hash(pin)
         } else null
+        // Whoever locks the profile they are in stays in it. Marked before the lock is written, so
+        // nothing watching sees the profile locked and not passed in between.
+        if (id == active.current) unlocked(id)
         dao.setLock(id, true, stored?.hash, stored?.salt)
         lock.forget(id)
-        // Whoever locks the profile they are in stays in it.
-        if (id == active.current) unlocked(id)
         true
     }
 

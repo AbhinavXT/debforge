@@ -1,6 +1,7 @@
 package com.abhinavxt.debforge.widget
 
 import com.abhinavxt.debforge.data.playback.PlaybackEntity
+import com.abhinavxt.debforge.data.profile.Profile
 import com.abhinavxt.debforge.domain.ReleaseNameParser
 import com.abhinavxt.debforge.domain.Resume
 import com.abhinavxt.debforge.ui.browse.isYouTubeStreamPosition
@@ -22,6 +23,10 @@ data class ContinueTile(
 data class ContinueState(val locked: Boolean, val tiles: List<ContinueTile>)
 
 fun continueState(locked: Boolean, tiles: List<ContinueTile>) = ContinueState(locked, if (locked) emptyList() else tiles)
+
+/** The active profile has a lock that was not passed (after a restart): its titles stay hidden. */
+fun activeLocked(profiles: List<Profile>, activeId: Long, unlocked: Set<Long>): Boolean =
+    activeId !in unlocked && profiles.any { it.id == activeId && it.locked }
 
 /** The widget never shows more posters than this. */
 const val CONTINUE_WIDGET_MAX = 5

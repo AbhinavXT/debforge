@@ -11,6 +11,8 @@ import coil.transform.RoundedCornersTransformation
 import com.abhinavxt.debforge.data.metadata.MediaMetaDao
 import com.abhinavxt.debforge.data.playback.PlaybackPositions
 import com.abhinavxt.debforge.data.prefs.SettingsStore
+import com.abhinavxt.debforge.data.profile.ActiveProfile
+import com.abhinavxt.debforge.data.profile.ProfileRepository
 import com.abhinavxt.debforge.player.ContinueThumbnails
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -39,16 +41,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Keeps the Continue watching widget in step with the saved positions, their posters and app lock while
+ * Keeps the Continue watching widget in step with the saved positions, their posters and the locks while
  * the process is alive. Changes during playback are drawn at most once every [MIN_INTERVAL_MS]; [flush],
- * the end of a playback session and turning app lock on or off draw at once.
+ * the end of a playback session and a lock going on or off draw at once.
  */
 @Singleton
 class ContinueWidgetSync @Inject constructor(
     @ApplicationContext private val context: Context,
     private val positions: PlaybackPositions,
     private val metaDao: MediaMetaDao,
-    private val settings: SettingsStore
+    private val settings: SettingsStore,
+    private val profiles: ProfileRepository,
+    private val active: ActiveProfile
 ) {
     private val flushes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -63,7 +67,11 @@ class ContinueWidgetSync @Inject constructor(
             }
         }
         scope.launch {
-            merge(flushes, positions.sessionEnds, settings.appLockFlow.distinctUntilChanged().drop(1).map { })
+            merge(
+                flushes, positions.sessionEnds,
+                settings.appLockFlow.distinctUntilChanged().drop(1).map { },
+                profileLocked().drop(1).map { }
+            )
                 .collect {
                     positions.awaitWrites()
                     refresh()
@@ -93,8 +101,13 @@ class ContinueWidgetSync @Inject constructor(
                 tiles.map { it.copy(poster = posters[it.groupKey]) }
             }
         }
-        return combine(settings.appLockFlow, tiles, ::continueState)
+        return combine(settings.appLockFlow, profileLocked(), tiles) { app, profile, shown -> continueState(app || profile, shown) }
     }
+
+    private fun profileLocked(): Flow<Boolean> = combine(profiles.profiles, active.id, profiles.unlockedIds) { all, _, _ ->
+        // Read now, not as combined: a switch marks the new profile passed before making it active.
+        activeLocked(all, active.current, profiles.unlockedIds.value)
+    }.distinctUntilChanged()
 
     private suspend fun push(state: ContinueState) {
         val art = coroutineScope {

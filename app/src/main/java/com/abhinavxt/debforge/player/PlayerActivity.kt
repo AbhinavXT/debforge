@@ -44,6 +44,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import com.abhinavxt.debforge.ui.browse.PlayRequest
 import com.abhinavxt.debforge.ui.browse.playExternally
 
@@ -79,6 +80,8 @@ import com.abhinavxt.debforge.ui.browse.playExternally
 class PlayerActivity : ComponentActivity() {
 
     @Inject lateinit var session: VideoSession
+    @Inject lateinit var profiles: com.abhinavxt.debforge.data.profile.ProfileRepository
+    @Inject lateinit var activeProfile: com.abhinavxt.debforge.data.profile.ActiveProfile
     @Inject lateinit var settings: com.abhinavxt.debforge.data.prefs.SettingsStore
     @Inject lateinit var caster: com.abhinavxt.debforge.player.cast.DlnaCaster
     @Inject lateinit var downloads: com.abhinavxt.debforge.download.DownloadController
@@ -140,6 +143,11 @@ class PlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val uri = intent.data ?: run { finish(); return }
+        // Brought back after the process died: a locked profile has to be passed again, in MainActivity.
+        if (savedInstanceState != null && !runBlocking { profiles.isUnlockedThisSession(activeProfile.current) }) {
+            finish()
+            return
+        }
         val savedToken = savedInstanceState?.getLong(STATE_TOKEN, -1L) ?: -1L
         dismissalsAtOpen = com.abhinavxt.debforge.ui.AppLockState.dismissals
         if (savedInstanceState != null) {

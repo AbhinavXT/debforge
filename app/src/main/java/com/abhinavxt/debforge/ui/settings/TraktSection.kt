@@ -42,6 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.profile.ActiveProfile
+import com.abhinavxt.debforge.data.profile.Profile
+import com.abhinavxt.debforge.data.profile.ProfileRepository
+import com.abhinavxt.debforge.ui.profile.profileName
 import com.abhinavxt.debforge.data.provider.DeviceCode
 import com.abhinavxt.debforge.data.trakt.TraktApi
 import com.abhinavxt.debforge.data.trakt.TraktRepository
@@ -58,6 +61,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -76,8 +80,14 @@ sealed interface TraktLogin {
 class TraktViewModel @Inject constructor(
     private val trakt: TraktRepository,
     private val store: TraktStore,
-    private val active: ActiveProfile
+    private val active: ActiveProfile,
+    profiles: ProfileRepository
 ) : ViewModel() {
+
+    /** Whose Trakt account this is, once there is more than one profile. */
+    val profile: StateFlow<Profile?> = combine(profiles.profiles, active.id) { all, id ->
+        all.firstOrNull { it.id == id }.takeIf { all.size > 1 }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val user: StateFlow<String?> = store.userFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val credentials: StateFlow<TraktStore.Credentials?> =
@@ -169,12 +179,21 @@ fun TraktSection(viewModel: TraktViewModel = hiltViewModel()) {
     val lastSync by viewModel.lastSync.collectAsStateWithLifecycle()
     val syncing by viewModel.syncing.collectAsStateWithLifecycle()
     val credentials by viewModel.credentials.collectAsStateWithLifecycle()
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
 
     SectionCard(
         title = if (user != null) stringResource(R.string.trakt_title) else null,
         modifier = if (user == null) Modifier.padding(top = 20.dp) else Modifier
     ) {
         val signedIn = user
+        profile?.let {
+            Text(
+                stringResource(R.string.trakt_for_profile, profileName(it)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            )
+        }
         if (signedIn == null) {
             SettingRow(
                 icon = Icons.Rounded.Sync,

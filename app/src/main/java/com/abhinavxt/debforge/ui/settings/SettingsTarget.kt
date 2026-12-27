@@ -10,5 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 object SettingsTarget {
     const val SEARCH_SOURCES = "search_sources"
     const val DOWNLOADS = "downloads"
+    const val PROFILES = "profiles"
     val section = MutableStateFlow<String?>(null)
 }

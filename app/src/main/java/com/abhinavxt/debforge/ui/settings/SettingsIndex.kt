@@ -7,6 +7,7 @@ import com.abhinavxt.debforge.ui.settings.SettingsCategory.*
 /** The Settings categories, in display order. [key] is what survives rotation and process death. */
 enum class SettingsCategory(val key: String, @StringRes val title: Int) {
     ACCOUNT("account", R.string.settings_cat_account),
+    PROFILES("profiles", R.string.profiles_title),
     APPEARANCE("appearance", R.string.set_appearance),
     HOME("home", R.string.settings_cat_home),
     DOWNLOADS("downloads", R.string.settings_cat_downloads),
@@ -24,6 +25,7 @@ enum class SettingsCategory(val key: String, @StringRes val title: Int) {
         fun forTarget(target: String?) = when (target) {
             SettingsTarget.SEARCH_SOURCES -> CONNECTIONS
             SettingsTarget.DOWNLOADS -> DOWNLOADS
+            SettingsTarget.PROFILES -> PROFILES
             else -> null
         }
     }
@@ -38,6 +40,7 @@ private fun e(c: SettingsCategory, title: Int, detail: Int? = null) = SettingEnt
 val SETTINGS_INDEX: List<SettingEntry> = run {
     listOf(
         e(ACCOUNT, R.string.set_service), e(ACCOUNT, R.string.set_sign_out), e(ACCOUNT, R.string.set_expiry_reminder),
+        e(PROFILES, R.string.profiles_title, R.string.profiles_detail),
         e(APPEARANCE, R.string.set_theme), e(APPEARANCE, R.string.set_pure_black, R.string.set_pure_black_detail),
         e(APPEARANCE, R.string.set_language), e(APPEARANCE, R.string.set_grid_size),
         e(HOME, R.string.set_default_sort), e(HOME, R.string.set_show_extras, R.string.set_show_extras_detail),

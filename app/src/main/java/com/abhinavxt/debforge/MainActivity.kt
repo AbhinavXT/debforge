@@ -23,6 +23,9 @@ import com.abhinavxt.debforge.download.DownloadScheduler
 import com.abhinavxt.debforge.ui.AppViewModel
 import com.abhinavxt.debforge.ui.CrashReportPrompt
 import com.abhinavxt.debforge.ui.DebForgeRoot
+import com.abhinavxt.debforge.ui.profile.Gate
+import com.abhinavxt.debforge.ui.profile.ProfileGate
+import com.abhinavxt.debforge.ui.profile.actsOnApp
 import com.abhinavxt.debforge.ui.add.PendingAdd
 import com.abhinavxt.debforge.ui.add.PendingAddStore
 import com.abhinavxt.debforge.ui.theme.DebforgeTheme
@@ -43,6 +46,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var settingsStore: com.abhinavxt.debforge.data.prefs.SettingsStore
     @Inject lateinit var audioPlayer: com.abhinavxt.debforge.player.AudioPlayer
     @Inject lateinit var videoLauncher: com.abhinavxt.debforge.player.VideoLauncher
+    @Inject lateinit var profileGate: ProfileGate
 
     private lateinit var videoPip: com.abhinavxt.debforge.ui.video.VideoPip
 
@@ -74,6 +78,12 @@ class MainActivity : ComponentActivity() {
             enqueue(Intent().putExtra(com.abhinavxt.debforge.player.VideoLauncher.EXTRA_OPEN_VIDEO, true))
         }
         takeExpandRequest(intent)
+        // What waits for the profile picker runs once it is passed.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                profileGate.state.collect { if (it == Gate.OPEN) drainIfUnlocked() }
+            }
+        }
         setContent {
             val appVm: AppViewModel = hiltViewModel()
             val mode by appVm.themeMode.collectAsStateWithLifecycle()
@@ -165,18 +175,24 @@ class MainActivity : ComponentActivity() {
             removeExtra(DownloadNotifications.EXTRA_JOB_REF)
             removeExtra(WatchlistLinks.EXTRA_OPEN_WATCHLIST)
         })
+        // Before the extra is taken, which would make this look like a plain launch.
+        val acts = actsOnApp(intent)
         takeExpandRequest(intent)
-        enqueue(intent)
+        enqueue(intent, acts)
     }
 
-    /** Intents that act on the app wait here until it is unlocked, then run in whichever MainActivity is current. */
-    private fun enqueue(intent: Intent) {
+    /**
+     * Intents that act on the app wait here until it is unlocked and the active profile may be shown, then run
+     * in whichever MainActivity is current. One that [acts] skips the profile picker, not the profile's lock.
+     */
+    private fun enqueue(intent: Intent, acts: Boolean = actsOnApp(intent)) {
+        if (acts) profileGate.asked()
         AppLockState.waiting.add(intent, android.os.SystemClock.elapsedRealtime())
         drainIfUnlocked()
     }
 
     private fun drainIfUnlocked() {
-        if (!AppLockState.isUnlocked()) return
+        if (!AppLockState.isUnlocked() || profileGate.state.value != Gate.OPEN) return
         val ready = AppLockState.waiting.drain(android.os.SystemClock.elapsedRealtime())
         for (i in ready) {
             pendingAdds.offerFromIntent(i)

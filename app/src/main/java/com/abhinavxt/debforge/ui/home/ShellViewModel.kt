@@ -45,6 +45,9 @@ object NowPlayingRequest {
     /** A Continue watching widget tap (item id): Home plays it and clears it. */
     val playSaved = MutableStateFlow<String?>(null)
 
+    /** A profile was switched to: HomeScreen goes to Home and clears it. */
+    val openHome = MutableStateFlow(false)
+
     /** The watchlist notification: HomeScreen opens the Watchlist and clears it. */
     val openWatchlist = MutableStateFlow(false)
 

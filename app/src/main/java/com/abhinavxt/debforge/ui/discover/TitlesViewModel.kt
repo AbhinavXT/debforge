@@ -9,7 +9,7 @@ import com.abhinavxt.debforge.data.metadata.TmdbBrowseRepository
 import com.abhinavxt.debforge.data.metadata.TmdbList
 import com.abhinavxt.debforge.data.metadata.TmdbPage
 import com.abhinavxt.debforge.data.metadata.TmdbTitle
-import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
+import com.abhinavxt.debforge.data.profile.ActiveProfile
 import com.abhinavxt.debforge.data.watchlist.WatchlistEntity
 import com.abhinavxt.debforge.data.watchlist.WatchlistRepository
 import com.abhinavxt.debforge.domain.MediaKind
@@ -103,12 +103,13 @@ class TitlesViewModel internal constructor(
         metadata: MetadataRepository,
         repository: WatchlistRepository,
         follows: SearchShowFollows,
-        api: TmdbApi
+        api: TmdbApi,
+        active: ActiveProfile
     ) : this(
         browse,
         metadata.enabled,
-        repository.observe(DEFAULT_PROFILE_ID),
-        { repository.toggle(DEFAULT_PROFILE_ID, it) },
+        active.id.flatMapLatest { repository.observe(it) },
+        { repository.toggle(active.current, it) },
         follows,
         api::englishTitle
     )

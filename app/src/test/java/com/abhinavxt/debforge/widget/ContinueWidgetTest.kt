@@ -92,3 +92,15 @@ class ContinueWidgetTest {
         assertTrue(sameOnWidget(continueState(true, tiles), continueState(true, emptyList())))
     }
 }
+
+/** The widget's lock for a profile. */
+class ContinueWidgetProfileLockTest {
+    private fun profile(id: Long, locked: Boolean) = com.abhinavxt.debforge.data.profile.Profile(id, "p", 0, locked, false)
+
+    @org.junit.Test fun hiddenOnlyWhileTheActiveProfileIsLockedAndNotPassed() {
+        val profiles = listOf(profile(1, false), profile(2, true))
+        org.junit.Assert.assertTrue(activeLocked(profiles, 2, emptySet()))
+        org.junit.Assert.assertFalse(activeLocked(profiles, 2, setOf(2)))
+        org.junit.Assert.assertFalse(activeLocked(profiles, 1, emptySet()))
+    }
+}

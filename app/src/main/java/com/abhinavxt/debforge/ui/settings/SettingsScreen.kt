@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Speed
@@ -509,6 +510,7 @@ private fun CategoryList(
 
 private fun SettingsCategory.icon() = when (this) {
     SettingsCategory.ACCOUNT -> Icons.Rounded.Person
+    SettingsCategory.PROFILES -> Icons.Rounded.People
     SettingsCategory.APPEARANCE -> Icons.Rounded.Palette
     SettingsCategory.HOME -> Icons.Rounded.Home
     SettingsCategory.DOWNLOADS -> Icons.Rounded.Download
@@ -539,6 +541,7 @@ private fun categorySummary(category: SettingsCategory, viewModel: SettingsViewM
             }
         ).joinToString(" · ")
     }
+    SettingsCategory.PROFILES -> stringResource(R.string.profiles_detail)
     SettingsCategory.APPEARANCE -> {
         val mode by viewModel.themeMode.collectAsStateWithLifecycle()
         mode.label()

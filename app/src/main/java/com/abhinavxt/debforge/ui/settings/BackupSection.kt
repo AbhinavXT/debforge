@@ -242,6 +242,11 @@ class BackupViewModel @Inject constructor(
                     parts += context.resources.getQuantityString(R.plurals.restore_subscriptions_n, r.subscriptionsAdded, r.subscriptionsAdded)
                 }
                 com.abhinavxt.debforge.download.follow.FollowJobService.sync(context, r.anyFollows)
+                if (r.profileRowsSkipped > 0) {
+                    parts += context.resources.getQuantityString(
+                        R.plurals.restore_profile_rows_n, r.profileRowsSkipped, r.profileRowsSkipped
+                    )
+                }
                 if (r.skippedFolder) parts += context.getString(R.string.restore_folder_skipped)
                 BackupUi.Done(parts.joinToString("\n"))
             } catch (e: BackupCrypto.WrongPasswordException) {

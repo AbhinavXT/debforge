@@ -3,6 +3,8 @@ package com.abhinavxt.debforge.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.repository.AuthRepository
+import com.abhinavxt.debforge.ui.profile.Gate
+import com.abhinavxt.debforge.ui.profile.ProfileGate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,8 +27,11 @@ sealed interface AuthState {
  */
 @HiltViewModel
 class AuthGateViewModel @Inject constructor(
-    auth: AuthRepository
+    auth: AuthRepository,
+    profileGate: ProfileGate
 ) : ViewModel() {
+
+    val gate: StateFlow<Gate> = profileGate.state
 
     val state: StateFlow<AuthState> = auth.hasToken
         .map { hasToken -> if (hasToken) AuthState.Authenticated else AuthState.Unauthenticated }

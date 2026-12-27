@@ -377,6 +377,15 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
         }
     }
 
+    val homeRequested by NowPlayingRequest.openHome.collectAsStateWithLifecycle()
+    LaunchedEffect(homeRequested) {
+        if (homeRequested) {
+            nowPlaying = false
+            go(HomeTab.Home)
+            NowPlayingRequest.openHome.value = false
+        }
+    }
+
     // Home does the playing (it takes the Library's play requests), so go there first.
     val playSavedRequested by NowPlayingRequest.playSaved.collectAsStateWithLifecycle()
     LaunchedEffect(playSavedRequested) {

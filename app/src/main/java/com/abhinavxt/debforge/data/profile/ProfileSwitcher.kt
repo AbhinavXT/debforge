@@ -91,8 +91,9 @@ class ProfileSwitcher @Inject constructor(
                 } catch (e: Exception) {
                     return@withContext SwitchResult.Failed
                 }
-                active.set(id)
+                // In this order: whoever sees the new id already sees it passed.
                 profiles.unlocked(id)
+                active.set(id)
                 profiles.left(previous)
                 surroundings.changedTo(id)
                 SwitchResult.Switched

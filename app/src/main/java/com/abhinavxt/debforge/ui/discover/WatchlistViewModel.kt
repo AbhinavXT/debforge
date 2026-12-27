@@ -3,7 +3,7 @@ package com.abhinavxt.debforge.ui.discover
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
+import com.abhinavxt.debforge.data.profile.ActiveProfile
 import com.abhinavxt.debforge.data.repository.AuthRepository
 import com.abhinavxt.debforge.data.search.SearchSourceStore
 import com.abhinavxt.debforge.data.watchlist.WatchState
@@ -16,6 +16,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,6 +72,7 @@ internal fun watchLine(row: WatchlistEntity, hasSources: Boolean, today: LocalDa
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class WatchlistViewModel internal constructor(
     rows: Flow<List<WatchlistEntity>>,
@@ -86,9 +89,10 @@ class WatchlistViewModel internal constructor(
         sources: SearchSourceStore,
         auth: AuthRepository,
         checker: WatchlistChecker,
-        @ApplicationContext context: Context
+        @ApplicationContext context: Context,
+        active: ActiveProfile
     ) : this(
-        repository.observe(DEFAULT_PROFILE_ID),
+        active.id.flatMapLatest { repository.observe(it) },
         sources.sources.map { it.isNotEmpty() },
         repository::remove,
         { p -> auth.providers.firstOrNull { it.id == p }?.displayName },
