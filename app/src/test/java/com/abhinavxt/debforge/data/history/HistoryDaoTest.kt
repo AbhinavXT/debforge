@@ -107,7 +107,7 @@ class HistoryDaoTest {
     @Test
     fun readsFollowTheActiveProfile() = runBlocking {
         val profile = MutableStateFlow(1L)
-        val history = PlayHistory(dao, MutableStateFlow(false), CoroutineScope(Dispatchers.IO), profile)
+        val history = PlayHistory(dao, { MutableStateFlow(false) }, CoroutineScope(Dispatchers.IO), profile)
         dao.record(entry("a", 1))
         dao.record(entry("b", 2).copy(profileId = 2))
         assertEquals(listOf("a"), history.observe().first().map { it.itemId })
@@ -138,7 +138,7 @@ class HistoryDaoTest {
     @Test
     fun pausedHistoryWritesNothingAndResumingWritesAgain() = runBlocking {
         val paused = MutableStateFlow(true)
-        val history = PlayHistory(dao, paused, CoroutineScope(Dispatchers.IO), MutableStateFlow(1L))
+        val history = PlayHistory(dao, { paused }, CoroutineScope(Dispatchers.IO), MutableStateFlow(1L))
         history.record(entry("a", 1))
         // A write is fire-and-forget: give a would-be write time to land.
         Thread.sleep(300)

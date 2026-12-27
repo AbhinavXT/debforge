@@ -526,7 +526,7 @@ class AudioPlayer @Inject constructor(
             val id = tracks.getOrNull(old.mediaItemIndex)?.resumeId ?: return
             when {
                 reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION -> {
-                    scope.launch { resume.forget(id) } // finished
+                    scope.launch { resume.forget(activeProfile.current, id) } // finished
                     recordHistory(p, old.mediaItemIndex, old.positionMs, ended = true)
                 }
                 reason == Player.DISCONTINUITY_REASON_SEEK && old.mediaItemIndex != new.mediaItemIndex -> {
@@ -1166,7 +1166,7 @@ class AudioPlayer @Inject constructor(
     private fun resumeKeyOf(mediaId: String): String = tracks.firstOrNull { it.id == mediaId }?.resumeId ?: mediaId
 
     private suspend fun resumeFor(id: String): Long =
-        resume.get(id)?.let { resumePositionMs(it.positionMs, it.durationMs) } ?: 0L
+        resume.get(activeProfile.current, id)?.let { resumePositionMs(it.positionMs, it.durationMs) } ?: 0L
 
     private fun start(queue: List<AudioTrack>, startIndex: Int, startMs: Long) {
         saveCurrent() // the queue being replaced
@@ -1638,7 +1638,7 @@ class AudioPlayer @Inject constructor(
     /** The user went back to the start of this track on purpose, so a pause within the first seconds must not bring the old spot back. */
     private fun forgetCurrentSpot() {
         val id = player?.let { tracks.getOrNull(it.currentMediaItemIndex)?.resumeId } ?: return
-        scope.launch { resume.forget(id) }
+        scope.launch { resume.forget(activeProfile.current, id) }
     }
     fun setShuffle(on: Boolean) { player?.shuffleModeEnabled = on; queueChanged.value++; resolveAhead() }
     fun cycleRepeat() { player?.let { it.repeatMode = repeatFromPlayerMode(it.repeatMode).next().toPlayerMode(); queueChanged.value++; resolveAhead(); maybeAutoplay() } }
@@ -1699,7 +1699,7 @@ class AudioPlayer @Inject constructor(
     /** Files were deleted: take them out of the queue, moving on if the current one went, and forget where they were left. */
     fun removeTracks(ids: Set<String>) {
         removeFromQueue(ids)
-        scope.launch { resume.forgetAll(ids) } // after any save the removal itself triggered
+        scope.launch { resume.forgetAll(activeProfile.current, ids) } // after any save the removal itself triggered
     }
 
     private fun removeFromQueue(ids: Set<String>) = removeIndices(tracks.indices.filter { tracks[it].id in ids })
@@ -1797,8 +1797,8 @@ class AudioPlayer @Inject constructor(
         val duration = if (index < p.currentTimeline.windowCount) p.currentTimeline.getWindow(index, Timeline.Window()).durationMs else C.TIME_UNSET
         if (duration == C.TIME_UNSET || !shouldRemember(duration)) return
         when (resumeActionFor(positionMs, duration)) {
-            ResumeAction.SAVE -> scope.launch { resume.save(id, positionMs, duration) }
-            ResumeAction.FORGET -> scope.launch { resume.forget(id) }
+            ResumeAction.SAVE -> scope.launch { resume.save(activeProfile.current, id, positionMs, duration) }
+            ResumeAction.FORGET -> scope.launch { resume.forget(activeProfile.current, id) }
             ResumeAction.KEEP -> Unit
         }
     }

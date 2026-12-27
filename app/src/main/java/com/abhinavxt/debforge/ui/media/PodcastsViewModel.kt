@@ -85,6 +85,7 @@ class PodcastsViewModel @Inject constructor(
     private val podcastSearch: PodcastSearch,
     private val settings: SettingsStore,
     private val audioResume: AudioResume,
+    private val activeProfile: com.abhinavxt.debforge.data.profile.ActiveProfile,
 ) : ViewModel() {
 
     private val podcastSubs = repo.subscriptions.map { l -> l.filter { it.kind == SubscriptionKind.PODCAST } }
@@ -127,7 +128,7 @@ class PodcastsViewModel @Inject constructor(
     fun setPlayed(sub: SubscriptionEntity, item: FeedItemEntity, played: Boolean) {
         viewModelScope.launch {
             repo.setPlayed(sub.id, item.itemKey, played)
-            if (played) item.mediaUrl?.let { audioResume.forget(DirectLinkParser.itemId(it)) }
+            if (played) item.mediaUrl?.let { audioResume.forget(activeProfile.current, DirectLinkParser.itemId(it)) }
         }
     }
 

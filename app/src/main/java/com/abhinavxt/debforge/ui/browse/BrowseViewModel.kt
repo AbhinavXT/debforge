@@ -194,7 +194,7 @@ class BrowseViewModel @Inject constructor(
 
     init {
         // Watched on Trakt (another app, the website): show it here. Rate-limited inside.
-        viewModelScope.launch { trakt.syncWatched() }
+        viewModelScope.launch { trakt.syncWatched(activeProfile.current) }
         // Something was added from the Add dialog: confirm it and reload so
         // cached torrents (ready instantly on TorBox) appear right away.
         viewModelScope.launch {
@@ -926,7 +926,7 @@ class BrowseViewModel @Inject constructor(
                     playbackPositions.forget(activeProfile.current, item.id)
                 }
             }
-            val synced = trakt.markWatched(videos.map { it.second }, watched)
+            val synced = trakt.markWatched(activeProfile.current, videos.map { it.second }, watched)
             val message = appContext.resources.getQuantityString(
                 if (watched) R.plurals.msg_marked_watched_n else R.plurals.msg_marked_unwatched_n,
                 videos.size, videos.size

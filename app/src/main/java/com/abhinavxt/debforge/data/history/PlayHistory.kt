@@ -149,13 +149,13 @@ abstract class HistoryDao {
 @Singleton
 class PlayHistory internal constructor(
     private val dao: HistoryDao,
-    private val paused: Flow<Boolean>,
+    private val paused: (Long) -> Flow<Boolean>,
     private val scope: CoroutineScope,
     private val profile: StateFlow<Long>
 ) {
     @Inject
     constructor(dao: HistoryDao, settings: SettingsStore, active: ActiveProfile) :
-        this(dao, settings.historyPausedFlow, CoroutineScope(SupervisorJob() + Dispatchers.IO), active.id)
+        this(dao, settings::historyPausedFlow, CoroutineScope(SupervisorJob() + Dispatchers.IO), active.id)
 
     /** Writes go through one queue, so two records of the same item land in the order they were made. */
     private val pending = Channel<Pair<HistoryEntity, Boolean>>(Channel.UNLIMITED)
@@ -163,7 +163,7 @@ class PlayHistory internal constructor(
     init {
         scope.launch {
             for ((entry, countPlay) in pending) {
-                runCatching { if (!paused.first()) dao.record(entry, countPlay) }
+                runCatching { if (!paused(entry.profileId).first()) dao.record(entry, countPlay) }
             }
         }
     }

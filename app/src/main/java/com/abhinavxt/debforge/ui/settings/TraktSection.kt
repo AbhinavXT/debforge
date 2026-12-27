@@ -41,6 +41,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.R
+import com.abhinavxt.debforge.data.profile.ActiveProfile
 import com.abhinavxt.debforge.data.provider.DeviceCode
 import com.abhinavxt.debforge.data.trakt.TraktApi
 import com.abhinavxt.debforge.data.trakt.TraktRepository
@@ -74,7 +75,8 @@ sealed interface TraktLogin {
 @HiltViewModel
 class TraktViewModel @Inject constructor(
     private val trakt: TraktRepository,
-    private val store: TraktStore
+    private val store: TraktStore,
+    private val active: ActiveProfile
 ) : ViewModel() {
 
     val user: StateFlow<String?> = store.userFlow.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -102,6 +104,7 @@ class TraktViewModel @Inject constructor(
     fun connect(clientId: String) {
         pollJob?.cancel()
         _login.value = TraktLogin.Starting
+        val profileId = active.current // the profile that asked gets the sign-in
         pollJob = viewModelScope.launch {
             val code = try {
                 trakt.startLogin(clientId)
@@ -117,7 +120,7 @@ class TraktViewModel @Inject constructor(
             _login.value = TraktLogin.Code(code)
             while (System.currentTimeMillis() < code.expiresAtMillis) {
                 delay(code.intervalSeconds * 1000L)
-                when (trakt.poll(code)) {
+                when (trakt.poll(profileId, code)) {
                     TraktRepository.Poll.PENDING -> continue
                     TraktRepository.Poll.APPROVED -> { _login.value = TraktLogin.Idle; return@launch }
                     TraktRepository.Poll.DENIED -> { _login.value = TraktLogin.Failed(R.string.trakt_denied); return@launch }
@@ -129,11 +132,15 @@ class TraktViewModel @Inject constructor(
         }
     }
 
-    fun setScrobble(v: Boolean) { viewModelScope.launch { store.setScrobble(v) } }
+    fun setScrobble(v: Boolean) {
+        val profileId = active.current
+        viewModelScope.launch { store.setScrobble(profileId, v) }
+    }
 
     fun setSyncWatched(v: Boolean) {
+        val profileId = active.current
         viewModelScope.launch {
-            store.setSyncWatched(v)
+            store.setSyncWatched(profileId, v)
             if (v) syncNow()
         }
     }
@@ -141,12 +148,16 @@ class TraktViewModel @Inject constructor(
     fun syncNow() {
         if (_syncing.value) return
         _syncing.value = true
+        val profileId = active.current
         viewModelScope.launch {
-            try { trakt.syncWatched(force = true) } finally { _syncing.value = false }
+            try { trakt.syncWatched(profileId, force = true) } finally { _syncing.value = false }
         }
     }
 
-    fun signOut() { viewModelScope.launch { trakt.signOut() } }
+    fun signOut() {
+        val profileId = active.current
+        viewModelScope.launch { trakt.signOut(profileId) }
+    }
 }
 
 @Composable

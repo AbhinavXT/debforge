@@ -33,9 +33,11 @@ class TraktRepository @Inject constructor(
     private val ids = ConcurrentHashMap<String, Optional>()
     private data class Optional(val id: Long?)
 
-    private val refreshLock = Mutex()
+    /** One per profile, so a slow refresh for one never holds up another. */
+    private val refreshLocks = ConcurrentHashMap<Long, Mutex>()
     private val syncLock = Mutex()
 
+    /** The active profile's; follow a switch. */
     val userFlow: Flow<String?> = store.userFlow
     val watchedFlow: Flow<Set<String>> = store.watchedFlow
 
@@ -57,7 +59,7 @@ class TraktRepository @Inject constructor(
         )
     }
 
-    suspend fun poll(code: DeviceCode): Poll {
+    suspend fun poll(profileId: Long, code: DeviceCode): Poll {
         val creds = store.credentials() ?: return Poll.FAILED
         val r = try {
             api.deviceToken(TraktDeviceTokenRequest(code.handle, creds.clientId))
@@ -69,11 +71,11 @@ class TraktRepository @Inject constructor(
         return when (r.code()) {
             200 -> {
                 val token = r.body() ?: return Poll.FAILED
-                store.setToken(token)
-                runCatching { api.userSettings().user }.getOrNull()?.let { u ->
-                    store.setUser(u.username ?: u.name.orEmpty())
-                } ?: store.setUser("")
-                runCatching { syncWatched(force = true) }
+                store.setToken(profileId, token)
+                runCatching { api.userSettings(TraktProfile(profileId)).user }.getOrNull()?.let { u ->
+                    store.setUser(profileId, u.username ?: u.name.orEmpty())
+                } ?: store.setUser(profileId, "")
+                runCatching { syncWatched(profileId, force = true) }
                 Poll.APPROVED
             }
             400, 429 -> Poll.PENDING
@@ -83,20 +85,20 @@ class TraktRepository @Inject constructor(
         }
     }
 
-    suspend fun signOut() {
-        store.session()?.let { s ->
+    suspend fun signOut(profileId: Long) {
+        store.session(profileId)?.let { s ->
             runCatching { api.revoke(TraktRevokeRequest(s.accessToken, s.credentials.clientId)) }
         }
-        store.signOut()
+        store.signOut(profileId)
         ids.clear()
     }
 
     /** Signed in, with a token that's good for a while (refreshed first if it's about to run out). */
-    private suspend fun session(): TraktStore.Session? {
-        val s = store.session() ?: return null
+    private suspend fun session(profileId: Long): TraktStore.Session? {
+        val s = store.session(profileId) ?: return null
         if (s.expiresAt - System.currentTimeMillis() > REFRESH_BEFORE_MS) return s
-        return refreshLock.withLock {
-            val current = store.session() ?: return@withLock null
+        return refreshLocks.getOrPut(profileId) { Mutex() }.withLock {
+            val current = store.session(profileId) ?: return@withLock null
             if (current.expiresAt - System.currentTimeMillis() > REFRESH_BEFORE_MS) return@withLock current
             val refresh = current.refreshToken ?: return@withLock current
             val r = try {
@@ -109,12 +111,12 @@ class TraktRepository @Inject constructor(
             val token = r.body()
             when {
                 r.isSuccessful && token != null -> {
-                    store.setToken(token)
-                    store.session()
+                    store.setToken(profileId, token)
+                    store.session(profileId)
                 }
                 // Refresh token revoked (signed out on trakt.tv, app deleted): sign out here too.
                 r.code() == 400 || r.code() == 401 -> {
-                    store.signOut()
+                    store.signOut(profileId)
                     null
                 }
                 else -> current
@@ -130,15 +132,15 @@ class TraktRepository @Inject constructor(
      * Tells Trakt what's playing. [info] must be an episode with season and
      * number, or a movie; anything else is ignored. Returns true if Trakt took it.
      */
-    suspend fun scrobble(action: Action, info: ReleaseInfo, positionMs: Long, durationMs: Long): Boolean {
-        if (!store.scrobbleEnabled()) return false
-        session() ?: return false
+    suspend fun scrobble(profileId: Long, action: Action, info: ReleaseInfo, positionMs: Long, durationMs: Long): Boolean {
+        if (!store.scrobbleEnabled(profileId)) return false
+        session(profileId) ?: return false
         val progress = TraktMatch.progress(positionMs, durationMs) ?: return false
         val body = when (info.kind) {
             MediaKind.SHOW -> {
                 val season = info.season ?: return false
                 val number = info.episode ?: return false
-                val show = traktId(info) ?: return false
+                val show = traktId(profileId, info) ?: return false
                 TraktScrobble(
                     show = TraktMediaRef(TraktIds(trakt = show)),
                     episode = TraktEpisodeRef(season, number),
@@ -147,32 +149,33 @@ class TraktRepository @Inject constructor(
                 )
             }
             MediaKind.MOVIE -> {
-                val movie = traktId(info) ?: return false
+                val movie = traktId(profileId, info) ?: return false
                 TraktScrobble(movie = TraktMediaRef(TraktIds(trakt = movie)), progress = progress, appVersion = BuildConfig.VERSION_NAME)
             }
             MediaKind.OTHER -> return false
         }
         val ok = try {
             // 409: the same item was scrobbled moments ago (e.g. stop sent twice); fine.
-            api.scrobble(action.path, body).let { it.isSuccessful || it.code() == 409 }
+            api.scrobble(action.path, body, TraktProfile(profileId)).let { it.isSuccessful || it.code() == 409 }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             false
         }
         if (ok && action == Action.STOP && progress >= WATCHED_AT_PERCENT) {
-            TraktMatch.keyOf(info)?.let { store.addWatched(it) }
+            TraktMatch.keyOf(info)?.let { store.addWatched(profileId, it) }
         }
         return ok
     }
 
     /** Trakt's id for the show or movie, found by title (and year), cached for the session. */
-    private suspend fun traktId(info: ReleaseInfo): Long? {
+    private suspend fun traktId(profileId: Long, info: ReleaseInfo): Long? {
         ids[info.groupKey]?.let { return it.id }
         val type = if (info.kind == MediaKind.SHOW) "show" else "movie"
         val hits = try {
-            api.search(type, info.title, info.year).ifEmpty {
-                if (info.year != null) api.search(type, info.title) else emptyList()
+            val profile = TraktProfile(profileId)
+            api.search(type, info.title, info.year, profile = profile).ifEmpty {
+                if (info.year != null) api.search(type, info.title, profile = profile) else emptyList()
             }
         } catch (e: CancellationException) {
             throw e
@@ -192,12 +195,12 @@ class TraktRepository @Inject constructor(
      * signed in or Trakt couldn't be reached; titles Trakt doesn't know are
      * skipped.
      */
-    suspend fun markWatched(infos: List<ReleaseInfo>, watched: Boolean): Boolean {
-        session() ?: return false
+    suspend fun markWatched(profileId: Long, infos: List<ReleaseInfo>, watched: Boolean): Boolean {
+        session(profileId) ?: return false
         val episodes = infos.filter { it.kind == MediaKind.SHOW && it.season != null && it.episode != null }
         val movies = infos.filter { it.kind == MediaKind.MOVIE }
         val shows = episodes.groupBy { it.groupKey }.mapNotNull { (_, eps) ->
-            val id = traktId(eps.first()) ?: return@mapNotNull null
+            val id = traktId(profileId, eps.first()) ?: return@mapNotNull null
             TraktHistoryShow(
                 TraktIds(trakt = id),
                 eps.groupBy { it.season!! }.map { (s, list) ->
@@ -205,11 +208,12 @@ class TraktRepository @Inject constructor(
                 }
             )
         }
-        val movieRefs = movies.distinctBy { it.groupKey }.mapNotNull { m -> traktId(m)?.let { TraktMediaRef(TraktIds(trakt = it)) } }
+        val movieRefs = movies.distinctBy { it.groupKey }.mapNotNull { m -> traktId(profileId, m)?.let { TraktMediaRef(TraktIds(trakt = it)) } }
         if (shows.isEmpty() && movieRefs.isEmpty()) return false
         val body = TraktHistory(shows, movieRefs)
         val ok = try {
-            (if (watched) api.addHistory(body) else api.removeHistory(body)).isSuccessful
+            val profile = TraktProfile(profileId)
+            (if (watched) api.addHistory(body, profile) else api.removeHistory(body, profile)).isSuccessful
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -217,7 +221,7 @@ class TraktRepository @Inject constructor(
         }
         if (ok) {
             val keys = infos.mapNotNull { TraktMatch.keyOf(it) }
-            if (watched) keys.forEach { store.addWatched(it) } else store.removeWatched(keys)
+            if (watched) keys.forEach { store.addWatched(profileId, it) } else store.removeWatched(profileId, keys)
         }
         return ok
     }
@@ -227,29 +231,30 @@ class TraktRepository @Inject constructor(
      * changed: one request to compare Trakt's last-activity time. Runs at
      * most every [SYNC_EVERY_MS] unless [force]d.
      */
-    suspend fun syncWatched(force: Boolean = false) = syncLock.withLock {
-        if (!store.syncWatchedEnabled()) return@withLock
-        session() ?: return@withLock
+    suspend fun syncWatched(profileId: Long, force: Boolean = false) = syncLock.withLock {
+        if (!store.syncWatchedEnabled(profileId)) return@withLock
+        session(profileId) ?: return@withLock
         val now = System.currentTimeMillis()
-        if (!force && now - store.lastSync() < SYNC_EVERY_MS) return@withLock
+        if (!force && now - store.lastSync(profileId) < SYNC_EVERY_MS) return@withLock
         try {
-            val activity = api.lastActivities().all
-            if (!force && activity != null && activity == store.lastActivity()) {
-                store.touchSync(now)
+            val profile = TraktProfile(profileId)
+            val activity = api.lastActivities(profile).all
+            if (!force && activity != null && activity == store.lastActivity(profileId)) {
+                store.touchSync(profileId, now)
                 return@withLock
             }
             val keys = HashSet<String>()
-            api.watchedShows().forEach { w ->
+            api.watchedShows(profile).forEach { w ->
                 val title = w.show?.title ?: return@forEach
                 w.seasons.orEmpty().forEach { s ->
                     s.episodes.orEmpty().forEach { e -> keys += TraktMatch.episodeKey(title, s.number, e.number) }
                 }
             }
-            api.watchedMovies().forEach { w ->
+            api.watchedMovies(profile).forEach { w ->
                 val m = w.movie ?: return@forEach
                 keys += TraktMatch.movieKeys(m.title ?: return@forEach, m.year)
             }
-            store.setWatched(keys, activity, now)
+            store.setWatched(profileId, keys, activity, now)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -257,7 +262,7 @@ class TraktRepository @Inject constructor(
         }
     }
 
-    suspend fun isSignedIn(): Boolean = store.userFlow.first() != null
+    suspend fun isSignedIn(profileId: Long): Boolean = store.userFlow(profileId).first() != null
 
     companion object {
         private const val REFRESH_BEFORE_MS = 60L * 60 * 1000
@@ -268,22 +273,22 @@ class TraktRepository @Inject constructor(
 }
 
 /**
- * Adds Trakt's required headers (API version, the app's Client ID) and the
- * user's token. Requests that already carry Authorization are left alone.
+ * Adds Trakt's required headers (API version, the app's Client ID) and the token of the profile the
+ * request is tagged with ([TraktProfile]). Untagged requests get no token, so one account can never
+ * be used for another by mistake. Requests that already carry Authorization are left alone.
  */
 class TraktAuthInterceptor(private val store: TraktStore) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val (creds, session) = runBlocking { store.credentials() to store.session() }
-        val b = chain.request().newBuilder()
+        val request = chain.request()
+        val profile = request.tag(TraktProfile::class.java)
+            ?.takeIf { request.header("Authorization") == null && !request.url.encodedPath.startsWith("/oauth/") }
+        val (creds, session) = runBlocking { store.credentials() to profile?.let { store.session(it.id) } }
+        val b = request.newBuilder()
             .header("Content-Type", "application/json")
             .header("trakt-api-version", "2")
             .header("User-Agent", "DebForge/${BuildConfig.VERSION_NAME}")
         creds?.let { b.header("trakt-api-key", it.clientId) }
-        if (chain.request().header("Authorization") == null && session != null &&
-            !chain.request().url.encodedPath.startsWith("/oauth/")
-        ) {
-            b.header("Authorization", "Bearer ${session.accessToken}")
-        }
+        session?.let { b.header("Authorization", "Bearer ${it.accessToken}") }
         return chain.proceed(b.build())
     }
 }

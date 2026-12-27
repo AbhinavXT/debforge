@@ -8,6 +8,13 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Tag
+
+/**
+ * Whose Trakt account a request is for, carried as an OkHttp tag (never sent). The interceptor adds
+ * that profile's token; a request without the tag gets none.
+ */
+data class TraktProfile(val id: Long)
 
 /**
  * Trakt v2 (https://trakt.docs.apiary.io): device sign-in, scrobbling and the
@@ -34,36 +41,37 @@ interface TraktApi {
     suspend fun revoke(@Body body: TraktRevokeRequest): Response<Unit>
 
     @GET("users/settings")
-    suspend fun userSettings(): TraktUserSettings
+    suspend fun userSettings(@Tag profile: TraktProfile): TraktUserSettings
 
     @GET("search/{type}")
     suspend fun search(
         @Path("type") type: String,
         @Query("query") query: String,
         @Query("years") year: Int? = null,
-        @Query("limit") limit: Int = 5
+        @Query("limit") limit: Int = 5,
+        @Tag profile: TraktProfile
     ): List<TraktSearchResult>
 
     /** start / pause / stop. Stop at 80 %+ marks the item watched. */
     @POST("scrobble/{action}")
-    suspend fun scrobble(@Path("action") action: String, @Body body: TraktScrobble): Response<Unit>
+    suspend fun scrobble(@Path("action") action: String, @Body body: TraktScrobble, @Tag profile: TraktProfile): Response<Unit>
 
     /** Adds plays now (Library → select → Mark watched). */
     @POST("sync/history")
-    suspend fun addHistory(@Body body: TraktHistory): Response<Unit>
+    suspend fun addHistory(@Body body: TraktHistory, @Tag profile: TraktProfile): Response<Unit>
 
     /** Removes every play of these (Mark unwatched). */
     @POST("sync/history/remove")
-    suspend fun removeHistory(@Body body: TraktHistory): Response<Unit>
+    suspend fun removeHistory(@Body body: TraktHistory, @Tag profile: TraktProfile): Response<Unit>
 
     @GET("sync/last_activities")
-    suspend fun lastActivities(): TraktLastActivities
+    suspend fun lastActivities(@Tag profile: TraktProfile): TraktLastActivities
 
     @GET("sync/watched/shows")
-    suspend fun watchedShows(): List<TraktWatchedShow>
+    suspend fun watchedShows(@Tag profile: TraktProfile): List<TraktWatchedShow>
 
     @GET("sync/watched/movies")
-    suspend fun watchedMovies(): List<TraktWatchedMovie>
+    suspend fun watchedMovies(@Tag profile: TraktProfile): List<TraktWatchedMovie>
 
     companion object {
         const val BASE_URL = "https://api.trakt.tv/"

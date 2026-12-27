@@ -1,6 +1,11 @@
 package com.abhinavxt.debforge.data.prefs
 
 import com.abhinavxt.debforge.data.podcast.ShowPrefs
+import com.abhinavxt.debforge.data.profile.ActiveProfile
+import com.abhinavxt.debforge.data.profile.profileKey
+import com.abhinavxt.debforge.data.profile.removeProfileKeys
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import com.abhinavxt.debforge.data.podcast.ShowPrefsCodec
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -26,7 +31,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.settingsDataStore by preferencesDataStore(name = "debforge_settings")
+internal val Context.settingsDataStore by preferencesDataStore(name = "debforge_settings")
 
 /**
  * App settings. The download folder is a folder picked with the system
@@ -35,7 +40,8 @@ private val Context.settingsDataStore by preferencesDataStore(name = "debforge_s
  */
 @Singleton
 class SettingsStore @Inject constructor(
-    private val context: Context
+    private val context: Context,
+    private val active: ActiveProfile
 ) {
     private val keyDownloadDir = stringPreferencesKey("download_dir")
     private val keySortOrder = intPreferencesKey("sort_order")
@@ -433,14 +439,38 @@ class SettingsStore @Inject constructor(
         )
     }
 
+    // History pause and hidden "Continue watching" entries are per profile.
+    private fun historyPausedKey(profileId: Long) = booleanPreferencesKey(profileKey(keyHistoryPaused.name, profileId))
+    private fun continueHiddenKey(profileId: Long) = stringSetPreferencesKey(profileKey(keyContinueHidden.name, profileId))
+
     /** Play history recording is off while true. */
-    val historyPausedFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyHistoryPaused] ?: false }
-    suspend fun setHistoryPaused(v: Boolean) = context.settingsDataStore.edit { it[keyHistoryPaused] = v }
+    fun historyPausedFlow(profileId: Long): Flow<Boolean> {
+        val key = historyPausedKey(profileId)
+        return context.settingsDataStore.data.map { it[key] ?: false }
+    }
+    /** The active profile's; follows a switch. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val historyPausedFlow: Flow<Boolean> = active.id.flatMapLatest { historyPausedFlow(it) }
+    suspend fun setHistoryPaused(profileId: Long, v: Boolean) = context.settingsDataStore.edit { it[historyPausedKey(profileId)] = v }
 
     /** Media "Continue watching" entries the user removed, as `playedAt|itemId` (see ui/history/ContinueWatching.kt). */
-    val continueHiddenFlow: Flow<Set<String>> = context.settingsDataStore.data.map { it[keyContinueHidden] ?: emptySet() }
+    fun continueHiddenFlow(profileId: Long): Flow<Set<String>> {
+        val key = continueHiddenKey(profileId)
+        return context.settingsDataStore.data.map { it[key] ?: emptySet() }
+    }
+    /** The active profile's; follows a switch. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val continueHiddenFlow: Flow<Set<String>> = active.id.flatMapLatest { continueHiddenFlow(it) }
     // shortcut: the set only grows (one short string per removal); prune if it ever matters.
-    suspend fun hideContinue(entry: String) = context.settingsDataStore.edit { it[keyContinueHidden] = (it[keyContinueHidden] ?: emptySet()) + entry }
+    suspend fun hideContinue(profileId: Long, entry: String) = context.settingsDataStore.edit {
+        val key = continueHiddenKey(profileId)
+        it[key] = (it[key] ?: emptySet()) + entry
+    }
+
+    /** Drops [profileId]'s own settings; not for the default profile. */
+    suspend fun clearProfileKeys(profileId: Long) {
+        context.settingsDataStore.edit { it.removeProfileKeys(profileId) }
+    }
 
     /** Cap on DebForge's own downloads in GB; 0 = off. */
     val storageLimitGbFlow: Flow<Int> = context.settingsDataStore.data.map { validStorageLimitGb(it[keyStorageLimitGb]) }

@@ -9,6 +9,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.abhinavxt.debforge.data.prefs.TokenCipher
+import com.abhinavxt.debforge.data.profile.ActiveProfile
+import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
+import com.abhinavxt.debforge.data.profile.profileKey
+import com.abhinavxt.debforge.data.profile.removeProfileKeys
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +24,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.traktDataStore by preferencesDataStore(name = "debforge_trakt")
+internal val Context.traktDataStore by preferencesDataStore(name = "debforge_trakt")
 
 /**
  * Trakt sign-in and sync state. The app's Client ID (the user's own Trakt
@@ -27,20 +33,27 @@ private val Context.traktDataStore by preferencesDataStore(name = "debforge_trak
  * the password-encrypted secrets section.
  */
 @Singleton
-class TraktStore @Inject constructor(private val context: Context) {
+class TraktStore @Inject constructor(
+    private val context: Context,
+    private val active: ActiveProfile
+) {
 
     private val keyClientId = stringPreferencesKey("client_id")
     /** Only used to delete it: older versions saved the now-unused secret. */
     private val keyClientSecret = stringPreferencesKey("client_secret")
-    private val keyAccess = stringPreferencesKey("access_token")
-    private val keyRefresh = stringPreferencesKey("refresh_token")
-    private val keyExpiresAt = longPreferencesKey("expires_at")
-    private val keyUser = stringPreferencesKey("username")
-    private val keyScrobble = booleanPreferencesKey("scrobble")
-    private val keySyncWatched = booleanPreferencesKey("sync_watched")
-    private val keyWatched = stringSetPreferencesKey("watched_keys")
-    private val keyLastActivity = stringPreferencesKey("last_activity")
-    private val keyLastSync = longPreferencesKey("last_sync_at")
+
+    /** One profile's sign-in and sync state; the Client ID above is shared by all of them. */
+    private class Keys(profileId: Long) {
+        val access = stringPreferencesKey(profileKey("access_token", profileId))
+        val refresh = stringPreferencesKey(profileKey("refresh_token", profileId))
+        val expiresAt = longPreferencesKey(profileKey("expires_at", profileId))
+        val user = stringPreferencesKey(profileKey("username", profileId))
+        val scrobble = booleanPreferencesKey(profileKey("scrobble", profileId))
+        val syncWatched = booleanPreferencesKey(profileKey("sync_watched", profileId))
+        val watched = stringSetPreferencesKey(profileKey("watched_keys", profileId))
+        val lastActivity = stringPreferencesKey(profileKey("last_activity", profileId))
+        val lastSync = longPreferencesKey(profileKey("last_sync_at", profileId))
+    }
 
     data class Credentials(val clientId: String)
 
@@ -56,39 +69,64 @@ class TraktStore @Inject constructor(private val context: Context) {
 
     private fun Preferences.credentials(): Credentials? = secret(keyClientId)?.let(::Credentials)
 
-    private fun Preferences.session(): Session? {
+    private fun Preferences.session(k: Keys): Session? {
         val creds = credentials() ?: return null
-        val access = secret(keyAccess) ?: return null
-        return Session(creds, access, secret(keyRefresh), this[keyExpiresAt] ?: 0L)
+        val access = secret(k.access) ?: return null
+        return Session(creds, access, secret(k.refresh), this[k.expiresAt] ?: 0L)
     }
 
     val credentialsFlow: Flow<Credentials?> = context.traktDataStore.data.map { it.credentials() }.flowOn(Dispatchers.Default).distinctUntilChanged()
 
+    /** Of the active profile; follows a switch. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> ofActive(flow: (Long) -> Flow<T>): Flow<T> = active.id.flatMapLatest(flow)
+
     /** Trakt username once signed in, else null. */
-    val userFlow: Flow<String?> = context.traktDataStore.data
-        .map { p -> p.session()?.let { p[keyUser] ?: "" } }
-        .flowOn(Dispatchers.Default) // Keystore decrypt: never on Main
-        .distinctUntilChanged()
+    fun userFlow(profileId: Long): Flow<String?> {
+        val k = Keys(profileId)
+        return context.traktDataStore.data
+            .map { p -> p.session(k)?.let { p[k.user] ?: "" } }
+            .flowOn(Dispatchers.Default) // Keystore decrypt: never on Main
+            .distinctUntilChanged()
+    }
 
     /** Send what's playing in DebForge's player to Trakt. On by default. */
-    val scrobbleFlow: Flow<Boolean> = context.traktDataStore.data.map { it[keyScrobble] ?: true }
+    fun scrobbleFlow(profileId: Long): Flow<Boolean> {
+        val k = Keys(profileId)
+        return context.traktDataStore.data.map { it[k.scrobble] ?: true }
+    }
 
     /** Mark episodes and movies watched on Trakt as ✓ Watched in the Library. On by default. */
-    val syncWatchedFlow: Flow<Boolean> = context.traktDataStore.data.map { it[keySyncWatched] ?: true }
+    fun syncWatchedFlow(profileId: Long): Flow<Boolean> {
+        val k = Keys(profileId)
+        return context.traktDataStore.data.map { it[k.syncWatched] ?: true }
+    }
 
     /** [com.abhinavxt.debforge.domain.TraktMatch] keys of everything watched on Trakt. */
-    val watchedFlow: Flow<Set<String>> = context.traktDataStore.data
-        .map { p -> if (p.session() != null && (p[keySyncWatched] ?: true)) p[keyWatched].orEmpty() else emptySet() }
-        .distinctUntilChanged()
+    fun watchedFlow(profileId: Long): Flow<Set<String>> {
+        val k = Keys(profileId)
+        return context.traktDataStore.data
+            .map { p -> if (p.session(k) != null && (p[k.syncWatched] ?: true)) p[k.watched].orEmpty() else emptySet() }
+            .distinctUntilChanged()
+    }
 
-    val lastSyncFlow: Flow<Long> = context.traktDataStore.data.map { it[keyLastSync] ?: 0L }
+    fun lastSyncFlow(profileId: Long): Flow<Long> {
+        val k = Keys(profileId)
+        return context.traktDataStore.data.map { it[k.lastSync] ?: 0L }
+    }
+
+    val userFlow: Flow<String?> = ofActive(::userFlow)
+    val scrobbleFlow: Flow<Boolean> = ofActive(::scrobbleFlow)
+    val syncWatchedFlow: Flow<Boolean> = ofActive(::syncWatchedFlow)
+    val watchedFlow: Flow<Set<String>> = ofActive(::watchedFlow)
+    val lastSyncFlow: Flow<Long> = ofActive(::lastSyncFlow)
 
     suspend fun credentials(): Credentials? = context.traktDataStore.data.first().credentials()
-    suspend fun session(): Session? = context.traktDataStore.data.first().session()
-    suspend fun scrobbleEnabled(): Boolean = scrobbleFlow.first()
-    suspend fun syncWatchedEnabled(): Boolean = syncWatchedFlow.first()
-    suspend fun lastActivity(): String? = context.traktDataStore.data.first()[keyLastActivity]
-    suspend fun lastSync(): Long = lastSyncFlow.first()
+    suspend fun session(profileId: Long): Session? = context.traktDataStore.data.first().session(Keys(profileId))
+    suspend fun scrobbleEnabled(profileId: Long): Boolean = scrobbleFlow(profileId).first()
+    suspend fun syncWatchedEnabled(profileId: Long): Boolean = syncWatchedFlow(profileId).first()
+    suspend fun lastActivity(profileId: Long): String? = context.traktDataStore.data.first()[Keys(profileId).lastActivity]
+    suspend fun lastSync(profileId: Long): Long = lastSyncFlow(profileId).first()
 
     suspend fun setCredentials(clientId: String) {
         context.traktDataStore.edit {
@@ -97,45 +135,50 @@ class TraktStore @Inject constructor(private val context: Context) {
         }
     }
 
-    suspend fun setToken(token: TraktToken, now: Long = System.currentTimeMillis()) {
+    suspend fun setToken(profileId: Long, token: TraktToken, now: Long = System.currentTimeMillis()) {
+        val k = Keys(profileId)
         // Trakt reports created_at in seconds; fall back to now if it's missing.
         val created = token.createdAt?.times(1000) ?: now
         val expiresAt = created + (token.expiresIn ?: DEFAULT_LIFETIME_S) * 1000
         context.traktDataStore.edit {
-            it[keyAccess] = TokenCipher.encrypt(token.accessToken)
-            if (token.refreshToken != null) it[keyRefresh] = TokenCipher.encrypt(token.refreshToken)
-            it[keyExpiresAt] = expiresAt
+            it[k.access] = TokenCipher.encrypt(token.accessToken)
+            if (token.refreshToken != null) it[k.refresh] = TokenCipher.encrypt(token.refreshToken)
+            it[k.expiresAt] = expiresAt
         }
     }
 
-    suspend fun setUser(username: String) = context.traktDataStore.edit { it[keyUser] = username }
-    suspend fun setScrobble(v: Boolean) = context.traktDataStore.edit { it[keyScrobble] = v }
-    suspend fun setSyncWatched(v: Boolean) = context.traktDataStore.edit { it[keySyncWatched] = v }
+    suspend fun setUser(profileId: Long, username: String) = context.traktDataStore.edit { it[Keys(profileId).user] = username }
+    suspend fun setScrobble(profileId: Long, v: Boolean) = context.traktDataStore.edit { it[Keys(profileId).scrobble] = v }
+    suspend fun setSyncWatched(profileId: Long, v: Boolean) = context.traktDataStore.edit { it[Keys(profileId).syncWatched] = v }
 
-    suspend fun setWatched(keys: Set<String>, lastActivity: String?, at: Long) = context.traktDataStore.edit {
-        it[keyWatched] = keys
-        if (lastActivity != null) it[keyLastActivity] = lastActivity else it.remove(keyLastActivity)
-        it[keyLastSync] = at
+    suspend fun setWatched(profileId: Long, keys: Set<String>, lastActivity: String?, at: Long) = context.traktDataStore.edit {
+        val k = Keys(profileId)
+        it[k.watched] = keys
+        if (lastActivity != null) it[k.lastActivity] = lastActivity else it.remove(k.lastActivity)
+        it[k.lastSync] = at
     }
 
     /** Marks the sync fresh without changing what's watched (nothing new on Trakt). */
-    suspend fun touchSync(at: Long) = context.traktDataStore.edit { it[keyLastSync] = at }
+    suspend fun touchSync(profileId: Long, at: Long) = context.traktDataStore.edit { it[Keys(profileId).lastSync] = at }
 
     /** Adds one key right away (a scrobble just finished) so the Library shows it before the next sync. */
-    suspend fun addWatched(key: String) = context.traktDataStore.edit {
-        it[keyWatched] = it[keyWatched].orEmpty() + key
+    suspend fun addWatched(profileId: Long, key: String) = context.traktDataStore.edit {
+        val k = Keys(profileId)
+        it[k.watched] = it[k.watched].orEmpty() + key
     }
 
-    suspend fun removeWatched(keys: Collection<String>) = context.traktDataStore.edit {
-        it[keyWatched] = it[keyWatched].orEmpty() - keys.toSet()
+    suspend fun removeWatched(profileId: Long, keys: Collection<String>) = context.traktDataStore.edit {
+        val k = Keys(profileId)
+        it[k.watched] = it[k.watched].orEmpty() - keys.toSet()
     }
 
-    /** The Client ID and sign-in for the encrypted backup; null without a Client ID. */
+    /** The Client ID and the default profile's sign-in for the encrypted backup; null without a Client ID. */
     suspend fun backupValues(): com.abhinavxt.debforge.data.backup.SecretsBackup.Trakt? {
         val p = context.traktDataStore.data.first()
         val id = p.secret(keyClientId) ?: return null
+        val k = Keys(DEFAULT_PROFILE_ID)
         return com.abhinavxt.debforge.data.backup.SecretsBackup.Trakt(
-            id, p.secret(keyAccess), p.secret(keyRefresh), p[keyExpiresAt], p[keyUser]
+            id, p.secret(k.access), p.secret(k.refresh), p[k.expiresAt], p[k.user]
         )
     }
 
@@ -143,23 +186,30 @@ class TraktStore @Inject constructor(private val context: Context) {
     suspend fun restoreFromBackup(b: com.abhinavxt.debforge.data.backup.SecretsBackup.Trakt) {
         val plan = com.abhinavxt.debforge.data.backup.SecretsBackup.planTrakt(backupValues(), b) ?: return
         val v = plan.value
+        val k = Keys(DEFAULT_PROFILE_ID)
         context.traktDataStore.edit {
             it[keyClientId] = TokenCipher.encrypt(v.clientId.trim())
             it.remove(keyClientSecret)
             if (v.accessToken != null) {
-                it[keyAccess] = TokenCipher.encrypt(v.accessToken)
-                if (v.refreshToken != null) it[keyRefresh] = TokenCipher.encrypt(v.refreshToken) else it.remove(keyRefresh)
-                it[keyExpiresAt] = v.expiresAt ?: 0L
-                if (v.username != null) it[keyUser] = v.username else it.remove(keyUser)
+                it[k.access] = TokenCipher.encrypt(v.accessToken)
+                if (v.refreshToken != null) it[k.refresh] = TokenCipher.encrypt(v.refreshToken) else it.remove(k.refresh)
+                it[k.expiresAt] = v.expiresAt ?: 0L
+                if (v.username != null) it[k.user] = v.username else it.remove(k.user)
             }
-            if (plan.resetWatched) { it.remove(keyWatched); it.remove(keyLastActivity); it.remove(keyLastSync) }
+            if (plan.resetWatched) { it.remove(k.watched); it.remove(k.lastActivity); it.remove(k.lastSync) }
         }
     }
 
-    /** Signs out but keeps the Client ID, so signing in again is one tap. */
-    suspend fun signOut() = context.traktDataStore.edit {
-        it.remove(keyAccess); it.remove(keyRefresh); it.remove(keyExpiresAt); it.remove(keyUser)
-        it.remove(keyWatched); it.remove(keyLastActivity); it.remove(keyLastSync)
+    /** Signs [profileId] out but keeps the Client ID, so signing in again is one tap. */
+    suspend fun signOut(profileId: Long) = context.traktDataStore.edit {
+        val k = Keys(profileId)
+        it.remove(k.access); it.remove(k.refresh); it.remove(k.expiresAt); it.remove(k.user)
+        it.remove(k.watched); it.remove(k.lastActivity); it.remove(k.lastSync)
+    }
+
+    /** Drops everything of [profileId], its flags too; not for the default profile. */
+    suspend fun clearProfileKeys(profileId: Long) {
+        context.traktDataStore.edit { it.removeProfileKeys(profileId) }
     }
 
     /** Forgets everything, including the Client ID. */

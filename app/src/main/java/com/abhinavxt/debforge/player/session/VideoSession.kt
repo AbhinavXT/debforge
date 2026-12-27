@@ -588,11 +588,11 @@ class VideoSession @Inject constructor(
     }
 
     /** Tells Trakt (if signed in) about the current file; [ended] reports it as played to the end. */
-    internal fun scrobble(send: (String, Long, Long) -> Unit, ended: Boolean = false) {
+    internal fun scrobble(send: (Long, String, Long, Long) -> Unit, ended: Boolean = false) {
         val p = player ?: return
         val duration = durationOrNull() ?: return
         val name = identity?.filename?.takeIf { it.isNotBlank() } ?: return
-        send(name, if (ended) duration else p.currentPosition.coerceIn(0, duration), duration)
+        send(activeProfile.current, name, if (ended) duration else p.currentPosition.coerceIn(0, duration), duration)
     }
 
     /** Tells Trakt the file stopped ([ended]: played to the end). */
