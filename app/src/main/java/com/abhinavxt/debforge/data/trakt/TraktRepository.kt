@@ -6,11 +6,13 @@ import com.abhinavxt.debforge.domain.MediaKind
 import com.abhinavxt.debforge.domain.ReleaseInfo
 import com.abhinavxt.debforge.domain.TraktMatch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
@@ -77,7 +79,8 @@ class TraktRepository @Inject constructor(
             200 -> {
                 val token = r.body() ?: return Poll.FAILED
                 if (!unlessRemoved(profileId) { store.setToken(profileId, token) }) {
-                    revoke(token.accessToken, creds.clientId)
+                    // Finish revoking even if the sign-in screen is closed mid-call.
+                    withContext(NonCancellable) { revoke(token.accessToken, creds.clientId) }
                     return Poll.GONE
                 }
                 val user = runCatching { api.userSettings(TraktProfile(profileId)).user }.getOrNull()
