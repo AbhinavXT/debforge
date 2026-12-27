@@ -1,0 +1,45 @@
+package com.abhinavxt.debforge.data.profile
+
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Inject
+
+/**
+ * Forgets whatever is stored outside the database under a profile id. A new id can have keys left
+ * over, for instance ones a cloud restore brought back without the database.
+ */
+fun interface ProfileKeysCleaner {
+    suspend fun clear(profileId: Long)
+}
+
+/** Nothing to forget yet: replace the binding below with the one that clears the `@pN` keys. */
+class NoProfileKeysCleaner @Inject constructor() : ProfileKeysCleaner {
+    override suspend fun clear(profileId: Long) = Unit
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class ProfileKeysModule {
+    @Binds
+    abstract fun cleaner(impl: NoProfileKeysCleaner): ProfileKeysCleaner
+}
+
+/** The one way to make a profile. */
+class ProfileCreation @Inject constructor(private val profiles: ProfileDao, private val keys: ProfileKeysCleaner) {
+    /** The new profile's id. It starts unlocked and with nothing stored under it. */
+    suspend fun create(name: String, color: Int, position: Int): Long {
+        val id = profiles.insert(
+            ProfileEntity(name = name, color = color, locked = false, position = position, createdAt = System.currentTimeMillis())
+        )
+        try {
+            keys.clear(id)
+        } catch (e: Exception) {
+            // Better no profile than one that shows someone else's leftovers.
+            profiles.deleteProfileData(id)
+            throw e
+        }
+        return id
+    }
+}

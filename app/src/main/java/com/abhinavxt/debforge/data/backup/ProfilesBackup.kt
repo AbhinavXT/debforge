@@ -12,7 +12,8 @@ typealias ProfileRoute = (Any?) -> Long?
  * Pure; the decoder never throws.
  */
 object ProfilesBackup {
-    private const val MAX_IMPORT = 20
+    /** Far more than a household; bounds what a crafted file can make a restore do. */
+    const val MAX_PROFILES = 50
     private const val MAX_NAME = 40
     private const val COLORS = 8
 
@@ -26,7 +27,7 @@ object ProfilesBackup {
     /** The file's profiles, unlocked and in their order; each [ProfileEntity.id] is the file's. */
     fun fromJson(value: Any?, now: Long = System.currentTimeMillis()): List<ProfileEntity> {
         val m = value as? Map<*, *> ?: return emptyList()
-        return (m["items"] as? List<*>).orEmpty().take(MAX_IMPORT).mapNotNull { e ->
+        return (m["items"] as? List<*>).orEmpty().take(MAX_PROFILES).mapNotNull { e ->
             val o = e as? Map<*, *> ?: return@mapNotNull null
             val id = (o["id"] as? Number)?.toLong()?.takeIf { it > 0 } ?: return@mapNotNull null
             val name = (o["n"] as? String)?.trim()?.take(MAX_NAME) ?: return@mapNotNull null

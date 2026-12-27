@@ -3,10 +3,12 @@ package com.abhinavxt.debforge.data.backup
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.abhinavxt.debforge.data.history.HISTORY_LIMIT
 import com.abhinavxt.debforge.data.history.HistoryEntity
 import com.abhinavxt.debforge.data.local.DebForgeDatabase
 import com.abhinavxt.debforge.data.profile.ActiveProfile
 import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
+import com.abhinavxt.debforge.data.profile.ProfileCreation
 import com.abhinavxt.debforge.data.profile.ProfileEntity
 import com.abhinavxt.debforge.data.watchlist.WatchlistEntity
 import com.abhinavxt.debforge.domain.MediaKind
@@ -35,7 +37,11 @@ class ProfileSectionsTest {
         val db = Room.inMemoryDatabaseBuilder(context, DebForgeDatabase::class.java)
             .addCallback(DebForgeDatabase.ON_CREATE).allowMainThreadQueries().build()
         val active = ActiveProfile(context, db.profileDao())
-        val sections = ProfileSections(db.profileDao(), db.historyDao(), db.watchlistDao(), active)
+        val cleared = mutableListOf<Long>()
+        val sections = ProfileSections(
+            db.profileDao(), db.historyDao(), db.watchlistDao(), active,
+            ProfileCreation(db.profileDao()) { cleared += it }
+        )
 
         suspend fun add(name: String, position: Int = 1) = db.profileDao().insert(
             ProfileEntity(name = name, color = 3, locked = true, position = position, createdAt = 1, pinHash = "HASH", pinSalt = "SALT")
@@ -58,7 +64,10 @@ class ProfileSectionsTest {
         suspend fun names() = db.profileDao().all().map { it.name }
 
         suspend fun backup() = adapter.toJson(sections.export(forFolder = false))
-        suspend fun restore(json: String) = sections.merge(adapter.fromJson(json)!!, skipHistory = false)
+        suspend fun restore(json: String) = sections.merge(adapter.fromJson(json)!!, skipHistory = false, createMissing = true)
+        suspend fun sync(json: String) = sections.merge(adapter.fromJson(json)!!, skipHistory = false, createMissing = false)
+        suspend fun rename(profile: Long, name: String) =
+            db.openHelper.writableDatabase.execSQL("UPDATE profiles SET name = ? WHERE id = ?", arrayOf<Any>(name, profile))
     }
 
     private fun device() = Device().also { open += it }
@@ -92,6 +101,71 @@ class ProfileSectionsTest {
         assertEquals(listOf("mine"), to.titles(DEFAULT_PROFILE_ID))
         assertEquals(listOf("theirs"), to.history(kid.id))
         assertEquals(listOf("theirs"), to.titles(kid.id))
+        assertEquals(listOf(kid.id), to.cleared)
+    }
+
+    @Test
+    fun aRenamedDefaultRestoresIntoTheDefault() = runBlocking {
+        val from = device()
+        from.rename(DEFAULT_PROFILE_ID, "Alex")
+        from.fill(DEFAULT_PROFILE_ID, "mine")
+        val to = device()
+        to.restore(from.backup())
+
+        assertEquals(listOf(""), to.names())
+        assertEquals(listOf("mine"), to.history(DEFAULT_PROFILE_ID))
+        assertEquals(listOf("mine"), to.titles(DEFAULT_PROFILE_ID))
+    }
+
+    @Test
+    fun anUnrenamedDefaultSyncsIntoARenamedOne() = runBlocking {
+        val from = device()
+        from.fill(DEFAULT_PROFILE_ID, "mine")
+        val to = device()
+        to.rename(DEFAULT_PROFILE_ID, "Alex")
+        assertEquals(ProfileSections.Merged(1, 1), to.sync(from.backup()))
+
+        assertEquals(listOf("Alex"), to.names())
+        assertEquals(listOf("mine"), to.history(DEFAULT_PROFILE_ID))
+    }
+
+    @Test
+    fun syncNeverCreatesAProfileAndSkipsItsRows() = runBlocking {
+        val json = twoProfiles()
+        val to = device()
+        assertEquals(ProfileSections.Merged(1, 1), to.sync(json))
+        assertEquals(listOf(""), to.names())
+        assertEquals(listOf("mine"), to.history(DEFAULT_PROFILE_ID))
+
+        val kid = to.add("KID")
+        assertEquals(ProfileSections.Merged(1, 1), to.sync(json))
+        assertEquals(listOf("theirs"), to.history(kid))
+        assertEquals(emptyList<Long>(), to.cleared)
+    }
+
+    @Test
+    fun malformedProfilesAndUnknownReferencesAreSkipped() = runBlocking {
+        fun row(item: String, pf: String) =
+            """{"id":"$item","k":"VIDEO","o":"CLOUD","s":"s","t":"t","at":5,"pf":$pf}"""
+        val profiles = """[null,"x",{"n":"NoId"},{"id":2},{"id":3,"n":"  "},
+            {"id":4,"n":"Kid"},{"id":5,"n":"kid "},{"id":4,"n":"Again"}]"""
+        val rows = listOf(row("noName", "2"), row("blank", "3"), row("a", "4"), row("b", "5"), row("unknown", "99"),
+            row("text", "\"4\""), row("none", "null")).joinToString(",")
+        val to = device()
+        to.restore("""{"profiles":{"v":1,"items":$profiles},"history":{"v":1,"items":[],"others":[$rows]}}""")
+
+        assertEquals(listOf("", "Kid"), to.names())
+        assertEquals(listOf("a", "b"), to.history(to.db.profileDao().all()[1].id))
+        assertEquals(emptyList<String>(), to.history(DEFAULT_PROFILE_ID))
+    }
+
+    @Test
+    fun everyProfileKeepsItsFullHistory() = runBlocking {
+        val from = device()
+        val ids = listOf(DEFAULT_PROFILE_ID) + (1..4).map { from.add("P$it", it) }
+        ids.forEach { id -> repeat(HISTORY_LIMIT) { from.fill(id, "i$it", at = it + 1L) } }
+        val to = device()
+        assertEquals(HISTORY_LIMIT * ids.size, to.restore(from.backup()).historyAdded)
     }
 
     @Test

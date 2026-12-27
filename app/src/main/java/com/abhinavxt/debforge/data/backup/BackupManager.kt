@@ -226,7 +226,7 @@ class BackupManager @Inject constructor(
             val fresh = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(root["subscriptions"]), existing, System.currentTimeMillis())
             fresh.count { subscriptions.insert(it) > 0 }
         }.getOrDefault(0)
-        val mine = profileSections.merge(root, skipHistory)
+        val mine = profileSections.merge(root, skipHistory, createMissing = !byName)
         return Sections(followsAdded, lists, mine.historyAdded, searchesAdded, subscriptionsAdded, mine.watchlistAdded)
     }
 

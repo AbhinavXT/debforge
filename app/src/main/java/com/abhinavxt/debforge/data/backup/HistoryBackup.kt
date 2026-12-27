@@ -39,7 +39,9 @@ object HistoryBackup {
      */
     fun fromJson(value: Any?, now: Long = System.currentTimeMillis(), route: ProfileRoute): List<HistoryEntity> {
         val m = value as? Map<*, *> ?: return emptyList()
-        val entries = listOf("items", "others").flatMap { (m[it] as? List<*>).orEmpty().take(HISTORY_LIMIT * 4) }
+        // "items" is one profile's and "others" everyone else's; each profile is cut to its limit when written.
+        val entries = (m["items"] as? List<*>).orEmpty().take(HISTORY_LIMIT * 4) +
+            (m["others"] as? List<*>).orEmpty().take(HISTORY_LIMIT * ProfilesBackup.MAX_PROFILES)
         return entries.mapNotNull { e ->
             val o = e as? Map<*, *> ?: return@mapNotNull null
             fun str(k: String, max: Int = 2048) = (o[k] as? String)?.takeIf { it.isNotEmpty() && it.length <= max }

@@ -154,6 +154,7 @@ class SyncFolder @Inject constructor(
         const val KEY_LAST = "last_backup"
         const val KEY_ERROR = "last_error"
         const val LOST = "access_lost"
-        const val MAX_BYTES = 4 * 1024 * 1024
+        // Room for several profiles' full histories.
+        const val MAX_BYTES = 16 * 1024 * 1024
     }
 }

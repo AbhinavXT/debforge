@@ -185,8 +185,4 @@ class PlayHistory internal constructor(
     suspend fun clear(profileId: Long) = dao.clear(profileId)
 
     suspend fun insertIfNewer(entry: HistoryEntity) = dao.insertIfNewer(entry)
-
-    /** Backup restore: merge, newest playedAt wins per item. Returns rows added or updated. */
-    suspend fun mergeFromBackup(rows: List<HistoryEntity>): Int =
-        rows.groupBy { it.profileId }.entries.sumOf { (id, mine) -> dao.mergeFromBackup(id, mine) }
 }
