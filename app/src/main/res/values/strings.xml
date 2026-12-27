@@ -1036,6 +1036,8 @@
     <string name="search_remove_recent">Remove %1$s</string>
     <string name="search_follow_body">New episodes are found and added to %1$s by themselves, then downloaded.</string>
     <string name="search_following_body">Following. New episodes are found and added to %1$s by themselves.</string>
+    <!-- search browse -->
+    <string name="search_tmdb_hint">Add a free TMDB key to browse movies and shows</string>
     <plurals name="search_seeders">
         <item quantity="one">%1$d seeder</item>
         <item quantity="other">%1$d seeders</item>

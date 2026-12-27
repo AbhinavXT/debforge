@@ -67,11 +67,38 @@ import com.abhinavxt.debforge.ui.components.ScreenHeader
 import com.abhinavxt.debforge.ui.components.SearchPill
 import com.abhinavxt.debforge.ui.components.StatusPill
 import com.abhinavxt.debforge.ui.pluralRes
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import com.abhinavxt.debforge.ui.components.BannerCard
+import com.abhinavxt.debforge.ui.discover.TitleRows
+import com.abhinavxt.debforge.ui.discover.TitlesViewModel
+import com.abhinavxt.debforge.ui.player.focusRing
+import com.abhinavxt.debforge.ui.posters.PosterSetupSheet
 
 /**
  * Search tab: type a title, pick a result, and the Add dialog takes it from
- * there ([onAdd] gets the magnet). Without a search source it explains what
- * one is and offers [onOpenSettings].
+ * there ([onAdd] gets the magnet). With a TMDB key the empty page is rows of
+ * movies and shows; picking a poster searches for it. Without a search source
+ * it explains what one is and offers [onOpenSettings].
  */
 @Composable
 fun SearchScreen(
@@ -80,112 +107,194 @@ fun SearchScreen(
     onOpenDownloads: () -> Unit,
     activeDownloads: Int,
     onOpenWatchlist: () -> Unit = {},
-    viewModel: SearchViewModel = hiltViewModel()
+    viewModel: SearchViewModel = hiltViewModel(),
+    titles: TitlesViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val available by viewModel.available.collectAsStateWithLifecycle()
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val followOffer by viewModel.followOffer.collectAsStateWithLifecycle()
+    val browse by titles.state.collectAsStateWithLifecycle()
+    val wanted by titles.wanted.collectAsStateWithLifecycle()
+    val busy by titles.busy.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
+    var keySetup by remember { mutableStateOf(false) }
+
+    // The browse rows' scroll lives here, above the switch to results and back.
+    val listState = rememberLazyListState()
+    val rowStates = remember { mutableMapOf<String, LazyListState>() }
+    DisposableEffect(Unit) {
+        onDispose { rowStates.forEach { (row, s) -> titles.rowScroll[row] = s.firstVisibleItemIndex } }
+    }
+    // Want to watch and the recent chips arrive above what is on screen: a list still at its top shows them.
+    // Not while a card holds D-pad focus, which scrolling would carry off screen.
+    val touch = LocalInputModeManager.current.inputMode == InputMode.Touch
+    var rowsFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(wanted.isEmpty(), recent.isEmpty()) {
+        withFrameNanos { }
+        if ((touch || !rowsFocused) && listState.firstVisibleItemIndex <= 1 && listState.firstVisibleItemScrollOffset == 0) {
+            listState.scrollToItem(0)
+        }
+    }
+
+    BackHandler(state.title != null || state.searched != null) { viewModel.backToBrowse() }
+
+    val openSettings = {
+        SettingsTarget.section.value = SettingsTarget.SEARCH_SOURCES
+        onOpenSettings()
+    }
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(title = stringResource(R.string.tab_search)) {
+            IconButton(onClick = onOpenWatchlist) {
+                Icon(Icons.Rounded.Bookmarks, contentDescription = stringResource(R.string.watchlist_title))
+            }
             HeaderNavActions(onOpenSettings, onOpenDownloads = onOpenDownloads, activeCount = activeDownloads)
         }
-        when (available) {
-            null -> return@Column
-            false -> {
-                MessageState(
-                    icon = Icons.Rounded.Search,
-                    title = stringResource(R.string.search_needs_source_title),
-                    body = stringResource(R.string.search_needs_source_body),
-                    action = {
-                        Button(onClick = {
-                            SettingsTarget.section.value = SettingsTarget.SEARCH_SOURCES
-                            onOpenSettings()
-                        }) { Text(stringResource(R.string.search_open_settings)) }
-                    }
-                )
-                return@Column
-            }
-            true -> Unit
+        val hasSource = available ?: return@Column
+        val hasKey = browse.hasKey
+        val picked = state.title
+        if (!hasSource && picked == null && hasKey != true) {
+            // Nothing to search with and nothing to browse. While the key is unknown, nothing flashes up.
+            if (hasKey == false) NeedsSource(openSettings, Modifier.fillMaxSize())
+            return@Column
         }
 
-        SearchPill(
-            query = state.query,
-            onQuery = viewModel::onQueryChange,
-            placeholder = stringResource(R.string.search_hint),
-            clearDescription = stringResource(R.string.action_clear),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            onSearch = {
-                keyboard?.hide()
-                viewModel.submit()
-            }
-        )
-        KindRow(
-            kind = state.kind,
-            onKind = viewModel::onKind,
-            season = state.season,
-            onSeason = viewModel::onSeason,
-            episode = state.episode,
-            onEpisode = viewModel::onEpisode
-        )
-        val showRecent = state.query.isBlank() && recent.isNotEmpty() && !state.loading
-        if (state.results.isNotEmpty() && !showRecent) {
-            if (state.checkingCache || state.failures.isNotEmpty() || state.cacheFailed.isNotEmpty()) {
-                Notes(state.checkingCache, state.failures, state.cacheFailed, viewModel::retryCacheCheck)
-            }
-            Filters(
-                quality = state.quality,
-                onQuality = viewModel::onQuality,
-                cachedOnly = state.cachedOnly,
-                onToggleCachedOnly = viewModel::onToggleCachedOnly
-            )
-        }
-
-        val shown = state.shown
-        when {
-            state.loading -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-            showRecent -> RecentList(
-                recent = recent,
-                onRun = { keyboard?.hide(); viewModel.runRecent(it) },
-                onRemove = viewModel::removeRecent,
-                onClear = viewModel::clearRecent
-            )
-            state.results.isEmpty() && state.failures.isNotEmpty() -> MessageState(
-                icon = Icons.Rounded.CloudOff,
-                title = state.failures.first(),
-                body = state.failures.drop(1).joinToString("\n").ifEmpty { null },
-                tone = MaterialTheme.colorScheme.error,
-                action = {
-                    FilledTonalButton(onClick = viewModel::submit) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.action_retry))
-                    }
+        if (hasSource) {
+            SearchPill(
+                query = state.query,
+                onQuery = viewModel::onQueryChange,
+                placeholder = stringResource(R.string.search_hint),
+                clearDescription = stringResource(R.string.action_clear),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                onSearch = {
+                    keyboard?.hide()
+                    viewModel.submit()
                 }
             )
-            state.searched == null -> MessageState(
-                icon = Icons.Rounded.Search,
-                title = stringResource(R.string.search_start_title),
-                body = stringResource(R.string.search_start_body)
+            // A picked title says what it is; its header has the season.
+            if (picked == null) KindRow(
+                kind = state.kind,
+                onKind = viewModel::onKind,
+                season = state.season,
+                onSeason = viewModel::onSeason,
+                episode = state.episode,
+                onEpisode = viewModel::onEpisode
             )
-            state.results.isEmpty() -> MessageState(
-                icon = Icons.Rounded.SearchOff,
-                title = stringResource(R.string.search_nothing_found, state.searched!!),
-                body = null,
-                tone = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            shown.isEmpty() -> MessageState(
-                icon = Icons.Rounded.SearchOff,
-                title = stringResource(R.string.search_nothing_filtered),
-                body = null,
-                tone = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            else -> LazyColumn(
-                contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
-                modifier = Modifier.fillMaxSize()
+        }
+
+        val browsing = picked == null && hasKey == true &&
+            (!hasSource || (!state.loading && (state.searched == null || state.query.isBlank())))
+        if (browsing) {
+            TitleRows(
+                state = browse,
+                wanted = wanted,
+                listState = listState,
+                rowState = { row -> rowStates.getOrPut(row) { LazyListState(titles.rowScroll[row] ?: 0) } },
+                focusKey = titles.lastOpenedKey,
+                grabFocus = state.query.isEmpty() && state.searched == null,
+                onOpen = { key, title, imdb ->
+                    titles.lastOpenedKey = key
+                    keyboard?.hide()
+                    viewModel.searchTitle(title, imdb)
+                },
+                onShown = titles::onShown,
+                onRetry = titles::retry,
+                onSetUpKey = { keySetup = true },
+                onOpenWatchlist = onOpenWatchlist,
+                modifier = Modifier.weight(1f).onFocusChanged { rowsFocused = it.hasFocus }
             ) {
+                if (!hasSource) item(key = "needsSource") {
+                    BannerCard(
+                        icon = Icons.Rounded.Search,
+                        text = stringResource(R.string.search_needs_source_title),
+                        container = MaterialTheme.colorScheme.secondaryContainer,
+                        onContainer = MaterialTheme.colorScheme.onSecondaryContainer
+                    ) {
+                        TextButton(onClick = openSettings) { Text(stringResource(R.string.search_open_settings)) }
+                    }
+                } else if (recent.isNotEmpty()) item(key = "recent") {
+                    RecentChips(
+                        recent = recent,
+                        onRun = { keyboard?.hide(); viewModel.runRecent(it) },
+                        onRemove = viewModel::removeRecent,
+                        onClear = viewModel::clearRecent
+                    )
+                }
+            }
+        } else {
+            if (hasKey == false && picked == null && state.searched == null) KeyHint(onClick = { keySetup = true })
+
+            val showRecent = picked == null && hasKey != true && state.query.isBlank() && recent.isNotEmpty() && !state.loading
+            val shown = state.shown
+            val message: (@Composable () -> Unit)? = when {
+                !hasSource && picked != null -> ({ NeedsSource(openSettings) })
+                // A picked title is being looked up until its search starts.
+                state.loading || (picked != null && state.searched == null) -> ({
+                    Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { CircularProgressIndicator() }
+                })
+                showRecent -> ({
+                    RecentList(
+                        recent = recent,
+                        onRun = { keyboard?.hide(); viewModel.runRecent(it) },
+                        onRemove = viewModel::removeRecent,
+                        onClear = viewModel::clearRecent
+                    )
+                })
+                state.results.isEmpty() && state.failures.isNotEmpty() -> ({
+                    MessageState(
+                        icon = Icons.Rounded.CloudOff,
+                        title = state.failures.first(),
+                        body = state.failures.drop(1).joinToString("\n").ifEmpty { null },
+                        tone = MaterialTheme.colorScheme.error,
+                        action = {
+                            FilledTonalButton(onClick = viewModel::submit) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.size(8.dp))
+                                Text(stringResource(R.string.action_retry))
+                            }
+                        }
+                    )
+                })
+                state.searched == null -> ({
+                    MessageState(
+                        icon = Icons.Rounded.Search,
+                        title = stringResource(R.string.search_start_title),
+                        body = stringResource(R.string.search_start_body)
+                    )
+                })
+                state.results.isEmpty() -> ({
+                    MessageState(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(R.string.search_nothing_found, state.searched!!),
+                        body = null,
+                        tone = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                })
+                shown.isEmpty() -> ({
+                    MessageState(
+                        icon = Icons.Rounded.SearchOff,
+                        title = stringResource(R.string.search_nothing_filtered),
+                        body = null,
+                        tone = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                })
+                else -> null
+            }
+            val controls: @Composable () -> Unit = {
+                if (state.results.isNotEmpty() && !showRecent && hasSource) {
+                    if (state.checkingCache || state.failures.isNotEmpty() || state.cacheFailed.isNotEmpty()) {
+                        Notes(state.checkingCache, state.failures, state.cacheFailed, viewModel::retryCacheCheck)
+                    }
+                    Filters(
+                        quality = state.quality,
+                        onQuality = viewModel::onQuality,
+                        cachedOnly = state.cachedOnly,
+                        onToggleCachedOnly = viewModel::onToggleCachedOnly
+                    )
+                }
+            }
+            val results: LazyListScope.() -> Unit = {
                 followOffer?.let { offer ->
                     item(key = "follow") { FollowCard(offer, onToggle = { viewModel.toggleFollow(offer) }) }
                 }
@@ -193,7 +302,107 @@ fun SearchScreen(
                     ResultRow(result, onClick = { onAdd(result.magnet) })
                 }
             }
+
+            if (picked != null) {
+                // The header scrolls away with the results: a phone on its side has no room to keep it.
+                key(picked.title.kind, picked.title.tmdbId) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+                        item(key = "title") {
+                            TitleHeader(
+                                picked = picked,
+                                wanted = wanted.any { it.tmdbId == picked.title.tmdbId && it.kind == picked.title.kind },
+                                busy = "${picked.title.kind.name}:${picked.title.tmdbId}" in busy,
+                                onToggleWanted = { titles.toggleWanted(picked.title) },
+                                season = state.season,
+                                onSeason = viewModel::onSeason
+                            )
+                        }
+                        item(key = "controls") { controls() }
+                        if (message != null) item(key = "message") { message() } else results()
+                    }
+                }
+            } else {
+                controls()
+                if (message != null) message()
+                else LazyColumn(
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 16.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    content = results
+                )
+            }
         }
+    }
+
+    if (keySetup) PosterSetupSheet(onDismiss = { keySetup = false }, onSaved = titles::reload)
+}
+
+@Composable
+private fun NeedsSource(onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+    MessageState(
+        icon = Icons.Rounded.Search,
+        title = stringResource(R.string.search_needs_source_title),
+        body = stringResource(R.string.search_needs_source_body),
+        modifier = modifier,
+        action = { Button(onClick = onOpenSettings) { Text(stringResource(R.string.search_open_settings)) } }
+    )
+}
+
+/** Without a TMDB key there are no posters to browse: one line says how to get them. */
+@Composable
+private fun KeyHint(onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Text(stringResource(R.string.search_tmdb_hint))
+    }
+}
+
+/** Recent searches as a line of chips above the rows: tap to run one again, hold to forget it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun RecentChips(recent: List<String>, onRun: (String) -> Unit, onRemove: (String) -> Unit, onClear: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            stringResource(R.string.search_recent),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        recent.forEach { q ->
+            key(q) {
+                val remove = stringResource(R.string.search_remove_recent, q)
+                val source = remember { MutableInteractionSource() }
+                Surface(
+                    color = Color.Transparent,
+                    shape = MaterialTheme.shapes.small,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .focusRing(source, MaterialTheme.shapes.small)
+                        .clip(MaterialTheme.shapes.small)
+                        .combinedClickable(
+                            interactionSource = source,
+                            indication = LocalIndication.current,
+                            onLongClickLabel = remove,
+                            onLongClick = { onRemove(q) },
+                            onClick = { onRun(q) }
+                        )
+                ) {
+                    Text(
+                        q,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 200.dp).padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+        AssistChip(onClick = onClear, label = { Text(stringResource(R.string.search_clear_recent)) })
     }
 }
 
@@ -251,7 +460,7 @@ private fun KindRow(
 
 /** A chip that opens "Any, 1, 2, …"; null = any. */
 @Composable
-private fun NumberPicker(
+internal fun NumberPicker(
     value: Int?,
     range: IntRange,
     anyLabel: String,
