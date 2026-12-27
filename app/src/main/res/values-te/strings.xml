@@ -1646,6 +1646,7 @@
     <string name="watchlist_bg_added_to">%sకి జోడించబడింది</string>
     <string name="watchlist_bg_add">జోడించు</string>
     <string name="watchlist_bg_check_failed">మీ సెర్చ్ సోర్స్‌లను తనిఖీ చేయలేకపోయాం. మళ్లీ ప్రయత్నిస్తాం.</string>
+    <string name="watchlist_bg_add_timeout">జోడించబడిందో లేదో నిర్ధారించలేకపోయాం. మళ్లీ ప్రయత్నించే ముందు మీ సర్వీస్‌ను చూడండి.</string>
     <string name="watchlist_bg_no_service">సైన్ ఇన్ చేసిన ఏ సర్వీస్ దీన్ని జోడించలేదు.</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="one">మీ వాచ్‌లిస్ట్ నుండి %d టైటిల్ దొరికింది</item>

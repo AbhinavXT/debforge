@@ -7,6 +7,9 @@ import androidx.room.Query
 import com.abhinavxt.debforge.domain.MediaKind
 import kotlinx.coroutines.flow.Flow
 
+private const val UNANNOUNCED =
+    "state IN ('FOUND', 'ADDED') AND foundHash IS NOT NULL AND (notifiedHash IS NULL OR notifiedHash != foundHash)"
+
 @Dao
 interface WatchlistDao {
 
@@ -24,6 +27,13 @@ interface WatchlistDao {
 
     @Query("SELECT EXISTS(SELECT 1 FROM watchlist WHERE profileId = :profileId AND kind = :kind AND tmdbId = :tmdbId)")
     fun observeExists(profileId: Long, kind: MediaKind, tmdbId: Long): Flow<Boolean>
+
+    /** Finds the user hasn't been told about yet. */
+    @Query("SELECT * FROM watchlist WHERE $UNANNOUNCED ORDER BY foundAt, id")
+    suspend fun unannounced(): List<WatchlistEntity>
+
+    @Query("SELECT COUNT(*) FROM watchlist WHERE $UNANNOUNCED")
+    suspend fun countUnannounced(): Int
 
     /** Every profile's row for one title. */
     @Query("SELECT * FROM watchlist WHERE kind = :kind AND tmdbId = :tmdbId")
@@ -43,13 +53,15 @@ interface WatchlistDao {
     /**
      * Wanted rows (all profiles) to check for a release at [now], longest unchecked first: every 6 h
      * for something released in the last 120 days, else every 24 h. Unreleased titles are left out;
-     * an unknown release date is checked.
+     * an unknown release date is checked. After a failed check the wait is doubled.
      */
     @Query(
         "SELECT * FROM watchlist WHERE state = 'WANTED' " +
             "AND (releaseDate IS NULL OR releaseDate <= date(:now / 1000, 'unixepoch')) " +
             "AND lastCheckedAt <= :now - (CASE WHEN releaseDate >= date(:now / 1000, 'unixepoch', '-120 days') " +
             "THEN 21600000 ELSE 86400000 END) " +
+            // Twice as long after a failure.
+            "* (CASE WHEN lastError IS NULL THEN 1 ELSE 2 END) " +
             "ORDER BY lastCheckedAt, addedAt, id LIMIT :limit"
     )
     suspend fun due(now: Long, limit: Int): List<WatchlistEntity>

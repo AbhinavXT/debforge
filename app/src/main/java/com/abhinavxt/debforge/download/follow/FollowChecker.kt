@@ -162,27 +162,11 @@ class FollowJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         work = scope.launch {
             try {
-                try {
-                    checker.checkAccounts(fromBackground = true)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    android.util.Log.w("FollowJob", "Follow check failed", e)
-                }
-                try {
-                    subscriptionChecker.check(fromBackground = true)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    android.util.Log.w("FollowJob", "Subscription check failed", e)
-                }
-                try {
-                    watchlistChecker.check()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    android.util.Log.w("FollowJob", "Watchlist check failed", e)
-                }
+                runSteps(
+                    "Follow" to { checker.checkAccounts(fromBackground = true); Unit },
+                    "Subscription" to { subscriptionChecker.check(fromBackground = true); Unit },
+                    "Watchlist" to { watchlistChecker.check() }
+                )
             } finally {
                 jobFinished(params, false)
             }
@@ -231,7 +215,10 @@ class FollowJobService : JobService() {
                 val app = EntryPointAccessors.fromApplication(context.applicationContext, SubscriptionsEntryPoint::class.java)
                 val subscribed = app.subscriptionDao().all().isNotEmpty()
                 val wanted = app.watchlistDao().countWanted()
-                jobNeeded(false, subscribed, wanted, if (wanted > 0) app.searchSourceStore().all().size else 0)
+                jobNeeded(
+                    false, subscribed, wanted, if (wanted > 0) app.searchSourceStore().all().size else 0,
+                    app.watchlistDao().countUnannounced()
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -242,8 +229,21 @@ class FollowJobService : JobService() {
     }
 }
 
-internal fun jobNeeded(follows: Boolean, subscribed: Boolean, wanted: Int, sources: Int): Boolean =
-    follows || subscribed || (wanted > 0 && sources > 0)
+internal fun jobNeeded(follows: Boolean, subscribed: Boolean, wanted: Int, sources: Int, unannounced: Int = 0): Boolean =
+    follows || subscribed || (wanted > 0 && sources > 0) || unannounced > 0
+
+/** Runs each check of the background job; one failing doesn't keep the others from running. */
+internal suspend fun runSteps(vararg steps: Pair<String, suspend () -> Unit>) {
+    for ((name, step) in steps) {
+        try {
+            step()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w("FollowJob", "$name check failed", e)
+        }
+    }
+}
 
 @dagger.hilt.EntryPoint
 @dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)

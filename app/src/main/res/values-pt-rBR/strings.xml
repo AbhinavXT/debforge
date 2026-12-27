@@ -1718,6 +1718,7 @@
     <string name="watchlist_bg_added_to">Adicionado ao %s</string>
     <string name="watchlist_bg_add">Adicionar</string>
     <string name="watchlist_bg_check_failed">Não foi possível consultar suas fontes de busca. Vamos tentar de novo.</string>
+    <string name="watchlist_bg_add_timeout">Não foi possível confirmar a adição. Confira seu serviço antes de tentar de novo.</string>
     <string name="watchlist_bg_no_service">Nenhum serviço conectado pode adicionar isto.</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="one">%d título da sua lista encontrado</item>

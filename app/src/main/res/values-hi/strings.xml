@@ -1646,6 +1646,7 @@
     <string name="watchlist_bg_added_to">%s में जोड़ा गया</string>
     <string name="watchlist_bg_add">जोड़ें</string>
     <string name="watchlist_bg_check_failed">आपके सर्च सोर्स जाँचे नहीं जा सके। फिर कोशिश होगी।</string>
+    <string name="watchlist_bg_add_timeout">जोड़े जाने की पुष्टि नहीं हो सकी। दोबारा कोशिश से पहले अपनी सेवा जाँचें।</string>
     <string name="watchlist_bg_no_service">साइन-इन की गई कोई सेवा इसे नहीं जोड़ सकती।</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="one">आपकी वॉचलिस्ट का %d टाइटल मिला</item>

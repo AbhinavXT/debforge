@@ -24,12 +24,14 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -73,6 +75,7 @@ interface WatchlistEnv {
     suspend fun settings(): WatchlistSettings
     fun checkFailedMessage(): String
     fun noServiceMessage(): String
+    fun addTimeoutMessage(): String
     fun notify(notices: List<WatchlistNotice>)
 }
 
@@ -102,31 +105,42 @@ class WatchlistChecker @Inject constructor(
     }
 
     suspend fun check(now: Long = System.currentTimeMillis()) = checkLock.withLock {
+        val settings = env.settings()
+        // First what an earlier run found but never got to tell (stopped, process gone).
+        isolated { announce(settings, emptyMap()) }
         val sources = env.sourceCount()
         if (sources == 0) return@withLock
         // Profiles wanting the same title share one search.
         val titles = dao.due(now, MAX_ROWS).groupBy { it.kind to it.tmdbId }.values.take(MAX_SEARCHES)
-        if (titles.isEmpty()) return@withLock
-        val settings = env.settings()
-        val notices = mutableListOf<WatchlistNotice>()
-        try {
-            for ((i, rows) in titles.withIndex()) {
-                if (i > 0) delay(pauseMs)
-                if (!checkTitle(rows, sources, settings, now, notices)) break
+        val cachedOn = mutableMapOf<String, ProviderId>()
+        for ((i, rows) in titles.withIndex()) {
+            if (i > 0) delay(pauseMs)
+            // One title that keeps failing must not stand in the way of the others: its time is
+            // recorded too, and due() makes a row with an error wait twice as long.
+            if (!isolated { checkTitle(rows, sources, settings, now, cachedOn) }) {
+                rows.forEach { dao.setChecked(it.id, now, env.checkFailedMessage()) }
             }
-        } finally {
-            // Also when the job is stopped half way: these rows won't be checked again.
-            withContext(NonCancellable) { if (notices.isNotEmpty()) env.notify(notices) }
         }
+        announce(settings, cachedOn)
     }
 
-    /** False when no source answered, so the rest would fail too. */
+    /** False when [step] threw or said it failed. */
+    private suspend fun isolated(step: suspend () -> Any): Boolean = try {
+        step() != false
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w("Watchlist", "Step failed", e)
+        false
+    }
+
+    /** Searches for one title and records a find. False when no source answered. */
     private suspend fun checkTitle(
         rows: List<WatchlistEntity>,
         sources: Int,
         settings: WatchlistSettings,
         now: Long,
-        notices: MutableList<WatchlistNotice>
+        cachedOn: MutableMap<String, ProviderId>
     ): Boolean {
         val row = rows.first()
         val show = row.kind == MediaKind.SHOW
@@ -142,14 +156,9 @@ class WatchlistChecker @Inject constructor(
                 completePacks = show
             )
         )
-        if (outcome.results.isEmpty() && outcome.failures.size >= sources) {
-            // lastCheckedAt stays, so the rows are due again on the next run.
-            rows.forEach { dao.setChecked(it.id, it.lastCheckedAt, env.checkFailedMessage()) }
-            return false
-        }
+        if (outcome.results.isEmpty() && outcome.failures.size >= sources) return false
         var candidates = WatchlistMatch.candidates(wanted, outcome.results)
-        val target = if (candidates.isEmpty()) null else env.target()
-        val cache = if (candidates.isEmpty()) null else env.cached(target, candidates.take(CACHE_CHECK_MAX).map { it.hash })
+        val cache = if (candidates.isEmpty()) null else env.cached(env.target(), candidates.take(CACHE_CHECK_MAX).map { it.hash })
         if (cache != null) candidates = candidates.map { it.copy(cached = it.hash in cache.hashes) }
         val pick = WatchlistMatch.pick(wanted, candidates)
         if (pick == null) {
@@ -157,57 +166,99 @@ class WatchlistChecker @Inject constructor(
             return true
         }
         val cached = pick.cached == true
+        if (cached) cache?.on?.let { cachedOn[pick.hash] = it }
         // Only rows still waiting: one may have been removed or added while searching.
-        val found = rows.filter { dao.setFound(it.id, pick.title, pick.hash, pick.magnet, pick.size, cached, now) > 0 }
-        val first = found.firstOrNull() ?: return true
+        rows.forEach { dao.setFound(it.id, pick.title, pick.hash, pick.magnet, pick.size, cached, now) }
+        return true
+    }
 
-        var addedTo: String? = null
-        var error: String? = null
-        if (settings.autoAdd && target != null) {
-            addLock.withLock {
-                when (val result = env.add(target, pick.magnet)) {
-                    is DataResult.Success -> {
-                        found.forEach { dao.setAdded(it.id, target.name) }
-                        addedTo = env.serviceName(target)
-                    }
-                    is DataResult.Error -> {
-                        found.forEach { dao.setChecked(it.id, now, result.message) }
-                        error = result.message
-                    }
-                }
+    /**
+     * Tells about every find not yet told (adding it first if that is turned on), and only then
+     * marks it told: whatever interrupts this leaves the rows to be picked up by the next run.
+     */
+    private suspend fun announce(settings: WatchlistSettings, cachedOn: Map<String, ProviderId>) {
+        val titles = dao.unannounced().groupBy { Triple(it.kind, it.tmdbId, it.foundHash) }.values
+        if (titles.isEmpty()) return
+        val target = env.target()
+        val notices = mutableListOf<WatchlistNotice>()
+        val told = mutableListOf<WatchlistEntity>()
+        for (rows in titles) {
+            isolated {
+                if (settings.autoAdd && target != null) autoAdd(rows, target)
+                val row = rows.firstNotNullOfOrNull { dao.get(it.id) } ?: return@isolated true
+                val resolution = row.foundTitle?.let { WatchlistMatch.resolutionOf(releaseNamed(it)) }
+                notices += notice(row, resolution, row.foundSize, row.foundCached == true).copy(
+                    cachedOn = cachedOn[row.foundHash]?.let(env::serviceName),
+                    addedTo = addedName(row),
+                    canAdd = target != null,
+                    error = row.lastError.takeIf { row.state == WatchState.FOUND }
+                )
+                told += rows
             }
         }
-        if (found.any { it.notifiedHash != pick.hash }) {
-            notices += notice(first, WatchlistMatch.resolutionOf(pick), pick.size, cached).copy(
-                cachedOn = if (cached) cache?.on?.let(env::serviceName) else null,
-                addedTo = addedTo,
-                canAdd = target != null,
-                error = error
-            )
-            found.forEach { dao.setNotified(it.id, pick.hash) }
+        if (notices.isEmpty()) return
+        env.notify(notices)
+        told.forEach { row -> row.foundHash?.let { dao.setNotified(row.id, it) } }
+    }
+
+    private suspend fun autoAdd(rows: List<WatchlistEntity>, target: ProviderId) = addLock.withLock {
+        // Read again under the lock: the user may have added or removed it meanwhile.
+        val waiting = rows.mapNotNull { dao.get(it.id) }.filter { it.state == WatchState.FOUND }
+        val first = waiting.firstOrNull() ?: return@withLock
+        val already = dao.sameTitle(first.kind, first.tmdbId)
+            .firstOrNull { it.state == WatchState.ADDED && it.foundHash == first.foundHash }
+        if (already?.addedTo != null) {
+            waiting.forEach { dao.setAdded(it.id, already.addedTo) }
+            return@withLock
         }
-        return true
+        val magnet = first.foundMagnet ?: return@withLock
+        when (val result = env.add(target, magnet)) {
+            is DataResult.Success -> withContext(NonCancellable) { waiting.forEach { dao.setAdded(it.id, target.name) } }
+            is DataResult.Error -> waiting.forEach { dao.setChecked(it.id, it.lastCheckedAt, result.message) }
+        }
     }
 
     /** The notification's Add button: sends the found release to the service. */
     suspend fun add(rowId: Long): Added = addLock.withLock {
         val row = dao.get(rowId) ?: return@withLock Added.Gone
         val magnet = row.foundMagnet
-        if (row.state != WatchState.FOUND || magnet == null) return@withLock Added.Gone
         val resolution = row.foundTitle?.let { WatchlistMatch.resolutionOf(releaseNamed(it)) }
         val notice = notice(row, resolution, row.foundSize, row.foundCached == true)
+        // A second tap: say so again rather than take the "Added" notification away.
+        if (row.state == WatchState.ADDED) return@withLock Added.Done(notice.copy(addedTo = addedName(row)))
+        if (row.state != WatchState.FOUND || magnet == null) return@withLock Added.Gone
         val target = env.target()
             ?: return@withLock failed(row, notice.copy(canAdd = false), env.noServiceMessage())
         when (val result = env.add(target, magnet)) {
             is DataResult.Success -> {
-                dao.sameTitle(row.kind, row.tmdbId)
-                    .filter { it.state == WatchState.FOUND && it.foundHash == row.foundHash }
-                    .forEach { dao.setAdded(it.id, target.name) }
+                // The service has it: record that even if time runs out right now.
+                withContext(NonCancellable) {
+                    dao.sameTitle(row.kind, row.tmdbId)
+                        .filter { it.state == WatchState.FOUND && it.foundHash == row.foundHash }
+                        .forEach { same ->
+                            dao.setAdded(same.id, target.name)
+                            // Added by hand: nothing left to tell.
+                            same.foundHash?.let { dao.setNotified(same.id, it) }
+                        }
+                }
                 Added.Done(notice.copy(addedTo = env.serviceName(target)))
             }
             is DataResult.Error -> failed(row, notice, result.message)
         }
     }
+
+    /** [add], giving up (with a notice saying so) after [timeoutMs]: a broadcast may not run long. */
+    suspend fun add(rowId: Long, timeoutMs: Long): Added =
+        withTimeoutOrNull(timeoutMs) { add(rowId) } ?: run {
+            val row = dao.get(rowId) ?: return Added.Gone
+            val resolution = row.foundTitle?.let { WatchlistMatch.resolutionOf(releaseNamed(it)) }
+            val notice = notice(row, resolution, row.foundSize, row.foundCached == true)
+            if (row.state == WatchState.ADDED) Added.Done(notice.copy(addedTo = addedName(row)))
+            else failed(row, notice, env.addTimeoutMessage())
+        }
+
+    private fun addedName(row: WatchlistEntity): String? =
+        ProviderId.fromName(row.addedTo)?.let(env::serviceName)
 
     private suspend fun failed(row: WatchlistEntity, notice: WatchlistNotice, message: String): Added {
         dao.setChecked(row.id, row.lastCheckedAt, message)
@@ -234,6 +285,10 @@ class WatchlistChecker @Inject constructor(
     }
 }
 
+/** The active service if it takes magnets, else the first other signed-in one that does. */
+internal fun pickTarget(active: ProviderId?, signedIn: Set<ProviderId>, takesMagnets: (ProviderId) -> Boolean): ProviderId? =
+    (listOfNotNull(active) + signedIn.sorted()).firstOrNull { it in signedIn && takesMagnets(it) }
+
 @Singleton
 class AppWatchlistEnv @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -250,8 +305,7 @@ class AppWatchlistEnv @Inject constructor(
 
     override suspend fun target(): ProviderId? {
         val signedIn = auth.signedInProviders.first()
-        val order = listOfNotNull(auth.activeProvider.first()) + signedIn.sorted()
-        return order.firstOrNull { it in signedIn && AddKind.MAGNET in downloads.addCapabilities(it) }
+        return pickTarget(auth.activeProvider.first(), signedIn) { AddKind.MAGNET in downloads.addCapabilities(it) }
     }
 
     override suspend fun cached(target: ProviderId?, hashes: List<String>): CachedHashes? {
@@ -279,6 +333,8 @@ class AppWatchlistEnv @Inject constructor(
     override fun checkFailedMessage(): String = context.getString(R.string.watchlist_bg_check_failed)
 
     override fun noServiceMessage(): String = context.getString(R.string.watchlist_bg_no_service)
+
+    override fun addTimeoutMessage(): String = context.getString(R.string.watchlist_bg_add_timeout)
 
     override fun notify(notices: List<WatchlistNotice>) = DownloadNotifications.notifyWatchlist(context, notices)
 }

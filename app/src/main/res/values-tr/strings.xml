@@ -1646,6 +1646,7 @@
     <string name="watchlist_bg_added_to">%s hizmetine eklendi</string>
     <string name="watchlist_bg_add">Ekle</string>
     <string name="watchlist_bg_check_failed">Arama kaynakların denetlenemedi. Tekrar denenecek.</string>
+    <string name="watchlist_bg_add_timeout">Eklendiği doğrulanamadı. Yeniden denemeden önce hizmetini kontrol et.</string>
     <string name="watchlist_bg_no_service">Oturum açılan hiçbir hizmet bunu ekleyemiyor.</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="one">İzleme listenden %d yapım bulundu</item>

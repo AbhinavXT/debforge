@@ -18,7 +18,11 @@ import com.abhinavxt.debforge.download.follow.WatchlistEnv
 import com.abhinavxt.debforge.download.follow.WatchlistNotice
 import com.abhinavxt.debforge.download.follow.WatchlistSettings
 import com.abhinavxt.debforge.download.follow.jobNeeded
+import com.abhinavxt.debforge.download.follow.pickTarget
+import com.abhinavxt.debforge.download.follow.runSteps
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,6 +47,12 @@ class WatchlistCheckerTest {
         var target: ProviderId? = ProviderId.TORBOX
         var autoAdd = false
         var addError: String? = null
+        var addDelayMs = 0L
+        var failingTitle: String? = null
+        var throwingTitle: String? = null
+        var notifyThrows = false
+        var onSearch: suspend () -> Unit = {}
+        var onAutoAdd: suspend () -> Unit = {}
         val queries = mutableListOf<SearchRepository.Query>()
         val added = mutableListOf<String>()
         val notices = mutableListOf<WatchlistNotice>()
@@ -50,12 +60,20 @@ class WatchlistCheckerTest {
         override suspend fun sourceCount() = sources
         override suspend fun search(query: SearchRepository.Query): SearchRepository.Outcome {
             queries += query
+            onSearch()
+            if (query.text == throwingTitle) error("boom")
+            if (query.text == failingTitle) return SearchRepository.Outcome(emptyList(), listOf("500"))
             return SearchRepository.Outcome(results, failures)
         }
-        override suspend fun target() = target
+        override suspend fun target(): ProviderId? {
+            onAutoAdd()
+            return target
+        }
+        override fun addTimeoutMessage() = "timeout"
         override suspend fun cached(target: ProviderId?, hashes: List<String>) = CachedHashes(hashes.toSet(), target)
         override fun serviceName(provider: ProviderId) = "TorBox"
         override suspend fun add(provider: ProviderId, magnet: String): DataResult<Unit> {
+            delay(addDelayMs)
             addError?.let { return DataResult.Error(it) }
             added += magnet
             return DataResult.Success(Unit)
@@ -64,6 +82,7 @@ class WatchlistCheckerTest {
         override fun checkFailedMessage() = "failed"
         override fun noServiceMessage() = "no service"
         override fun notify(notices: List<WatchlistNotice>) {
+            if (notifyThrows) error("no notification")
             this.notices += notices
         }
     }
@@ -82,9 +101,9 @@ class WatchlistCheckerTest {
     @After
     fun close() = db.close()
 
-    private suspend fun dune(tmdbId: Long = 1, profileId: Long = 1, notified: String? = null) = dao.upsert(
+    private suspend fun dune(tmdbId: Long = 1, profileId: Long = 1, notified: String? = null, title: String = "Dune: Part Two") = dao.upsert(
         WatchlistEntity(
-            profileId = profileId, tmdbId = tmdbId, kind = MediaKind.MOVIE, title = "Dune: Part Two", originalTitle = null,
+            profileId = profileId, tmdbId = tmdbId, kind = MediaKind.MOVIE, title = title, originalTitle = null,
             year = 2024, releaseDate = "2024-03-01", posterPath = null, imdbId = "tt15239678", targetSeason = null,
             addedAt = tmdbId, notifiedHash = notified
         )
@@ -138,15 +157,110 @@ class WatchlistCheckerTest {
     }
 
     @Test
-    fun whenNoSourceAnswersTheRunStopsAndTheRowStaysDue() = runBlocking {
+    fun aFailingTitleIsRecordedAndTheOthersAreStillChecked() = runBlocking {
+        val bad = dune(1)
+        val thrown = dune(2, title = "Thrown")
+        val good = dune(3, title = "Other")
+        env.results = listOf(env.results.single().copy(title = "Other.2024.1080p"))
+        env.failingTitle = "Dune: Part Two"
+        env.throwingTitle = "Thrown"
+        val now = System.currentTimeMillis()
+        checker.check(now)
+        assertEquals(3, env.queries.size)
+        listOf(bad, thrown).forEach {
+            assertEquals("failed", dao.get(it)!!.lastError)
+            assertEquals(now, dao.get(it)!!.lastCheckedAt)
+        }
+        assertEquals(WatchState.FOUND, dao.get(good)!!.state)
+        // An old release: a day normally, two after a failure.
+        assertTrue(dao.due(now + 47 * 3_600_000L, 10).isEmpty())
+        assertEquals(2, dao.due(now + 49 * 3_600_000L, 10).size)
+    }
+
+    @Test
+    fun aFindWhoseNoticeFailedIsToldOnTheNextRun() = runBlocking {
+        val id = dune()
+        env.notifyThrows = true
+        runCatching { checker.check() }
+        assertNull(dao.get(id)!!.notifiedHash)
+        assertEquals(1, dao.countUnannounced())
+        env.notifyThrows = false
+        env.sources = 0
+        checker.check()
+        assertEquals(1, env.notices.size)
+        assertEquals("h1", dao.get(id)!!.notifiedHash)
+        assertEquals(0, dao.countUnannounced())
+    }
+
+    @Test
+    fun aRunStoppedWhileAddingAddsAndTellsOnTheNextRun() = runBlocking {
+        env.autoAdd = true
+        env.addDelayMs = 60_000
+        val id = dune()
+        assertNull(withTimeoutOrNull(1_000) { checker.check() })
+        assertEquals(WatchState.FOUND, dao.get(id)!!.state)
+        assertTrue(env.notices.isEmpty())
+        env.addDelayMs = 0
+        checker.check()
+        assertEquals(WatchState.ADDED, dao.get(id)!!.state)
+        assertEquals("TorBox", env.notices.single().addedTo)
+    }
+
+    @Test
+    fun autoAddSkipsARowAddedMeanwhile() = runBlocking {
+        env.autoAdd = true
+        val id = dune()
+        // After the find, before the add: the user taps Add in the app.
+        env.onAutoAdd = { if (dao.get(id)!!.state == WatchState.FOUND) dao.setAdded(id, "TORBOX") }
+        checker.check()
+        assertTrue(env.added.isEmpty())
+    }
+
+    @Test
+    fun aSecondAddTapStillSaysAdded() = runBlocking {
+        val id = dune()
+        checker.check()
+        checker.add(id)
+        val again = checker.add(id) as WatchlistChecker.Added.Done
+        assertEquals("TorBox", again.notice.addedTo)
+        assertEquals(1, env.added.size)
+    }
+
+    @Test
+    fun addGivesUpInTime() = runBlocking {
+        val id = dune()
+        checker.check()
+        env.addDelayMs = 60_000
+        val failed = checker.add(id, 200) as WatchlistChecker.Added.Failed
+        assertEquals("timeout", failed.notice.error)
+        assertEquals(WatchState.FOUND, dao.get(id)!!.state)
+    }
+
+    @Test
+    fun theTargetIsTheActiveServiceElseAnotherThatTakesMagnets() {
+        val both = setOf(ProviderId.REAL_DEBRID, ProviderId.TORBOX)
+        assertEquals(ProviderId.TORBOX, pickTarget(ProviderId.TORBOX, both) { true })
+        assertEquals(ProviderId.REAL_DEBRID, pickTarget(ProviderId.TORBOX, both) { it != ProviderId.TORBOX })
+        assertNull(pickTarget(ProviderId.TORBOX, emptySet()) { true })
+        assertNull(pickTarget(null, both) { false })
+    }
+
+    @Test
+    fun oneJobStepFailingLeavesTheOthers() = runBlocking {
+        val ran = mutableListOf<Int>()
+        runSteps("a" to { error("x") }, "b" to { ran += 2; Unit }, "c" to { error("y") }, "d" to { ran += 4; Unit })
+        assertEquals(listOf(2, 4), ran)
+    }
+
+    @Test
+    fun whenNoSourceAnswersTheRowsWaitLonger() = runBlocking {
         val id = dune(1)
-        dune(2)
         env.results = emptyList()
         env.failures = listOf("down")
-        checker.check()
-        assertEquals(1, env.queries.size)
+        val now = System.currentTimeMillis()
+        checker.check(now)
         assertEquals("failed", dao.get(id)!!.lastError)
-        assertEquals(0L, dao.get(id)!!.lastCheckedAt)
+        assertEquals(now, dao.get(id)!!.lastCheckedAt)
     }
 
     @Test
@@ -157,7 +271,6 @@ class WatchlistCheckerTest {
         assertEquals("TorBox", done.notice.addedTo)
         assertEquals(WatchState.ADDED, dao.get(id)!!.state)
         assertEquals("TORBOX", dao.get(id)!!.addedTo)
-        assertEquals(WatchlistChecker.Added.Gone, checker.add(id))
         assertEquals(listOf("magnet:?h1"), env.added)
     }
 

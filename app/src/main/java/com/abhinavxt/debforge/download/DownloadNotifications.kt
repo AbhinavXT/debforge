@@ -421,6 +421,8 @@ object DownloadNotifications {
         return NotificationCompat.Builder(context, WATCHLIST_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_download)
             .setAutoCancel(true)
+            // Replacing a title's notification (after Add) stays quiet.
+            .setOnlyAlertOnce(true)
             .setContentIntent(open)
     }
 

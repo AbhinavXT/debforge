@@ -48,6 +48,27 @@ class WatchlistMatchTest {
     }
 
     @Test
+    fun andSignsAndAccentsDontMatter() {
+        assertTrue(matches(Wanted(MediaKind.MOVIE, "Fast & Furious", year = 2009), "Fast.and.Furious.2009.1080p"))
+        assertTrue(matches(Wanted(MediaKind.MOVIE, "Fast and Furious", year = 2009), "Fast.&.Furious.2009.1080p"))
+        assertTrue(matches(Wanted(MediaKind.SHOW, "Shōgun", year = 2024), "Shogun.S01.1080p"))
+        assertTrue(matches(Wanted(MediaKind.MOVIE, "Amelie", year = 2001), "Amélie.2001.1080p"))
+        assertFalse(matches(Wanted(MediaKind.MOVIE, "की", year = 2001), "का.2001.1080p"))
+    }
+
+    @Test
+    fun aTitleTheParserCutsShortIsNotAnotherMovie() {
+        assertFalse(matches(Wanted(MediaKind.MOVIE, "Madame", year = 2024), "Madame.Web.2024.1080p"))
+    }
+
+    @Test
+    fun completeSeasonWordingAndExtras() {
+        assertTrue(matches(bear, "The.Bear.Complete.Season.1.1080p"))
+        assertFalse(matches(bear, "The.Bear.S01.Extras.1080p"))
+        assertFalse(matches(bear, "The.Bear.Season.1.Featurettes.1080p"))
+    }
+
+    @Test
     fun samplesAndSizes() {
         assertFalse(matches(dune, "Dune.Part.Two.2024.1080p.Sample"))
         assertFalse(matches(dune, "Dune.Part.Two.2024.1080p", size = 200L * 1024 * 1024))

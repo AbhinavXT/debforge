@@ -1646,6 +1646,7 @@
     <string name="watchlist_bg_added_to">%s-இல் சேர்க்கப்பட்டது</string>
     <string name="watchlist_bg_add">சேர்</string>
     <string name="watchlist_bg_check_failed">உங்கள் தேடல் மூலங்களைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலும்.</string>
+    <string name="watchlist_bg_add_timeout">சேர்க்கப்பட்டதை உறுதிப்படுத்த முடியவில்லை. மீண்டும் முயலும் முன் உங்கள் சேவையைப் பாருங்கள்.</string>
     <string name="watchlist_bg_no_service">உள்நுழைந்த எந்தச் சேவையாலும் இதைச் சேர்க்க முடியாது.</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="one">உங்கள் பட்டியலில் இருந்து %d தலைப்பு கிடைத்தது</item>

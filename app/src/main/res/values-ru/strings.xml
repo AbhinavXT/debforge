@@ -1790,6 +1790,7 @@
     <string name="watchlist_bg_added_to">Добавлено в %s</string>
     <string name="watchlist_bg_add">Добавить</string>
     <string name="watchlist_bg_check_failed">Не удалось проверить источники поиска. Повторим позже.</string>
+    <string name="watchlist_bg_add_timeout">Не удалось подтвердить добавление. Проверьте сервис, прежде чем повторять.</string>
     <string name="watchlist_bg_no_service">Ни один подключённый сервис не может это добавить.</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="one">Найден %d фильм или сериал из вашего списка</item>

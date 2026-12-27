@@ -1575,6 +1575,7 @@
     <string name="watchlist_bg_added_to">Ditambahkan ke %s</string>
     <string name="watchlist_bg_add">Tambahkan</string>
     <string name="watchlist_bg_check_failed">Sumber pencarian Anda tidak bisa diperiksa. Akan dicoba lagi.</string>
+    <string name="watchlist_bg_add_timeout">Penambahan tidak bisa dipastikan. Periksa layanan Anda sebelum mencoba lagi.</string>
     <string name="watchlist_bg_no_service">Tidak ada layanan yang masuk yang bisa menambahkan ini.</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="other">%d judul dari daftar tonton Anda ditemukan</item>

@@ -1646,6 +1646,7 @@
     <string name="watchlist_bg_added_to">%s मध्ये जोडले</string>
     <string name="watchlist_bg_add">जोडा</string>
     <string name="watchlist_bg_check_failed">तुमचे सर्च सोर्स तपासता आले नाहीत. पुन्हा प्रयत्न होईल.</string>
+    <string name="watchlist_bg_add_timeout">जोडले गेले याची खात्री करता आली नाही. पुन्हा प्रयत्न करण्यापूर्वी तुमची सेवा तपासा.</string>
     <string name="watchlist_bg_no_service">साइन इन केलेली कोणतीही सेवा हे जोडू शकत नाही.</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="one">तुमच्या वॉचलिस्टमधील %d टायटल सापडले</item>

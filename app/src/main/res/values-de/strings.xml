@@ -1646,6 +1646,7 @@
     <string name="watchlist_bg_added_to">Zu %s hinzugefügt</string>
     <string name="watchlist_bg_add">Hinzufügen</string>
     <string name="watchlist_bg_check_failed">Deine Suchquellen konnten nicht geprüft werden. Neuer Versuch folgt.</string>
+    <string name="watchlist_bg_add_timeout">Ob es hinzugefügt wurde, ist unklar. Sieh vor einem neuen Versuch bei deinem Dienst nach.</string>
     <string name="watchlist_bg_no_service">Kein angemeldeter Dienst kann das hinzufügen.</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="one">%d Titel von deiner Merkliste gefunden</item>

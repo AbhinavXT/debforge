@@ -23,7 +23,7 @@ class WatchlistActionReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                when (val added = checker.add(rowId)) {
+                when (val added = checker.add(rowId, ADD_TIMEOUT_MS)) {
                     is WatchlistChecker.Added.Done -> DownloadNotifications.notifyWatchlistTitle(context, added.notice)
                     is WatchlistChecker.Added.Failed -> DownloadNotifications.notifyWatchlistTitle(context, added.notice)
                     WatchlistChecker.Added.Gone -> DownloadNotifications.cancelWatchlistTitle(context, rowId)
@@ -37,6 +37,8 @@ class WatchlistActionReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        /** Under the time a broadcast may take, with room to post the result. */
+        private const val ADD_TIMEOUT_MS = 8_000L
         const val ACTION_ADD = "com.abhinavxt.debforge.action.WATCHLIST_ADD"
         const val EXTRA_ROW_ID = "com.abhinavxt.debforge.extra.WATCHLIST_ID"
     }

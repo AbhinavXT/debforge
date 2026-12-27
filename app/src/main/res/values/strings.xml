@@ -1648,6 +1648,7 @@
     <string name="watchlist_bg_added_to">Added to %s</string>
     <string name="watchlist_bg_add">Add</string>
     <string name="watchlist_bg_check_failed">Couldn\'t check your search sources. Will try again.</string>
+    <string name="watchlist_bg_add_timeout">Couldn\'t confirm it was added. Check your service before trying again.</string>
     <string name="watchlist_bg_no_service">No signed-in service can add this.</string>
     <plurals name="watchlist_bg_found_many">
         <item quantity="one">%d title from your watchlist found</item>

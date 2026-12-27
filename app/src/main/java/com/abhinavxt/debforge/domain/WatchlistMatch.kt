@@ -1,5 +1,8 @@
 package com.abhinavxt.debforge.domain
 
+import java.text.Normalizer
+import java.util.Locale
+
 /**
  * Which search result, if any, is the watchlist title the user is waiting for: a movie, or a
  * season of a show as a whole pack (single episodes are what following a show is for).
@@ -26,6 +29,10 @@ object WatchlistMatch {
 
     private val LEADING_TAGS = Regex("""^(?:\s*[\[(][^\])]*[\])]\s*)+""")
     private val TRAILING_YEAR = Regex("""[\s._\-(\[]+((?:19|20)\d{2})[\s._\-)\]]*$""")
+    private val TRAILING_COMPLETE = Regex("""(?i)[\s._\-\[(]+(?:the[\s._]+)?complete[\s._\-\[(]*$""")
+    private val EXTRAS = Regex("""(?i)(?<!\p{L})(extras?|featurettes?|bonus|behind[\s._-]the[\s._-]scenes|deleted[\s._-]scenes)(?!\p{L})""")
+    private val ACCENTS = Regex("[\\u0300-\\u036f]")
+    private val SEPARATORS = Regex("[^\\p{L}\\p{M}\\p{N}]+")
     private val COMPLETE = Regex("""(?i)[\s._\-\[(]+(?:the[\s._]+)?complete(?![\p{L}\p{N}])""")
 
     /** The results that are this title in an acceptable quality and size, whether or not they can be had. */
@@ -72,7 +79,14 @@ object WatchlistMatch {
         SearchQuality.UHD -> 4
     }
 
-    private fun normalize(s: String): String = ReleaseInfo.normalize(s.replace("'", "").replace("’", ""))
+    // Only the Latin-style accents are dropped. Other marks stay part of the word: in Indic scripts
+    // they are the vowels, which [ReleaseInfo.normalize] would lose.
+    private fun normalize(s: String): String =
+        Normalizer.normalize(s, Normalizer.Form.NFD).replace(ACCENTS, "")
+            .lowercase(Locale.ROOT)
+            .replace("'", "").replace("’", "").replace("&", " and ")
+            .replace(SEPARATORS, " ")
+            .trim()
 
     private fun isMovie(wanted: Wanted, names: Set<String>, title: String): Boolean {
         val info = parse(title)
@@ -80,9 +94,9 @@ object WatchlistMatch {
         val year = info.year ?: return false
         val wantedYear = wanted.year ?: return false
         if (year !in wantedYear - 1..wantedYear + 1) return false
-        // The text before the year too: the parser cuts titles at words like "Web" ("Madame Web").
+        // All the text before the year: the parser's own title stops at words like "Web" ("Madame Web").
         val beforeYear = title.replace(LEADING_TAGS, "").substringBeforeLast(year.toString()).trimEnd(' ', '.', '_', '-', '(', '[')
-        return normalize(info.title) in names || normalize(beforeYear) in names
+        return normalize(beforeYear) in names
     }
 
     private fun isPack(wanted: Wanted, names: Set<String>, title: String): Boolean {
@@ -93,7 +107,10 @@ object WatchlistMatch {
             season != null -> if (season == wanted.season) SearchResults.SEASON_PACK.find(name) else null
             else -> COMPLETE.find(name)
         } ?: return false
+        if (EXTRAS.containsMatchIn(name.substring(marker.range.last + 1))) return false
         var before = name.substring(0, marker.range.first)
+        // "Show.Complete.Season.1".
+        if (normalize(before) !in names) before = before.replace(TRAILING_COMPLETE, "")
         val year = TRAILING_YEAR.find(before)
         if (year != null) {
             val y = year.groupValues[1].toInt()
