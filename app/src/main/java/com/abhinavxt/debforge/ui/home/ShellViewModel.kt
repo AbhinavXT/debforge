@@ -53,9 +53,19 @@ object NowPlayingRequest {
 
     /** "Search now" on a movie or show: the Search tab takes it, runs it and clears it. */
     val searchFor = MutableStateFlow<SearchFor?>(null)
+
+    /** "Browse movies & TV": HomeScreen switches to the Search tab, which drops its search and clears this. */
+    val searchBrowse = MutableStateFlow(false)
 }
 
-data class SearchFor(val query: String, val kind: com.abhinavxt.debforge.domain.SearchKind)
+data class SearchFor(
+    val query: String,
+    val kind: com.abhinavxt.debforge.domain.SearchKind,
+    /** A picked movie or show: searched as that title, [query] and [kind] aside. */
+    val title: com.abhinavxt.debforge.data.metadata.TmdbTitle? = null,
+    /** [title]'s IMDb id where already known. */
+    val imdb: String? = null
+)
 
 /** The outcome of "Watch video" in the audio player. */
 sealed interface WatchEvent {

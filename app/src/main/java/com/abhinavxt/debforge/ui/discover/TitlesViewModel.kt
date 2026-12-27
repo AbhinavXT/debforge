@@ -124,6 +124,7 @@ class TitlesViewModel internal constructor(
 
     private val _selected = MutableStateFlow<TmdbTitle?>(null)
     /** The title whose sheet is open. */
+    @Deprecated("M45 T2")
     val selected: StateFlow<TmdbTitle?> = _selected.asStateFlow()
 
     /** Titles being put on or taken off the watchlist: further taps wait. */
@@ -132,12 +133,20 @@ class TitlesViewModel internal constructor(
 
     /** A "Search now" ready to run; the pane takes it. */
     private val _searchNow = MutableStateFlow<Pair<String, MediaKind>?>(null)
+    @Deprecated("M45 T2")
     val searchNow: StateFlow<Pair<String, MediaKind>?> = _searchNow.asStateFlow()
     private var searchNowJob: Job? = null
 
+    @Deprecated("M45 T2")
     val follow: StateFlow<ShowFollow?> = _selected
         .flatMapLatest { t -> if (t?.kind == MediaKind.SHOW) follows.offer(t) else flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** First visible card of each row (by [TmdbList] name, or the screen's own key), kept across tab switches. */
+    val rowScroll: MutableMap<String, Int> = mutableMapOf()
+
+    /** The card last opened, so D-pad focus can return to it. */
+    var lastOpenedKey: String? = null
 
     private var rowsJob = mutableListOf<Job>()
     private var searchJob: Job? = null
@@ -196,6 +205,7 @@ class TitlesViewModel internal constructor(
         if (!row(list).loading) load(list)
     }
 
+    @Deprecated("M45 T2")
     fun onQuery(query: String) {
         _state.update { it.copy(query = query, results = TitleRow(loading = query.isNotBlank())) }
         search(debounce = true)
@@ -220,27 +230,32 @@ class TitlesViewModel internal constructor(
         }
     }
 
+    @Deprecated("M45 T2")
     fun onResultShown(index: Int) {
         val r = _state.value.results
         if (r.loading || r.error != null || !r.hasMore || index < r.items.size - TitleRow.PREFETCH) return
         search(debounce = false)
     }
 
+    @Deprecated("M45 T2")
     fun retrySearch() = search(debounce = false)
 
     /** Opens the sheet. A watchlist card carries no overview: the loaded lists' copy of it does. */
+    @Deprecated("M45 T2")
     fun open(title: TmdbTitle) {
         val s = _state.value
         _selected.value = if (title.overview != null) title else
             (s.rows.values.flatMap { it.items } + s.results.items).firstOrNull { it.key == title.key } ?: title
     }
 
+    @Deprecated("M45 T2")
     fun closeSheet() {
         searchNowJob?.cancel()
         _selected.value = null
     }
 
     /** Releases are named in English: searches for [title] by that name, then closes the sheet. */
+    @Deprecated("M45 T2")
     fun onSearchNow(title: TmdbTitle) {
         if (searchNowJob?.isActive == true) return
         searchNowJob = viewModelScope.launch {
@@ -251,6 +266,7 @@ class TitlesViewModel internal constructor(
         }
     }
 
+    @Deprecated("M45 T2")
     fun searchNowTaken() { _searchNow.value = null }
 
     fun toggleWanted(title: TmdbTitle) {
@@ -265,6 +281,7 @@ class TitlesViewModel internal constructor(
         }
     }
 
+    @Deprecated("M45 T2")
     fun toggleFollow(offer: ShowFollow) { viewModelScope.launch { follows.toggle(offer) } }
 
     private companion object {

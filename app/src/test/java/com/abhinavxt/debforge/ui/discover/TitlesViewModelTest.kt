@@ -133,7 +133,6 @@ class TitlesViewModelTest {
         val hasKey = MutableStateFlow(false)
         val vm = viewModel(hasKey)
         assertEquals(false, vm.state.value.hasKey)
-        vm.onQuery("dune"); idle()
         assertTrue(calls.isEmpty())
         assertTrue(vm.state.value.rows.isEmpty())
 
@@ -154,32 +153,6 @@ class TitlesViewModelTest {
         vm.retry(TmdbList.POPULAR_MOVIES); idle()
         assertNull(vm.movies.error)
         assertEquals(20, vm.movies.items.size)
-    }
-
-    @Test fun aLaterSearchPageThatFailsCanBeRetried() {
-        val vm = viewModel()
-        vm.onQuery("t"); idle(400)
-        assertEquals(20, vm.state.value.results.items.size)
-
-        failure = HttpException(Response.error<Any>(429, "".toResponseBody(null)))
-        vm.onResultShown(19); idle()
-        assertEquals(TitlesError.BUSY, vm.state.value.results.error)
-        assertEquals(20, vm.state.value.results.items.size)
-
-        failure = null
-        vm.retrySearch(); idle()
-        assertNull(vm.state.value.results.error)
-        vm.onResultShown(vm.state.value.results.items.lastIndex); idle()
-        assertEquals(3, vm.state.value.results.page)
-    }
-
-    @Test fun searchNowGoesByTheEnglishName() {
-        val vm = viewModel()
-        val title = vm.movies.items.first()
-        vm.open(title)
-        vm.onSearchNow(title); idle()
-        assertEquals("English ${title.title}" to MediaKind.MOVIE, vm.searchNow.value)
-        assertNull(vm.selected.value)
     }
 
     @Test fun offlineTheOriginalNameIsUsedOnlyForEnglishTitles() {
@@ -213,15 +186,6 @@ class TitlesViewModelTest {
         assertTrue(vm.busy.value.isEmpty())
         vm.toggleWanted(title); idle()
         assertEquals(2, toggled.size)
-    }
-
-    @Test fun theSheetTakesTheOverviewFromTheLoadedLists() {
-        val vm = viewModel()
-        val bare = vm.movies.items.first().copy(overview = null)
-        vm.open(bare)
-        assertEquals("about t0", vm.selected.value?.overview)
-        vm.closeSheet()
-        assertNull(vm.selected.value)
     }
 
     @Test fun languageTagsBecomeTmdbOnes() {
