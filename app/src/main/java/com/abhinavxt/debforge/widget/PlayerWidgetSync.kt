@@ -9,6 +9,7 @@ import coil.request.SuccessResult
 import coil.transform.RoundedCornersTransformation
 import android.net.Uri
 import com.abhinavxt.debforge.data.playback.AudioQueueStore
+import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.profile.ProfileAccess
 import com.abhinavxt.debforge.player.AudioPlayer
 import com.abhinavxt.debforge.player.AudioTrack
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -37,7 +39,8 @@ class PlayerWidgetSync @Inject constructor(
     @ApplicationContext private val context: Context,
     private val audio: AudioPlayer,
     private val queueStore: AudioQueueStore,
-    private val access: ProfileAccess
+    private val access: ProfileAccess,
+    private val settings: SettingsStore
 ) {
     /** Android refused to start playback from the background: Play opens the app until something plays. */
     private val startBlocked = MutableStateFlow(false)
@@ -53,6 +56,8 @@ class PlayerWidgetSync @Inject constructor(
         }
         // Locked until the profile is passed; redrawn as that changes.
         scope.launch { access.state.map { it.passed }.distinctUntilChanged().drop(1).collect { refresh() } }
+        // Nothing of the queue while app lock is on; redrawn as that goes on or off.
+        scope.launch { settings.appLockFlow.distinctUntilChanged().drop(1).collect { refresh() } }
         // The widget shows the saved queue while no player is alive: redraw once clearing has erased it.
         scope.launch { audio.queueForgotten.collect { refresh() } }
     }
@@ -68,7 +73,7 @@ class PlayerWidgetSync @Inject constructor(
     /** Renders the current state now (text first, artwork once it has loaded). */
     suspend fun refresh() {
         if (PlayerWidgetRenderer.widgetIds(context).isEmpty()) return
-        if (!access.passed()) {
+        if (hidden()) {
             art = null
             runCatching { PlayerWidgetRenderer.push(context, LOCKED_PLAYER_STATE) }
             return
@@ -77,15 +82,22 @@ class PlayerWidgetSync @Inject constructor(
         val a = audio.state.value
         val track = a.track
         val cached = track?.let { t -> art?.takeIf { it.first == "${t.id}:${t.artworkVersion}" }?.second }
-        runCatching { PlayerWidgetRenderer.push(context, stateOf(a, cached, audio.isActive && !startBlocked.value)) }
+        show(stateOf(a, cached, audio.isActive && !startBlocked.value))
         if (track == null) { art = null; return }
         if (cached != null) return
         val bmp = loadArt(track) ?: return
         art = "${track.id}:${track.artworkVersion}" to bmp
         val now = audio.state.value
         if (now.track?.id == track.id) {
-            runCatching { PlayerWidgetRenderer.push(context, stateOf(now, bmp, audio.isActive && !startBlocked.value)) }
+            show(stateOf(now, bmp, audio.isActive && !startBlocked.value))
         }
+    }
+
+    private suspend fun hidden() = settings.appLockFlow.first() || !access.passed()
+
+    /** Looks at the locks again right before drawing: loading takes long enough for one to go on. */
+    private suspend fun show(state: PlayerWidgetState) {
+        runCatching { PlayerWidgetRenderer.push(context, playerState(settings.appLockFlow.first(), access.passed(), state)) }
     }
 
     /**
@@ -100,7 +112,7 @@ class PlayerWidgetSync @Inject constructor(
         val saved = tracks.getOrNull(at)
         if (saved == null) {
             art = null
-            runCatching { PlayerWidgetRenderer.push(context, stateOf(com.abhinavxt.debforge.player.AudioState(), null, live = false)) }
+            show(stateOf(com.abhinavxt.debforge.player.AudioState(), null, live = false))
             return
         }
         val repeatAll = snap?.queue?.repeat == com.abhinavxt.debforge.player.AudioRepeat.ALL
@@ -109,11 +121,11 @@ class PlayerWidgetSync @Inject constructor(
             saved.title, saved.artist, isPlaying = false, hasPrevious = true,
             hasNext = repeatAll || at < tracks.lastIndex, art = bmp, live = true, empty = false
         )
-        runCatching { PlayerWidgetRenderer.push(context, state(cached)) }
+        show(state(cached))
         if (cached != null || saved.artworkUrl == null) return
         val bmp = loadArt(AudioTrack(saved.id, Uri.EMPTY, saved.title, saved.artist, null, saved.artworkUrl)) ?: return
         art = saved.id to bmp
-        if (!audio.isActive) runCatching { PlayerWidgetRenderer.push(context, state(bmp)) }
+        if (!audio.isActive) show(state(bmp))
     }
 
     private suspend fun loadArt(track: AudioTrack): Bitmap? {

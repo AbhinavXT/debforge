@@ -26,7 +26,7 @@ data class PlayerWidgetState(
     val art: Bitmap?,
     val live: Boolean,
     val empty: Boolean,
-    /** The active profile was not passed: nothing of the queue is shown, and Play goes through the app. */
+    /** App lock is on, or the active profile was not passed: nothing of the queue is shown, and Play goes through the app. */
     val locked: Boolean = false
 )
 
@@ -38,6 +38,9 @@ fun stateOf(audio: AudioState, art: Bitmap?, live: Boolean): PlayerWidgetState {
 }
 
 val LOCKED_PLAYER_STATE = PlayerWidgetState("", null, false, false, false, null, live = false, empty = false, locked = true)
+
+/** [shown], unless app lock is on or the active profile was not [passed]. */
+fun playerState(appLock: Boolean, passed: Boolean, shown: PlayerWidgetState) = if (appLock || !passed) LOCKED_PLAYER_STATE else shown
 
 /** Previous restarts the track when it cannot go back, so it only needs a player to talk to. */
 fun showPrevious(s: PlayerWidgetState) = !s.empty && s.live

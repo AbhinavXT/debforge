@@ -30,25 +30,27 @@ object WidgetRenderer {
             .getAppWidgetIds(ComponentName(context, DownloadsWidget::class.java))
 
     /** Updates every placed widget. Cheap no-op when none is placed. */
-    fun push(context: Context, summary: QueueSummary) {
+    fun push(context: Context, summary: QueueSummary, appLock: Boolean) {
         val ids = widgetIds(context)
         if (ids.isEmpty()) return
-        AppWidgetManager.getInstance(context).updateAppWidget(ids, render(context, summary))
+        AppWidgetManager.getInstance(context).updateAppWidget(ids, render(context, summary, appLock))
     }
 
-    fun render(context: Context, s: QueueSummary): RemoteViews {
+    /** With [appLock] on, counts and progress only: no file name. */
+    fun render(context: Context, s: QueueSummary, appLock: Boolean): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_downloads)
         val res = context.resources
 
         v.setTextViewText(R.id.widget_counts, countsLine(context, s))
 
         val current = s.current
+        val name = shownName(s, appLock)
+        v.setViewVisibility(R.id.widget_name, if (current != null && name == null) View.GONE else View.VISIBLE)
+        v.setTextViewText(R.id.widget_name, name ?: if (current == null) context.getString(R.string.widget_idle) else "")
         if (current == null) {
-            v.setTextViewText(R.id.widget_name, context.getString(R.string.widget_idle))
             v.setTextViewText(R.id.widget_detail, context.getString(R.string.widget_idle_hint))
             v.setViewVisibility(R.id.widget_progress, View.GONE)
         } else {
-            v.setTextViewText(R.id.widget_name, current.name)
             val percent = s.currentPercent
             v.setViewVisibility(R.id.widget_progress, View.VISIBLE)
             v.setProgressBar(R.id.widget_progress, 100, percent ?: 0, percent == null)
@@ -85,6 +87,9 @@ object WidgetRenderer {
         v.setOnClickPendingIntent(R.id.widget_root, AppActions.pending(context, null))
         return v
     }
+
+    /** The file name the widget may show; null while app lock is on, or with nothing to name. */
+    fun shownName(s: QueueSummary, appLock: Boolean): String? = s.current?.name.takeUnless { appLock }
 
     /** "2 downloading · 3 queued · 1 paused", counts that are 0 left out. */
     fun countsLine(context: Context, s: QueueSummary): String {

@@ -55,6 +55,13 @@ class PlayerWidgetRendererTest {
         assertTrue(showPlay(s) && showPrevious(s) && showNext(s))
     }
 
+    @Test fun appLockOrALockedProfileHidesTheTrack() {
+        val playing = stateOf(AudioState(queue = listOf(track("a")), isPlaying = true), null, live = true)
+        assertEquals(LOCKED_PLAYER_STATE, playerState(appLock = true, passed = true, playing))
+        assertEquals(LOCKED_PLAYER_STATE, playerState(appLock = false, passed = false, playing))
+        assertEquals(playing, playerState(appLock = false, passed = true, playing))
+    }
+
     @Test fun aLockedProfileShowsNothingOfTheQueue() {
         val s = LOCKED_PLAYER_STATE
         assertTrue(showPlay(s))

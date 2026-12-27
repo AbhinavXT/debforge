@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import com.abhinavxt.debforge.data.local.DownloadDao
+import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.domain.QueueSummary
 import com.abhinavxt.debforge.download.DownloadController
 import dagger.hilt.android.AndroidEntryPoint
@@ -25,6 +26,7 @@ class DownloadsWidget : AppWidgetProvider() {
 
     @Inject lateinit var downloadDao: DownloadDao
     @Inject lateinit var controller: DownloadController
+    @Inject lateinit var settings: SettingsStore
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent) // Hilt injects here; also dispatches onUpdate
@@ -42,7 +44,7 @@ class DownloadsWidget : AppWidgetProvider() {
 
     private suspend fun refresh(context: Context) {
         val rows = downloadDao.observeAll().first().map { it.toQueueRow() }
-        WidgetRenderer.push(context, QueueSummary.of(rows))
+        WidgetRenderer.push(context, QueueSummary.of(rows), settings.appLockFlow.first())
     }
 
     /** Keeps the process alive until [block] finishes (goAsync allows ~10 s). */
