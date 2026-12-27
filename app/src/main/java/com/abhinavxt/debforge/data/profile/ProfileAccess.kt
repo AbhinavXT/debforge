@@ -13,19 +13,22 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Whether surfaces outside the app's screens (car, widget, tile, media keys) may show or resume the
- * active profile's things: it has no lock, it is the default one, or it was passed since the start.
+ * Whether a profile's content may be shown or resumed: the one rule for the picker's gate, the app's
+ * screens and everything outside them (car, widgets, tile, media keys). It has no lock, or it was passed
+ * since the start, or it is the default one with a lock that cannot be asked for (the screen lock is
+ * gone): nothing can remove that profile, so it stays the way back in.
  */
-fun profilePassed(id: Long, locked: Boolean, unlocked: Set<Long>): Boolean =
-    !locked || id == DEFAULT_PROFILE_ID || id in unlocked
+fun profilePassed(id: Long, locked: Boolean, hasPin: Boolean, unlocked: Set<Long>, screenLock: () -> Boolean): Boolean =
+    !locked || id in unlocked || (id == DEFAULT_PROFILE_ID && !hasPin && !screenLock())
 
 /** The active profile as those surfaces see it. */
 data class ActiveAccess(val id: Long, val locked: Boolean, val passed: Boolean)
 
 /** A missing profile counts as locked. */
-internal fun activeAccess(profiles: List<Profile>, id: Long, unlocked: Set<Long>): ActiveAccess {
-    val locked = profiles.firstOrNull { it.id == id }?.locked ?: true
-    return ActiveAccess(id, locked, profilePassed(id, locked, unlocked))
+internal fun activeAccess(profiles: List<Profile>, id: Long, unlocked: Set<Long>, screenLock: () -> Boolean): ActiveAccess {
+    val profile = profiles.firstOrNull { it.id == id }
+    val locked = profile?.locked ?: true
+    return ActiveAccess(id, locked, profilePassed(id, locked, profile?.hasPin == true, unlocked, screenLock))
 }
 
 @Singleton
@@ -42,7 +45,7 @@ class ProfileAccess @Inject constructor(
     /** Changes when the active profile does, or is locked, unlocked or passed. */
     val state: Flow<ActiveAccess> = combine(repository.profiles, active.id, repository.unlockedIds) { all, _, _ ->
         // Read now, not as combined: a switch marks the new profile passed before making it active.
-        activeAccess(all, active.current, repository.unlockedIds.value)
+        activeAccess(all, active.current, repository.unlockedIds.value, ::screenLock)
     }.distinctUntilChanged()
 
     /** Keeps the mirror up to date for the life of [scope]. */
@@ -57,17 +60,17 @@ class ProfileAccess @Inject constructor(
         }
     }
 
-    /** See [profilePassed]. */
-    suspend fun passed(): Boolean {
-        val id = active.current
-        return profilePassed(id, repository.get(id)?.locked ?: true, repository.unlockedIds.value)
-    }
+    /** [profilePassed] for the active profile. */
+    suspend fun passed(): Boolean = repository.isUnlockedThisSession(active.current)
 
     /** The active profile has a lock, passed or not. */
     fun lockedNow(): Boolean = active.current.toString() in lockedIds
 
-    /** As [ProfileRepository.isUnlockedThisSession] for the active profile, the default one included, without waiting. */
-    fun unlockedNow(): Boolean = !lockedNow() || active.current in repository.unlockedIds.value
+    /** [passed] without waiting, from the mirror. The default profile never has a PIN, and only it asks for one here. */
+    fun passedNow(): Boolean =
+        profilePassed(active.current, lockedNow(), hasPin = false, repository.unlockedIds.value, ::screenLock)
+
+    private fun screenLock() = !repository.lockNeedsPin()
 
     private fun readMirror(): Set<String> {
         val policy = StrictMode.allowThreadDiskReads()

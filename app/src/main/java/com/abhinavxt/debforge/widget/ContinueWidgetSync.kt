@@ -106,7 +106,7 @@ class ContinueWidgetSync @Inject constructor(
 
     private fun profileLocked(): Flow<Boolean> = combine(profiles.profiles, active.id, profiles.unlockedIds) { all, _, _ ->
         // Read now, not as combined: a switch marks the new profile passed before making it active.
-        activeLocked(all, active.current, profiles.unlockedIds.value)
+        activeLocked(all, active.current, profiles.unlockedIds.value) { !profiles.lockNeedsPin() }
     }.distinctUntilChanged()
 
     private suspend fun push(state: ContinueState) {

@@ -99,8 +99,8 @@ class ContinueWidgetProfileLockTest {
 
     @org.junit.Test fun hiddenOnlyWhileTheActiveProfileIsLockedAndNotPassed() {
         val profiles = listOf(profile(1, false), profile(2, true))
-        org.junit.Assert.assertTrue(activeLocked(profiles, 2, emptySet()))
-        org.junit.Assert.assertFalse(activeLocked(profiles, 2, setOf(2)))
-        org.junit.Assert.assertFalse(activeLocked(profiles, 1, emptySet()))
+        org.junit.Assert.assertTrue(activeLocked(profiles, 2, emptySet()) { true })
+        org.junit.Assert.assertFalse(activeLocked(profiles, 2, setOf(2)) { true })
+        org.junit.Assert.assertFalse(activeLocked(profiles, 1, emptySet()) { true })
     }
 }

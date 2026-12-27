@@ -8,16 +8,29 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProfileAccessTest {
-    @Test fun passedMeansNoLockOrTheDefaultOrUnlocked() {
-        assertTrue(profilePassed(2, locked = false, unlocked = emptySet()))
-        assertFalse(profilePassed(2, locked = true, unlocked = setOf(3L)))
-        assertTrue(profilePassed(2, locked = true, unlocked = setOf(2L)))
-        assertTrue(profilePassed(DEFAULT_PROFILE_ID, locked = true, unlocked = emptySet()))
+    private val screenLock = { true }
+    private val noScreenLock = { false }
+
+    @Test fun passedMeansNoLockOrUnlocked() {
+        assertTrue(profilePassed(2, locked = false, hasPin = false, emptySet(), screenLock))
+        assertFalse(profilePassed(2, locked = true, hasPin = false, setOf(3L), screenLock))
+        assertTrue(profilePassed(2, locked = true, hasPin = false, setOf(2L), screenLock))
+    }
+
+    @Test fun aLockedDefaultProfileIsNotPassedWhileItsLockCanBeAskedFor() {
+        assertFalse(profilePassed(DEFAULT_PROFILE_ID, locked = true, hasPin = false, emptySet(), screenLock))
+        assertFalse(profilePassed(DEFAULT_PROFILE_ID, locked = true, hasPin = true, emptySet(), noScreenLock))
+    }
+
+    @Test fun aLockedDefaultProfileIsPassedOnceItsLockCannotBeUsed() {
+        assertTrue(profilePassed(DEFAULT_PROFILE_ID, locked = true, hasPin = false, emptySet(), noScreenLock))
+        // No other profile gets that way out.
+        assertFalse(profilePassed(2, locked = true, hasPin = false, emptySet(), noScreenLock))
     }
 
     @Test fun aMissingProfileCountsAsLocked() {
-        assertEquals(ActiveAccess(2, locked = true, passed = false), activeAccess(listOf(profile(1)), 2, emptySet()))
-        assertEquals(ActiveAccess(2, locked = true, passed = true), activeAccess(listOf(profile(2, locked = true)), 2, setOf(2L)))
+        assertEquals(ActiveAccess(2, locked = true, passed = false), activeAccess(listOf(profile(1)), 2, emptySet(), screenLock))
+        assertEquals(ActiveAccess(2, locked = true, passed = true), activeAccess(listOf(profile(2, locked = true)), 2, setOf(2L), screenLock))
     }
 
     @Test fun recentsKeepsNoPictureOfALockedProfile() {

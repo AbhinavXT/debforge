@@ -143,7 +143,7 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val uri = intent.data ?: run { finish(); return }
         // Brought back after the process died: a locked profile has to be passed again, in MainActivity.
-        if (savedInstanceState != null && !profileAccess.unlockedNow()) {
+        if (savedInstanceState != null && !profileAccess.passedNow()) {
             finish()
             return
         }

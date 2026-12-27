@@ -59,13 +59,13 @@ class ProfileRepository @Inject constructor(
     internal fun left(id: Long) = passed.update { it - id }
 
     /**
-     * Whether [id]'s content may be shown without asking: it has no lock, or it was passed with
-     * [ProfileSwitcher.switchTo]. The active profile can be locked and not passed after a restart, so
+     * Whether [id]'s content may be shown without asking, by [profilePassed]; passing is done with
+     * [ProfileSwitcher.switchTo]. False for a missing profile. The active profile can be locked and not passed after a restart, so
      * check this before showing anything on a cold start, a widget tap, a share or a link.
      */
     suspend fun isUnlockedThisSession(id: Long): Boolean {
         val profile = dao.get(id) ?: return false
-        return !profile.locked || id in passed.value
+        return profilePassed(id, profile.locked, profile.pinHash != null, passed.value) { !lockNeedsPin() }
     }
 
     val profiles: Flow<List<Profile>> = dao.observeAll()

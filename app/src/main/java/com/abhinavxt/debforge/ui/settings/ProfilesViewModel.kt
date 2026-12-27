@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.profile.Profile
+import com.abhinavxt.debforge.data.profile.profilePassed
 import com.abhinavxt.debforge.ui.home.NowPlayingRequest
 import com.abhinavxt.debforge.ui.profile.OpenError
 import com.abhinavxt.debforge.ui.profile.PinEntry
@@ -49,7 +50,7 @@ class ProfilesViewModel @Inject constructor(private val actions: ProfileActions)
 
     val rows: StateFlow<List<ProfileRow>> = combine(actions.profiles, actions.activeId, actions.unlockedIds) { all, active, unlocked ->
         val needsPin = actions.lockNeedsPin()
-        all.map { ProfileRow(it, it.id == active, lockChoice(it, !it.locked || it.id in unlocked, needsPin)) }
+        all.map { ProfileRow(it, it.id == active, lockChoice(it, profilePassed(it.id, it.locked, it.hasPin, unlocked) { !needsPin }, needsPin)) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val opener = ProfileOpener(viewModelScope, actions::switchTo) { NowPlayingRequest.openHome.value = true }

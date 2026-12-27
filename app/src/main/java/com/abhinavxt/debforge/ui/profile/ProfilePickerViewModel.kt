@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
 import com.abhinavxt.debforge.data.profile.Profile
+import com.abhinavxt.debforge.data.profile.profilePassed
 import com.abhinavxt.debforge.ui.home.NowPlayingRequest
 import com.abhinavxt.debforge.ui.settings.SettingsTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -55,7 +56,9 @@ class ProfilePickerViewModel @Inject constructor(
     fun manage(activity: Activity) {
         val all = profiles.value
         val active = all.firstOrNull { it.id == activeId.value }
-        val open = active?.takeIf { !it.locked || it.id in actions.unlockedIds.value }
+        val open = active?.takeIf {
+            profilePassed(it.id, it.locked, it.hasPin, actions.unlockedIds.value) { !actions.lockNeedsPin() }
+        }
         val target = open
             ?: all.filterNot { it.locked }.minByOrNull { if (it.id == DEFAULT_PROFILE_ID) 0 else 1 }
             ?: active ?: return

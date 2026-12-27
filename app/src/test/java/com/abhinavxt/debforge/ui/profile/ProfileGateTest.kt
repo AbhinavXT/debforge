@@ -81,4 +81,10 @@ class ProfileGateTest {
         assertTrue(actsOnApp(Intent(Intent.ACTION_MAIN).putExtra(WatchlistLinks.EXTRA_OPEN_WATCHLIST, true)))
         assertFalse(actsOnApp(Intent(Intent.ACTION_VIEW).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)))
     }
+
+    @Test fun aLockedDefaultProfileIsHeldBackOnlyWhileItsLockCanBeAskedFor() {
+        val locked = listOf(profile(1, locked = true))
+        assertEquals(Gate.PICKER, gateFor(locked, 1, emptySet(), picked = true) { true })
+        assertEquals(Gate.OPEN, gateFor(locked, 1, emptySet(), picked = true) { false })
+    }
 }

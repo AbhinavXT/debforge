@@ -4,6 +4,7 @@ import android.content.Intent
 import com.abhinavxt.debforge.data.profile.ActiveProfile
 import com.abhinavxt.debforge.data.profile.Profile
 import com.abhinavxt.debforge.data.profile.ProfileRepository
+import com.abhinavxt.debforge.data.profile.profilePassed
 import com.abhinavxt.debforge.data.watchlist.WatchlistLinks
 import com.abhinavxt.debforge.di.ApplicationScope
 import com.abhinavxt.debforge.domain.ExpiringQueue
@@ -28,12 +29,17 @@ enum class Gate { LOADING, PICKER, OPEN }
 
 /**
  * The picker stands in front when the active profile has a lock that was not passed, and on a cold start
- * of a device with several profiles until one is [picked]. A profile without a lock, the default one
- * included, is never held back by the first rule.
+ * of a device with several profiles until one is [picked]. What counts as passed is [profilePassed].
  */
-internal fun gateFor(profiles: List<Profile>, activeId: Long, unlocked: Set<Long>, picked: Boolean): Gate {
+internal fun gateFor(
+    profiles: List<Profile>,
+    activeId: Long,
+    unlocked: Set<Long>,
+    picked: Boolean,
+    screenLock: () -> Boolean = { true }
+): Gate {
     val active = profiles.firstOrNull { it.id == activeId } ?: return Gate.LOADING
-    if (active.locked && activeId !in unlocked) return Gate.PICKER
+    if (!profilePassed(activeId, active.locked, active.hasPin, unlocked, screenLock)) return Gate.PICKER
     return if (!picked && profiles.size > 1) Gate.PICKER else Gate.OPEN
 }
 
@@ -62,11 +68,12 @@ class ProfileGate internal constructor(
     profiles: Flow<List<Profile>>,
     activeId: StateFlow<Long>,
     unlockedIds: StateFlow<Set<Long>>,
-    scope: CoroutineScope
+    scope: CoroutineScope,
+    screenLock: () -> Boolean = { true }
 ) {
     @Inject
     constructor(repository: ProfileRepository, active: ActiveProfile, @ApplicationScope scope: CoroutineScope) :
-        this(repository.profiles, active.id, repository.unlockedIds, scope)
+        this(repository.profiles, active.id, repository.unlockedIds, scope, { !repository.lockNeedsPin() })
 
     /** Passed for good: the picker only shows again for a lock. */
     private val picked = MutableStateFlow(false)
@@ -78,7 +85,7 @@ class ProfileGate internal constructor(
 
     val state: StateFlow<Gate> = combine(profiles, activeId, unlockedIds, picked) { all, _, _, _ ->
         // Read now, not as combined: a switch marks the new profile passed before making it active.
-        gateFor(all, activeId.value, unlockedIds.value, picked.value)
+        gateFor(all, activeId.value, unlockedIds.value, picked.value, screenLock)
             // A device that started with one profile gets no picker when a second one is added.
             .also { if (it == Gate.OPEN) picked.value = true }
     }.stateIn(scope, SharingStarted.Eagerly, Gate.LOADING)

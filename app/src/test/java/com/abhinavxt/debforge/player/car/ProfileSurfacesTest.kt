@@ -9,7 +9,9 @@ import com.abhinavxt.debforge.data.playback.SavedPosition
 import com.abhinavxt.debforge.data.playback.SavedTrack
 import com.abhinavxt.debforge.data.playback.Snapshot
 import com.abhinavxt.debforge.data.profile.ActiveProfile
+import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
 import com.abhinavxt.debforge.data.profile.ProfileAccess
+import com.abhinavxt.debforge.data.profile.ProfileDao
 import com.abhinavxt.debforge.data.profile.ProfileRepository
 import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.ProviderId
@@ -21,6 +23,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,6 +50,7 @@ class ProfileSurfacesTest {
     @Inject lateinit var profiles: ProfileRepository
     @Inject lateinit var active: ActiveProfile
     @Inject lateinit var access: ProfileAccess
+    @Inject lateinit var dao: ProfileDao
 
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
 
@@ -127,6 +131,34 @@ class ProfileSurfacesTest {
 
         profiles.unlocked(kid)
         assertTrue(access.passed())
+        assertTrue(audio.restore())
+    }
+
+    /** The default profile with a screen lock that has since gone, or (for [screenLock]) is still there. */
+    private suspend fun lockedDefault(screenLock: Boolean) {
+        profiles.profiles.first()
+        dao.setLock(DEFAULT_PROFILE_ID, true, null, null)
+        org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowBiometricManager>(
+            app.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
+        ).setCanAuthenticate(screenLock)
+    }
+
+    @Test fun aLockedDefaultProfileIsNotExemptWhileTheScreenLockIsThere() = onMain {
+        savedQueue()
+        download()
+        lockedDefault(screenLock = true)
+        assertFalse(access.passed())
+        assertEquals(listOf("music", "playlists", "podcasts"), ids("root"))
+        assertFalse(audio.playFromMediaKey(WidgetAction.TOGGLE))
+        assertFalse(audio.playFromWidget(WidgetAction.TOGGLE))
+        assertFalse(audio.restore())
+    }
+
+    @Test fun aLockedDefaultProfileIsExemptOnceTheScreenLockIsGone() = onMain {
+        savedQueue()
+        lockedDefault(screenLock = false)
+        assertTrue(access.passed())
+        assertEquals(listOf("continue", "music", "playlists", "podcasts"), ids("root"))
         assertTrue(audio.restore())
     }
 
