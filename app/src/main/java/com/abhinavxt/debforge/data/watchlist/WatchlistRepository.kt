@@ -1,0 +1,96 @@
+package com.abhinavxt.debforge.data.watchlist
+
+import android.content.Context
+import com.abhinavxt.debforge.data.follow.FollowStore
+import com.abhinavxt.debforge.data.metadata.TmdbApi
+import com.abhinavxt.debforge.data.metadata.TmdbTitle
+import com.abhinavxt.debforge.domain.MediaKind
+import com.abhinavxt.debforge.download.follow.FollowJobService
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class WatchlistRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val dao: WatchlistDao,
+    private val api: TmdbApi,
+    private val follows: FollowStore
+) {
+    private val lock = Mutex()
+
+    fun observe(profileId: Long): Flow<List<WatchlistEntity>> = dao.observe(profileId)
+
+    fun isWanted(profileId: Long, kind: MediaKind, tmdbId: Long): Flow<Boolean> = dao.observeExists(profileId, kind, tmdbId)
+
+    /** Adds [title] to the profile's watchlist, or takes it off. True when it is on the list afterwards. */
+    suspend fun toggle(profileId: Long, title: TmdbTitle): Boolean {
+        val added = lock.withLock {
+            val existing = dao.find(profileId, title.kind, title.tmdbId)
+            if (existing != null) {
+                dao.delete(existing.id)
+                false
+            } else {
+                dao.insertIfAbsent(row(profileId, title))
+                true
+            }
+        }
+        syncJob()
+        return added
+    }
+
+    suspend fun remove(id: Long) {
+        dao.delete(id)
+        syncJob()
+    }
+
+    // A failed lookup still adds the title: matching then goes by name and year.
+    private suspend fun row(profileId: Long, title: TmdbTitle): WatchlistEntity {
+        val show = title.kind == MediaKind.SHOW
+        var imdbId: String? = null
+        var releaseDate = title.releaseDate
+        var originalTitle = title.originalTitle
+        if (show) {
+            attempt { api.tvDetails(title.tmdbId) }?.let {
+                releaseDate = it.firstAirDate?.takeIf(String::isNotBlank) ?: releaseDate
+                originalTitle = it.originalName ?: originalTitle
+            }
+            imdbId = attempt { api.tvExternalIds(title.tmdbId) }?.imdbId
+        } else {
+            attempt { api.movieDetails(title.tmdbId) }?.let {
+                releaseDate = it.releaseDate?.takeIf(String::isNotBlank) ?: releaseDate
+                originalTitle = it.originalTitle ?: originalTitle
+                imdbId = it.imdbId
+            }
+        }
+        return WatchlistEntity(
+            profileId = profileId,
+            tmdbId = title.tmdbId,
+            kind = title.kind,
+            title = title.title,
+            originalTitle = originalTitle,
+            year = releaseDate?.take(4)?.toIntOrNull() ?: title.year,
+            releaseDate = releaseDate,
+            posterPath = title.posterPath,
+            imdbId = imdbId?.takeIf { it.startsWith("tt") },
+            targetSeason = if (show) 1 else null,
+            addedAt = System.currentTimeMillis()
+        )
+    }
+
+    private suspend fun <T> attempt(call: suspend () -> T): T? = try {
+        call()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    private suspend fun syncJob() {
+        FollowJobService.sync(context, follows.all().isNotEmpty())
+    }
+}

@@ -3,7 +3,9 @@ package com.abhinavxt.debforge.data.backup
 import com.abhinavxt.debforge.BuildConfig
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.prefs.TokenStore
+import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
 import com.abhinavxt.debforge.data.provider.OAuthCredentials
+import com.abhinavxt.debforge.data.watchlist.WatchlistBackup
 import com.abhinavxt.debforge.domain.ProviderId
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Moshi
@@ -19,7 +21,7 @@ import javax.inject.Singleton
  *     {"app":"DebForge","format":1,"created":"…","version":"1.1.2",
  *      "settings":{"wifi_only":true,…},
  *      "follows":[{"provider":"TORBOX","showKey":"show:the bear",…}],
- *      "audioLists":{…},"history":{…},"bookmarks":{…},"searches":{…},   <- optional sections, each "v":1
+ *      "audioLists":{…},"history":{…},"bookmarks":{…},"searches":{…},"watchlist":{…},   <- optional sections, each "v":1
  *      "secrets":{"kdf":"PBKDF2WithHmacSHA256","iterations":310000,
  *                 "salt":"…","iv":"…","data":"…"}}      <- only if opted in
  *
@@ -42,6 +44,7 @@ class BackupManager @Inject constructor(
     private val openSubtitles: com.abhinavxt.debforge.data.subtitles.OpenSubtitlesRepository,
     private val searchSources: com.abhinavxt.debforge.data.search.SearchSourceStore,
     private val trakt: com.abhinavxt.debforge.data.trakt.TraktStore,
+    private val watchlist: com.abhinavxt.debforge.data.watchlist.WatchlistDao,
     moshi: Moshi
 ) {
     private val mapAdapter: JsonAdapter<Map<String, Any?>> = moshi.adapter<Map<String, Any?>>(
@@ -67,6 +70,7 @@ class BackupManager @Inject constructor(
             SearchesBackup.toJson(SearchesBackup.Model(searchStore.all(), youtubeSearchStore.all()))
         }.getOrNull()?.let { root["searches"] = it }
         runCatching { SubscriptionsBackup.toJson(subscriptions.all()) }.getOrNull()?.let { root["subscriptions"] = it }
+        runCatching { WatchlistBackup.toJson(watchlist.all(DEFAULT_PROFILE_ID)) }.getOrNull()?.let { root["watchlist"] = it }
         if (password != null) {
             val secrets = linkedMapOf<String, Any?>(
                 "active" to tokens.activeProvider()?.name,
@@ -138,7 +142,9 @@ class BackupManager @Inject constructor(
         val historyAdded: Int = 0,
         val searchesAdded: Int = 0,
         /** Channels and podcasts newly followed from the file. */
-        val subscriptionsAdded: Int = 0
+        val subscriptionsAdded: Int = 0,
+        /** Movies and shows newly on the watchlist from the file. */
+        val watchlistAdded: Int = 0
     )
 
     /**
@@ -193,7 +199,8 @@ class BackupManager @Inject constructor(
         }
         return Result(
             outcome.applied, services, outcome.skippedFolder, m.followsAdded, follows.all().isNotEmpty(),
-            m.lists?.favouritesAdded ?: 0, m.lists?.playlistsAdded ?: 0, m.historyAdded, m.searchesAdded, m.subscriptionsAdded
+            m.lists?.favouritesAdded ?: 0, m.lists?.playlistsAdded ?: 0, m.historyAdded, m.searchesAdded, m.subscriptionsAdded,
+            m.watchlistAdded
         )
     }
 
@@ -202,7 +209,8 @@ class BackupManager @Inject constructor(
         val lists: AudioListsBackup.Merged?,
         val historyAdded: Int,
         val searchesAdded: Int,
-        val subscriptionsAdded: Int
+        val subscriptionsAdded: Int,
+        val watchlistAdded: Int
     )
 
     /** Merges everything except settings and sign-ins. Each section on its own; merge only, never delete. */
@@ -221,7 +229,10 @@ class BackupManager @Inject constructor(
             val fresh = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(root["subscriptions"]), existing, System.currentTimeMillis())
             fresh.count { subscriptions.insert(it) > 0 }
         }.getOrDefault(0)
-        return Sections(followsAdded, lists, historyAdded, searchesAdded, subscriptionsAdded)
+        val watchlistAdded = runCatching {
+            WatchlistBackup.fromJson(root["watchlist"], DEFAULT_PROFILE_ID).count { watchlist.insertIfAbsent(it) > 0 }
+        }.getOrDefault(0)
+        return Sections(followsAdded, lists, historyAdded, searchesAdded, subscriptionsAdded, watchlistAdded)
     }
 
     data class FolderMerge(
@@ -251,7 +262,7 @@ class BackupManager @Inject constructor(
             val m = mergeSections(root, byName = true, skipHistory = paused)
             positions += m.historyAdded
             playlists += m.lists?.playlistsChanged ?: 0
-            other += (m.lists?.favouritesAdded ?: 0) + m.followsAdded + m.searchesAdded + m.subscriptionsAdded
+            other += (m.lists?.favouritesAdded ?: 0) + m.followsAdded + m.searchesAdded + m.subscriptionsAdded + m.watchlistAdded
         }
         return FolderMerge(files.size, skipped, positions, playlists, other, follows.all().isNotEmpty())
     }

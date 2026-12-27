@@ -40,9 +40,10 @@ class Converters {
         com.abhinavxt.debforge.data.subscriptions.SubscriptionEntity::class,
         com.abhinavxt.debforge.data.subscriptions.FeedItemEntity::class,
         com.abhinavxt.debforge.data.sponsor.SponsorSegmentEntity::class,
-        com.abhinavxt.debforge.data.bookmarks.BookmarkEntity::class
+        com.abhinavxt.debforge.data.bookmarks.BookmarkEntity::class,
+        com.abhinavxt.debforge.data.watchlist.WatchlistEntity::class
     ],
-    version = 22,
+    version = 23,
     // Schemas land in app/schemas (commit them): DatabaseMigrationTest checks
     // every migration against them. v1–v7 were rebuilt from the migrations.
     exportSchema = true
@@ -59,13 +60,14 @@ abstract class DebForgeDatabase : RoomDatabase() {
     abstract fun subscriptionDao(): com.abhinavxt.debforge.data.subscriptions.SubscriptionDao
     abstract fun sponsorSegmentDao(): com.abhinavxt.debforge.data.sponsor.SponsorSegmentDao
     abstract fun bookmarkDao(): com.abhinavxt.debforge.data.bookmarks.BookmarkDao
+    abstract fun watchlistDao(): com.abhinavxt.debforge.data.watchlist.WatchlistDao
 
     companion object {
         const val NAME = "debforge.db"
 
         /** Every migration, oldest first. A new one goes here (and DatabaseMigrationTest checks it). Lazy: they are declared below. */
         val ALL_MIGRATIONS: Array<Migration> by lazy {
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23)
         }
 
         /**
@@ -268,6 +270,25 @@ abstract class DebForgeDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `subscriptions` ADD COLUMN `paused` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE `subscriptions` ADD COLUMN `intervalHours` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE `subscriptions` ADD COLUMN `lastError` TEXT")
+            }
+        }
+
+        /** v22 -> v23: the movie and show watchlist. New table only. */
+        val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `watchlist` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`profileId` INTEGER NOT NULL, `tmdbId` INTEGER NOT NULL, `kind` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `originalTitle` TEXT, `year` INTEGER, `releaseDate` TEXT, " +
+                        "`posterPath` TEXT, `imdbId` TEXT, `targetSeason` INTEGER, `addedAt` INTEGER NOT NULL, " +
+                        "`state` TEXT NOT NULL DEFAULT 'WANTED', `lastCheckedAt` INTEGER NOT NULL DEFAULT 0, " +
+                        "`lastError` TEXT, `foundTitle` TEXT, `foundHash` TEXT, `foundMagnet` TEXT, `foundSize` INTEGER, " +
+                        "`foundCached` INTEGER, `foundAt` INTEGER, `notifiedHash` TEXT, `addedTo` TEXT)"
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_watchlist_profileId_kind_tmdbId` " +
+                        "ON `watchlist` (`profileId`, `kind`, `tmdbId`)"
+                )
             }
         }
 

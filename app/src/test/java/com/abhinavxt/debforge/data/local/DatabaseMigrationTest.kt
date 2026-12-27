@@ -71,6 +71,29 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun v22DataSurvivesAndTheWatchlistStartsEmptyAndWorks() {
+        val name = create(22) { db ->
+            db.execSQL("INSERT INTO watches (provider, jobRef, name, createdAt, notifyOnly, muted) VALUES ('TORBOX', 'j1', 'Show', 5, 0, 0)")
+        }
+        val room = openWithRoom(name)
+        try {
+            runBlocking {
+                assertEquals("j1", room.watchDao().getAll().single().jobRef)
+                // Written with plain SQL so the SQL defaults are what gets read back.
+                room.openHelper.writableDatabase.execSQL(
+                    "INSERT INTO watchlist (profileId, tmdbId, kind, title, addedAt) VALUES (1, 7, 'MOVIE', 'Dune', 5)"
+                )
+                val row = room.watchlistDao().all(1).single()
+                assertEquals(com.abhinavxt.debforge.data.watchlist.WatchState.WANTED, row.state)
+                assertEquals(0L, row.lastCheckedAt)
+                assertEquals(-1L, room.watchlistDao().insertIfAbsent(row.copy(id = 0))) // unique title per profile
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
     fun queuedDownloadsFromRealDebridDaysKeepTheirProvider() {
         val name = create(2) { db ->
             db.execSQL(

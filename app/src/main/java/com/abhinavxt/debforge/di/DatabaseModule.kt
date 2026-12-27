@@ -57,5 +57,8 @@ object DatabaseModule {
     fun provideSubscriptionDao(db: DebForgeDatabase): com.abhinavxt.debforge.data.subscriptions.SubscriptionDao = db.subscriptionDao()
 
     @Provides
+    fun provideWatchlistDao(db: DebForgeDatabase): com.abhinavxt.debforge.data.watchlist.WatchlistDao = db.watchlistDao()
+
+    @Provides
     fun provideSponsorSegmentDao(db: DebForgeDatabase): com.abhinavxt.debforge.data.sponsor.SponsorSegmentDao = db.sponsorSegmentDao()
 }

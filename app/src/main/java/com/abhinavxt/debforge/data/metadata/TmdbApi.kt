@@ -8,8 +8,8 @@ import retrofit2.http.Header
 import retrofit2.http.Query
 
 /**
- * The Movie Database (TMDB) v3 search — used only to find a poster, year and
- * overview for titles parsed from filenames. Auth (v3 `api_key` param or v4
+ * The Movie Database (TMDB) v3: posters, years and overviews for titles parsed
+ * from filenames, and the lists behind Discover's Movies & TV. Auth (v3 `api_key` param or v4
  * Bearer token) is added by [TmdbAuthInterceptor].
  */
 interface TmdbApi {
@@ -32,7 +32,50 @@ interface TmdbApi {
     @GET("movie/{id}/external_ids")
     suspend fun movieExternalIds(@retrofit2.http.Path("id") id: Long): TmdbExternalIds
 
-    /** A show's details; only `next_episode_to_air` is read, for "Coming up". */
+    /** [type] is "movie" or "tv". */
+    @GET("trending/{type}/week")
+    suspend fun trending(
+        @retrofit2.http.Path("type") type: String,
+        @Query("page") page: Int,
+        @Query("language") language: String
+    ): TmdbSearchResponse<TmdbListItem>
+
+    @GET("movie/popular")
+    suspend fun popularMovies(
+        @Query("page") page: Int,
+        @Query("language") language: String,
+        @Query("region") region: String?
+    ): TmdbSearchResponse<TmdbListItem>
+
+    @GET("tv/popular")
+    suspend fun popularShows(@Query("page") page: Int, @Query("language") language: String): TmdbSearchResponse<TmdbListItem>
+
+    @GET("movie/upcoming")
+    suspend fun upcomingMovies(
+        @Query("page") page: Int,
+        @Query("language") language: String,
+        @Query("region") region: String?
+    ): TmdbSearchResponse<TmdbListItem>
+
+    @GET("tv/on_the_air")
+    suspend fun onTheAirShows(@Query("page") page: Int, @Query("language") language: String): TmdbSearchResponse<TmdbListItem>
+
+    /** Movies, shows and people in one list. */
+    @GET("search/multi")
+    suspend fun searchMulti(
+        @Query("query") query: String,
+        @Query("page") page: Int,
+        @Query("language") language: String,
+        @Query("include_adult") includeAdult: Boolean = false
+    ): TmdbSearchResponse<TmdbListItem>
+
+    @GET("movie/{id}")
+    suspend fun movieDetails(
+        @retrofit2.http.Path("id") id: Long,
+        @Query("language") language: String? = null
+    ): TmdbMovieDetails
+
+    /** A show's details. */
     @GET("tv/{id}")
     suspend fun tvDetails(@retrofit2.http.Path("id") id: Long): TmdbTvDetails
 
@@ -65,7 +108,40 @@ interface TmdbApi {
 data class TmdbExternalIds(@Json(name = "imdb_id") val imdbId: String?)
 
 @JsonClass(generateAdapter = true)
-data class TmdbTvDetails(@Json(name = "next_episode_to_air") val nextEpisode: TmdbEpisode?)
+data class TmdbTvDetails(
+    @Json(name = "next_episode_to_air") val nextEpisode: TmdbEpisode?,
+    @Json(name = "name") val name: String? = null,
+    @Json(name = "original_name") val originalName: String? = null,
+    @Json(name = "first_air_date") val firstAirDate: String? = null,
+    @Json(name = "status") val status: String? = null,
+    @Json(name = "number_of_seasons") val numberOfSeasons: Int? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class TmdbMovieDetails(
+    @Json(name = "imdb_id") val imdbId: String? = null,
+    @Json(name = "title") val title: String? = null,
+    @Json(name = "original_title") val originalTitle: String? = null,
+    @Json(name = "release_date") val releaseDate: String? = null,
+    @Json(name = "runtime") val runtime: Int? = null
+)
+
+/** One entry of a list: movies have `title` / `release_date`, shows `name` / `first_air_date`. */
+@JsonClass(generateAdapter = true)
+data class TmdbListItem(
+    @Json(name = "id") val id: Long,
+    /** "movie", "tv" or "person"; only multi search and trending send it. */
+    @Json(name = "media_type") val mediaType: String? = null,
+    @Json(name = "title") val title: String? = null,
+    @Json(name = "name") val name: String? = null,
+    @Json(name = "original_title") val originalTitle: String? = null,
+    @Json(name = "original_name") val originalName: String? = null,
+    @Json(name = "release_date") val releaseDate: String? = null,
+    @Json(name = "first_air_date") val firstAirDate: String? = null,
+    @Json(name = "poster_path") val posterPath: String? = null,
+    @Json(name = "backdrop_path") val backdropPath: String? = null,
+    @Json(name = "overview") val overview: String? = null
+)
 
 @JsonClass(generateAdapter = true)
 data class TmdbEpisode(
@@ -79,7 +155,8 @@ data class TmdbAuthCheck(@Json(name = "success") val success: Boolean?)
 
 @JsonClass(generateAdapter = true)
 data class TmdbSearchResponse<T>(
-    @Json(name = "results") val results: List<T>?
+    @Json(name = "results") val results: List<T>?,
+    @Json(name = "total_pages") val totalPages: Int? = null
 )
 
 @JsonClass(generateAdapter = true)
