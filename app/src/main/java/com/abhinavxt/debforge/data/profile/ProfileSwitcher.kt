@@ -30,7 +30,7 @@ sealed interface SwitchResult {
      */
     data object LockUnavailable : SwitchResult
 
-    /** Playback could not be stopped, so the profile was not changed. */
+    /** Playback could not be stopped, or the lock kept changing while it was asked for: the profile was not changed. */
     data object Failed : SwitchResult
 }
 
@@ -58,6 +58,12 @@ class ProfileSwitcher @Inject constructor(
      * but the unlocking happens. Every result other than [SwitchResult.Switched] leaves things as they were.
      */
     suspend fun switchTo(id: Long, activity: Activity, pin: String? = null): SwitchResult {
+        repeat(LOCK_TRIES) { attempt(id, activity, pin)?.let { return it } }
+        return SwitchResult.Failed
+    }
+
+    /** One try at [switchTo]; null when the lock changed while it was being asked for. */
+    private suspend fun attempt(id: Long, activity: Activity, pin: String?): SwitchResult? {
         val profile = dao.get(id) ?: return SwitchResult.NotFound
         if (profile.locked) {
             if (unlocker.available(activity)) {
@@ -101,6 +107,10 @@ class ProfileSwitcher @Inject constructor(
                 surroundings.changedTo(id)
                 SwitchResult.Switched
             }
-        } ?: switchTo(id, activity, pin) // outside the lock: asking can take long
+        } // a retry asks outside the lock: asking can take long
+    }
+
+    private companion object {
+        const val LOCK_TRIES = 3
     }
 }

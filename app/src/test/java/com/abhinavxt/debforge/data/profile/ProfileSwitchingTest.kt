@@ -65,12 +65,14 @@ class ProfileSwitchingTest {
     private var recently = false
     private var stopFails = false
     private var lockedAtRevoke: Boolean? = null
+    private var whilePrompting: suspend () -> Unit = {}
 
     private val unlocker = object : ProfileUnlocker {
         override fun available(context: Context) = screenLock
         override fun takeRecentPass() = recently.also { recently = false }
         override suspend fun authenticate(activity: Activity): Boolean {
             events += "prompt"
+            whilePrompting()
             return passes
         }
     }
@@ -249,6 +251,42 @@ class ProfileSwitchingTest {
         assertEquals(SwitchResult.PinRequired(0), switch.await())
         assertEquals(DEFAULT_PROFILE_ID, active.current)
         assertFalse(repo.isUnlockedThisSession(kid))
+    }
+
+    @Test
+    fun aLockThatKeepsChangingWhileAskedForGivesUp() = runBlocking {
+        screenLock = true
+        val kid = repo.create("kid", 1)!!
+        repo.setLock(kid)
+        var changes = 0
+        // Another PIN every time, as restores landing during each prompt would leave it.
+        whilePrompting = { db.profileDao().setLock(kid, true, "h${changes++}", "s") }
+
+        assertEquals(SwitchResult.Failed, switcher.switchTo(kid, activity))
+        assertEquals(List(3) { "prompt" }, events)
+        assertEquals(DEFAULT_PROFILE_ID, active.current)
+    }
+
+    @Test
+    fun aDeleteFailingAfterTheSignInIsDroppedCanBeTriedAgain() = runBlocking {
+        val kid = repo.create("kid", 1)!!
+        fillKeys(kid)
+        db.playbackDao().upsert(PlaybackEntity(kid, "a", ProviderId.TORBOX, "ref", "a.mkv", "A", null, 1, 100, false, 1))
+        val sql = db.openHelper.writableDatabase
+        // The last statement of deleteProfileData fails.
+        sql.execSQL("CREATE TRIGGER keep BEFORE DELETE ON profiles BEGIN SELECT RAISE(ABORT, 'disk full'); END")
+        events.clear()
+
+        assertFalse(repo.delete(kid))
+        assertEquals(listOf("trakt.revoke"), events) // forgotten here, so revoked there too
+        assertNull(traktStore.session(kid))
+        assertNotNull(db.profileDao().get(kid))
+        assertNotNull(db.playbackDao().get(kid, "a")) // the rows go all together or not at all
+
+        sql.execSQL("DROP TRIGGER keep")
+        assertTrue(repo.delete(kid))
+        assertNull(db.profileDao().get(kid))
+        assertNull(db.playbackDao().get(kid, "a"))
     }
 
     @Test
