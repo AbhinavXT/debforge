@@ -4,7 +4,6 @@ import com.abhinavxt.debforge.BuildConfig
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.prefs.TokenStore
 import com.abhinavxt.debforge.data.provider.OAuthCredentials
-import com.abhinavxt.debforge.data.watchlist.WatchlistBackup
 import com.abhinavxt.debforge.domain.ProviderId
 import com.squareup.moshi.JsonAdapter
 import com.squareup.moshi.Moshi
@@ -20,6 +19,7 @@ import javax.inject.Singleton
  *     {"app":"DebForge","format":1,"created":"…","version":"1.1.2",
  *      "settings":{"wifi_only":true,…},
  *      "follows":[{"provider":"TORBOX","showKey":"show:the bear",…}],
+ *      "profiles":{…},   <- whose each history and watchlist row is (ProfilesBackup)
  *      "audioLists":{…},"history":{…},"bookmarks":{…},"searches":{…},"watchlist":{…},   <- optional sections, each "v":1
  *      "secrets":{"kdf":"PBKDF2WithHmacSHA256","iterations":310000,
  *                 "salt":"…","iv":"…","data":"…"}}      <- only if opted in
@@ -35,7 +35,6 @@ class BackupManager @Inject constructor(
     private val tokens: TokenStore,
     private val follows: com.abhinavxt.debforge.data.follow.FollowStore,
     private val audioLists: com.abhinavxt.debforge.data.playback.AudioLists,
-    private val history: com.abhinavxt.debforge.data.history.PlayHistory,
     private val bookmarks: com.abhinavxt.debforge.data.bookmarks.BookmarkDao,
     private val searchStore: com.abhinavxt.debforge.data.search.SearchHistoryStore,
     private val youtubeSearchStore: com.abhinavxt.debforge.data.search.YouTubeSearchHistoryStore,
@@ -43,8 +42,7 @@ class BackupManager @Inject constructor(
     private val openSubtitles: com.abhinavxt.debforge.data.subtitles.OpenSubtitlesRepository,
     private val searchSources: com.abhinavxt.debforge.data.search.SearchSourceStore,
     private val trakt: com.abhinavxt.debforge.data.trakt.TraktStore,
-    private val watchlist: com.abhinavxt.debforge.data.watchlist.WatchlistDao,
-    private val activeProfile: com.abhinavxt.debforge.data.profile.ActiveProfile,
+    private val profileSections: ProfileSections,
     moshi: Moshi
 ) {
     private val mapAdapter: JsonAdapter<Map<String, Any?>> = moshi.adapter<Map<String, Any?>>(
@@ -64,13 +62,13 @@ class BackupManager @Inject constructor(
         )
         // Optional sections (each "v":1); older versions ignore them. A failing one is left out.
         runCatching { AudioListsBackup.toJson(audioLists.snapshot().let { if (forFolder) FolderSync.shareableLists(it) else it }) }.getOrNull()?.let { root["audioLists"] = it }
-        runCatching { HistoryBackup.toJson(history.all().let { if (forFolder) FolderSync.shareableHistory(it) else it }) }.getOrNull()?.let { root["history"] = it }
         runCatching { BookmarksBackup.toJson(bookmarks.all()) }.getOrNull()?.let { root["bookmarks"] = it }
         runCatching {
             SearchesBackup.toJson(SearchesBackup.Model(searchStore.all(), youtubeSearchStore.all()))
         }.getOrNull()?.let { root["searches"] = it }
         runCatching { SubscriptionsBackup.toJson(subscriptions.all()) }.getOrNull()?.let { root["subscriptions"] = it }
-        runCatching { WatchlistBackup.toJson(watchlist.all(activeProfile.current)) }.getOrNull()?.let { root["watchlist"] = it }
+        // Profiles, history and watchlist.
+        runCatching { profileSections.export(forFolder) }.getOrNull()?.let { root.putAll(it) }
         if (password != null) {
             val secrets = linkedMapOf<String, Any?>(
                 "active" to tokens.activeProvider()?.name,
@@ -219,7 +217,6 @@ class BackupManager @Inject constructor(
             follows.mergeFromBackup(com.abhinavxt.debforge.data.follow.FollowBackup.fromJson(root["follows"]))
         }.getOrDefault(0)
         val lists = runCatching { audioLists.mergeFromBackup(AudioListsBackup.fromJson(root["audioLists"]), byName) }.getOrNull()
-        val historyAdded = if (skipHistory) 0 else runCatching { history.mergeFromBackup(HistoryBackup.fromJson(root["history"], activeProfile.current)) }.getOrDefault(0)
         runCatching { bookmarks.mergeFromBackup(BookmarksBackup.fromJson(root["bookmarks"])) }
         val searches = SearchesBackup.fromJson(root["searches"])
         val searchesAdded = runCatching { searchStore.mergeFromBackup(searches.search) }.getOrDefault(0) +
@@ -229,10 +226,8 @@ class BackupManager @Inject constructor(
             val fresh = SubscriptionsBackup.toInsert(SubscriptionsBackup.fromJson(root["subscriptions"]), existing, System.currentTimeMillis())
             fresh.count { subscriptions.insert(it) > 0 }
         }.getOrDefault(0)
-        val watchlistAdded = runCatching {
-            WatchlistBackup.fromJson(root["watchlist"], activeProfile.current).count { watchlist.insertIfAbsent(it) > 0 }
-        }.getOrDefault(0)
-        return Sections(followsAdded, lists, historyAdded, searchesAdded, subscriptionsAdded, watchlistAdded)
+        val mine = profileSections.merge(root, skipHistory)
+        return Sections(followsAdded, lists, mine.historyAdded, searchesAdded, subscriptionsAdded, mine.watchlistAdded)
     }
 
     data class FolderMerge(

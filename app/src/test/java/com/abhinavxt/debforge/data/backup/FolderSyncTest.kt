@@ -44,7 +44,7 @@ class FolderSyncTest {
         val r = FolderSync.usableRoot(root("""{"app":"DebForge","format":1,"futureThing":{"v":9},"history":{"v":1,"items":[]}}"""))
         assertNotNull(r)
         assertEquals(AudioListsState(), AudioListsBackup.fromJson(r!!["futureThing"]))
-        assertEquals(emptyList<HistoryEntity>(), HistoryBackup.fromJson(r["futureThing"], 1))
+        assertEquals(emptyList<HistoryEntity>(), HistoryBackup.fromJson(r["futureThing"]) { 1L })
     }
 
     @Test fun newerPlayWinsPerItem() {

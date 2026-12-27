@@ -49,6 +49,22 @@ abstract class ProfileDao {
     @Query("SELECT * FROM profiles ORDER BY position, id")
     abstract fun observeAll(): Flow<List<ProfileEntity>>
 
+    @Query("SELECT * FROM profiles ORDER BY position, id")
+    abstract suspend fun all(): List<ProfileEntity>
+
+    /**
+     * The id of the profile called [profile].name, ignoring case, else of a new one made from it. A blank
+     * name means the default profile. [profile].id is ignored: a new profile gets an id of its own.
+     */
+    @Transaction
+    open suspend fun findOrInsert(profile: ProfileEntity): Long {
+        val name = profile.name.trim()
+        if (name.isEmpty()) return DEFAULT_PROFILE_ID
+        val here = all()
+        return here.firstOrNull { it.name.trim().equals(name, ignoreCase = true) }?.id
+            ?: insert(profile.copy(id = 0, name = name, position = (here.maxOfOrNull { it.position } ?: -1) + 1))
+    }
+
     @Query("DELETE FROM playback_positions WHERE profileId = :id")
     protected abstract suspend fun deletePositions(id: Long)
 

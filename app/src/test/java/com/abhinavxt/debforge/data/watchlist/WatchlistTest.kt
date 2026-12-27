@@ -97,14 +97,14 @@ class WatchlistTest {
         )
         val added = row(3).copy(addedAt = 1, state = WatchState.ADDED, addedTo = "TORBOX")
         val section = WatchlistBackup.toJson(listOf(show, found.copy(addedAt = 10), added))
-        val restored = WatchlistBackup.fromJson(adapter.fromJson(adapter.toJson(mapOf("x" to section)))!!["x"], 1)
+        val restored = WatchlistBackup.fromJson(adapter.fromJson(adapter.toJson(mapOf("x" to section)))!!["x"]) { 1L }
         assertEquals(listOf(show, row(1).copy(addedAt = 10), added), restored)
     }
 
     @Test
     fun backupGarbageIsSkipped() {
-        assertEquals(emptyList<WatchlistEntity>(), WatchlistBackup.fromJson("nope", 1))
+        assertEquals(emptyList<WatchlistEntity>(), WatchlistBackup.fromJson("nope") { 1L })
         val items = listOf(5, mapOf("k" to "OTHER", "id" to 1.0, "t" to "a"), mapOf("k" to "MOVIE", "id" to 0.0, "t" to "a"))
-        assertEquals(emptyList<WatchlistEntity>(), WatchlistBackup.fromJson(mapOf("items" to items), 1))
+        assertEquals(emptyList<WatchlistEntity>(), WatchlistBackup.fromJson(mapOf("items" to items)) { 1L })
     }
 }

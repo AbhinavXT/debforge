@@ -340,8 +340,8 @@ class WatchlistCheckerTest {
     @Test
     fun anUnknownServiceInABackupIsNotKept() {
         val row = WatchlistBackup.fromJson(
-            mapOf("items" to listOf(mapOf("k" to "MOVIE", "id" to 1, "t" to "A", "ad" to "NOPE"))), 1
-        ).single()
+            mapOf("items" to listOf(mapOf("k" to "MOVIE", "id" to 1, "t" to "A", "ad" to "NOPE")))
+        ) { 1L }.single()
         assertNull(row.addedTo)
         assertEquals(WatchState.WANTED, row.state)
     }

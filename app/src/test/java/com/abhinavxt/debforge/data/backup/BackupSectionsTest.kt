@@ -77,12 +77,12 @@ class BackupSectionsTest {
             row("a", 10).copy(subtitle = "s", artworkUrl = "https://u/a.jpg", showKey = "k", parentRef = "pr"),
             row("b", 5).copy(provider = null)
         )
-        assertEquals(rows, HistoryBackup.fromJson(viaJson(HistoryBackup.toJson(rows)), 1))
+        assertEquals(rows, HistoryBackup.fromJson(viaJson(HistoryBackup.toJson(rows))) { 1L })
     }
 
     @Test fun historyGarbageSkipped() {
-        assertTrue(HistoryBackup.fromJson(listOf(1), 1).isEmpty())
-        assertTrue(HistoryBackup.fromJson(mapOf("items" to "x"), 1).isEmpty())
+        assertTrue(HistoryBackup.fromJson(listOf(1)) { 1L }.isEmpty())
+        assertTrue(HistoryBackup.fromJson(mapOf("items" to "x")) { 1L }.isEmpty())
         val ok = HistoryBackup.toJson(listOf(row("a", 10)))["items"] as List<*>
         val parsed = HistoryBackup.fromJson(
             mapOf(
@@ -91,9 +91,8 @@ class BackupSectionsTest {
                     mapOf("id" to "n", "k" to "AUDIO", "o" to "CLOUD", "s" to "s", "t" to "t", "at" to 1e300),
                     mapOf("id" to "neg", "k" to "AUDIO", "o" to "CLOUD", "s" to "s", "t" to "t", "at" to 5, "pos" to -4)
                 ) + ok
-            ),
-            1
-        )
+            )
+        ) { 1L }
         // an impossible date is rejected
         assertEquals(setOf("neg", "a"), parsed.map { it.itemId }.toSet())
         assertEquals(0L, parsed.first { it.itemId == "neg" }.positionMs)
@@ -104,7 +103,7 @@ class BackupSectionsTest {
             .let { (it["items"] as List<*>)[0] as Map<*, *> }
             .let { m -> m.entries.associate { it.key as String to it.value }.toMutableMap().also { it.putAll(over) } }
         fun parse(vararg over: Pair<String, Any?>) =
-            HistoryBackup.fromJson(mapOf("items" to listOf(item(*over))), profileId = 1, now = 5000)
+            HistoryBackup.fromJson(mapOf("items" to listOf(item(*over))), now = 5000) { 1L }
         assertEquals(1, parse().size)
         assertTrue(parse("at" to 5000L + 2 * 24 * 3600 * 1000).isEmpty())
         assertEquals(1, parse("at" to 5000L).size)
@@ -156,7 +155,7 @@ class BackupSectionsTest {
     @Test fun oldFormatWithoutNewSectionsDecodesToEmpty() {
         val root = adapter.fromJson("""{"app":"DebForge","format":1,"settings":{"wifi_only":true}}""")!!
         assertEquals(AudioListsState(), AudioListsBackup.fromJson(root["audioLists"]))
-        assertTrue(HistoryBackup.fromJson(root["history"], 1).isEmpty())
+        assertTrue(HistoryBackup.fromJson(root["history"]) { 1L }.isEmpty())
         assertEquals(SearchesBackup.Model(), SearchesBackup.fromJson(root["searches"]))
     }
 
