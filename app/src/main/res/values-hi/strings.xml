@@ -1637,4 +1637,18 @@
     <string name="widget_continue_description">जो पूरा नहीं देखा उसके पोस्टर; फिर से चलाने के लिए टैप करें</string>
     <string name="widget_continue_empty">फिर से चलाने को कुछ नहीं</string>
     <string name="widget_continue_locked">आप क्या देख रहे थे, यह जानने के लिए DebForge अनलॉक करें</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">वॉचलिस्ट</string>
+    <string name="watchlist_bg_channel_desc">आपकी वॉचलिस्ट की फ़िल्मों और शो के मिले रिलीज़</string>
+    <string name="watchlist_bg_found">%s मिल गया</string>
+    <string name="watchlist_bg_cached">कैश में</string>
+    <string name="watchlist_bg_cached_on">%s पर कैश में</string>
+    <string name="watchlist_bg_added_to">%s में जोड़ा गया</string>
+    <string name="watchlist_bg_add">जोड़ें</string>
+    <string name="watchlist_bg_check_failed">आपके सर्च सोर्स जाँचे नहीं जा सके। फिर कोशिश होगी।</string>
+    <string name="watchlist_bg_no_service">साइन-इन की गई कोई सेवा इसे नहीं जोड़ सकती।</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="one">आपकी वॉचलिस्ट का %d टाइटल मिला</item>
+        <item quantity="other">आपकी वॉचलिस्ट के %d टाइटल मिले</item>
+    </plurals>
 </resources>

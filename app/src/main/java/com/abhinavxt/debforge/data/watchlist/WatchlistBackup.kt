@@ -1,6 +1,7 @@
 package com.abhinavxt.debforge.data.watchlist
 
 import com.abhinavxt.debforge.domain.MediaKind
+import com.abhinavxt.debforge.domain.ProviderId
 
 /**
  * The watchlist as the "watchlist" section of a backup:
@@ -46,7 +47,7 @@ object WatchlistBackup {
             }
             val tmdbId = (o["id"] as? Number)?.toLong()?.takeIf { it > 0 } ?: return@mapNotNull null
             val title = text("t") ?: return@mapNotNull null
-            val addedTo = text("ad")
+            val addedTo = ProviderId.fromName(text("ad"))?.name
             WatchlistEntity(
                 profileId = profileId,
                 tmdbId = tmdbId,

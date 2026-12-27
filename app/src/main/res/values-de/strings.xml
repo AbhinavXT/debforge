@@ -1637,4 +1637,18 @@
     <string name="widget_continue_description">Poster der noch nicht beendeten Videos; zum Fortsetzen antippen</string>
     <string name="widget_continue_empty">Nichts zum Fortsetzen</string>
     <string name="widget_continue_locked">Entsperre DebForge, um zu sehen, was du geschaut hast</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">Merkliste</string>
+    <string name="watchlist_bg_channel_desc">Gefundene Releases für Filme und Serien auf deiner Merkliste</string>
+    <string name="watchlist_bg_found">%s gefunden</string>
+    <string name="watchlist_bg_cached">im Cache</string>
+    <string name="watchlist_bg_cached_on">im Cache bei %s</string>
+    <string name="watchlist_bg_added_to">Zu %s hinzugefügt</string>
+    <string name="watchlist_bg_add">Hinzufügen</string>
+    <string name="watchlist_bg_check_failed">Deine Suchquellen konnten nicht geprüft werden. Neuer Versuch folgt.</string>
+    <string name="watchlist_bg_no_service">Kein angemeldeter Dienst kann das hinzufügen.</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="one">%d Titel von deiner Merkliste gefunden</item>
+        <item quantity="other">%d Titel von deiner Merkliste gefunden</item>
+    </plurals>
 </resources>

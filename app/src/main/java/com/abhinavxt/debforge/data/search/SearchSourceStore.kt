@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.abhinavxt.debforge.data.prefs.TokenCipher
+import com.abhinavxt.debforge.data.watchlist.WatchlistDao
+import com.abhinavxt.debforge.download.follow.FollowJobService
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
@@ -37,7 +39,8 @@ data class SearchSource(
 @Singleton
 class SearchSourceStore @Inject constructor(
     @ApplicationContext private val context: Context,
-    moshi: Moshi
+    moshi: Moshi,
+    private val watchlist: WatchlistDao
 ) {
     private val key = stringPreferencesKey("sources")
     private val adapter = moshi.adapter<List<SearchSource>>(Types.newParameterizedType(List::class.java, SearchSource::class.java))
@@ -60,5 +63,7 @@ class SearchSourceStore @Inject constructor(
     private suspend fun write(change: (List<SearchSource>) -> List<SearchSource>) {
         val next = change(all())
         context.searchSourcesDataStore.edit { it[key] = TokenCipher.encrypt(adapter.toJson(next)) }
+        // Titles waiting on the watchlist can be checked from now on.
+        if (next.isNotEmpty() && watchlist.countWanted() > 0) FollowJobService.schedule(context)
     }
 }

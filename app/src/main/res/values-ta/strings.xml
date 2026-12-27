@@ -1637,4 +1637,18 @@
     <string name="widget_continue_description">முடிக்காதவற்றின் போஸ்டர்கள்; தொடர தட்டவும்</string>
     <string name="widget_continue_empty">தொடர எதுவும் இல்லை</string>
     <string name="widget_continue_locked">நீங்கள் பார்த்துக்கொண்டிருந்ததைக் காண DebForge-ஐத் திறக்கவும்</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">பார்க்கும் பட்டியல்</string>
+    <string name="watchlist_bg_channel_desc">உங்கள் பட்டியலில் உள்ள படங்கள், தொடர்களுக்குக் கிடைத்த வெளியீடுகள்</string>
+    <string name="watchlist_bg_found">%s கிடைத்தது</string>
+    <string name="watchlist_bg_cached">கேச்சில் உள்ளது</string>
+    <string name="watchlist_bg_cached_on">%s கேச்சில் உள்ளது</string>
+    <string name="watchlist_bg_added_to">%s-இல் சேர்க்கப்பட்டது</string>
+    <string name="watchlist_bg_add">சேர்</string>
+    <string name="watchlist_bg_check_failed">உங்கள் தேடல் மூலங்களைச் சரிபார்க்க முடியவில்லை. மீண்டும் முயலும்.</string>
+    <string name="watchlist_bg_no_service">உள்நுழைந்த எந்தச் சேவையாலும் இதைச் சேர்க்க முடியாது.</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="one">உங்கள் பட்டியலில் இருந்து %d தலைப்பு கிடைத்தது</item>
+        <item quantity="other">உங்கள் பட்டியலில் இருந்து %d தலைப்புகள் கிடைத்தன</item>
+    </plurals>
 </resources>

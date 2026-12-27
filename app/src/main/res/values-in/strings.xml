@@ -1566,4 +1566,17 @@
     <string name="widget_continue_description">Poster tontonan yang belum selesai; ketuk untuk melanjutkan</string>
     <string name="widget_continue_empty">Tidak ada yang bisa dilanjutkan</string>
     <string name="widget_continue_locked">Buka kunci DebForge untuk melihat tontonan Anda</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">Daftar tonton</string>
+    <string name="watchlist_bg_channel_desc">Rilis yang ditemukan untuk film dan acara di daftar tonton Anda</string>
+    <string name="watchlist_bg_found">%s ditemukan</string>
+    <string name="watchlist_bg_cached">tersimpan di cache</string>
+    <string name="watchlist_bg_cached_on">tersimpan di cache %s</string>
+    <string name="watchlist_bg_added_to">Ditambahkan ke %s</string>
+    <string name="watchlist_bg_add">Tambahkan</string>
+    <string name="watchlist_bg_check_failed">Sumber pencarian Anda tidak bisa diperiksa. Akan dicoba lagi.</string>
+    <string name="watchlist_bg_no_service">Tidak ada layanan yang masuk yang bisa menambahkan ini.</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="other">%d judul dari daftar tonton Anda ditemukan</item>
+    </plurals>
 </resources>

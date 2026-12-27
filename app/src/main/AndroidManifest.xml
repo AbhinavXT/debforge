@@ -138,6 +138,11 @@
             android:name=".download.DownloadActionReceiver"
             android:exported="false" />
 
+        <!-- "Add" on a watchlist notification. -->
+        <receiver
+            android:name=".download.WatchlistActionReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".download.ScheduleAlarmReceiver"
             android:exported="false" />

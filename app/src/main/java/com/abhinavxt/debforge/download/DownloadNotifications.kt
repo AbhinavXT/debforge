@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 import com.abhinavxt.debforge.AppActions
 import com.abhinavxt.debforge.MainActivity
 import com.abhinavxt.debforge.R
+import com.abhinavxt.debforge.data.watchlist.WatchlistLinks
+import com.abhinavxt.debforge.download.follow.WatchlistNotice
 import com.abhinavxt.debforge.domain.DownloadProgress
 import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.ProviderId
@@ -41,6 +43,11 @@ object DownloadNotifications {
     private const val FOLLOW_ID = 1004
     private const val SUBSCRIPTION_ID = 1010
     private const val BLOCKED_ID = 1011
+    const val WATCHLIST_CHANNEL_ID = "debforge_watchlist"
+    private const val WATCHLIST_TAG = "watchlist"
+    private const val WATCHLIST_OPEN_REQUEST = 1020
+    /** More finds than this in one check are summed up in one notification. */
+    private const val WATCHLIST_MAX_SEPARATE = 3
     private const val FEED_GONE_BASE = 20000
     private const val STOPPED_ID = 1005
     private const val STORAGE_ID = 1006
@@ -347,6 +354,78 @@ object DownloadNotifications {
             .setContentIntent(openAppIntent(context))
             .build()
         runCatching { context.getSystemService(NotificationManager::class.java).notify(BLOCKED_ID, n) }
+    }
+
+    /** Releases found for watchlist titles: one notification each, or a summary when there are many. */
+    fun notifyWatchlist(context: Context, notices: List<WatchlistNotice>) {
+        if (notices.size <= WATCHLIST_MAX_SEPARATE) {
+            notices.forEach { notifyWatchlistTitle(context, it) }
+            return
+        }
+        val title = context.resources.getQuantityString(R.plurals.watchlist_bg_found_many, notices.size, notices.size)
+        val names = notices.joinToString("\n") { it.name }
+        postWatchlist(
+            context, 0,
+            watchlistBuilder(context)
+                .setContentTitle(title)
+                .setContentText(notices.joinToString { it.name })
+                .setStyle(NotificationCompat.BigTextStyle().bigText(names))
+        )
+    }
+
+    /** One found title; also replaces its notification after the Add button. */
+    fun notifyWatchlistTitle(context: Context, notice: WatchlistNotice) {
+        val state = when {
+            notice.addedTo != null -> context.getString(R.string.watchlist_bg_added_to, notice.addedTo)
+            notice.cachedOn != null -> context.getString(R.string.watchlist_bg_cached_on, notice.cachedOn)
+            notice.cached -> context.getString(R.string.watchlist_bg_cached)
+            else -> null
+        }
+        val size = notice.size?.takeIf { it > 0 }?.let { android.text.format.Formatter.formatShortFileSize(context, it) }
+        val details = listOfNotNull(notice.resolution, size, state).joinToString(" · ")
+        val text = listOfNotNull(details.ifEmpty { null }, notice.error).joinToString("\n")
+        val builder = watchlistBuilder(context)
+            .setContentTitle(context.getString(R.string.watchlist_bg_found, notice.name))
+            .setContentText(notice.error ?: details)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        if (notice.addedTo == null && notice.canAdd) {
+            val add = Intent(context, WatchlistActionReceiver::class.java)
+                .setAction(WatchlistActionReceiver.ACTION_ADD)
+                // Extras don't tell PendingIntents apart; the data does.
+                .setData(android.net.Uri.parse("debforge://watchlist/${notice.rowId}"))
+                .putExtra(WatchlistActionReceiver.EXTRA_ROW_ID, notice.rowId)
+            builder.addAction(
+                0, context.getString(R.string.watchlist_bg_add),
+                PendingIntent.getBroadcast(context, 0, add, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            )
+        }
+        postWatchlist(context, notice.rowId.toInt(), builder)
+    }
+
+    fun cancelWatchlistTitle(context: Context, rowId: Long) {
+        runCatching { context.getSystemService(NotificationManager::class.java).cancel(WATCHLIST_TAG, rowId.toInt()) }
+    }
+
+    private fun watchlistBuilder(context: Context): NotificationCompat.Builder {
+        val nm = context.getSystemService(NotificationManager::class.java)
+        if (nm.getNotificationChannel(WATCHLIST_CHANNEL_ID) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(WATCHLIST_CHANNEL_ID, context.getString(R.string.watchlist_bg_channel), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.watchlist_bg_channel_desc) }
+            )
+        }
+        val open = PendingIntent.getActivity(
+            context, WATCHLIST_OPEN_REQUEST, WatchlistLinks.openIntent(context),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        return NotificationCompat.Builder(context, WATCHLIST_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_download)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+    }
+
+    private fun postWatchlist(context: Context, id: Int, builder: NotificationCompat.Builder) {
+        runCatching { context.getSystemService(NotificationManager::class.java).notify(WATCHLIST_TAG, id, builder.build()) }
     }
 
     /**

@@ -13,6 +13,7 @@ import com.abhinavxt.debforge.domain.MediaKind
 import com.abhinavxt.debforge.domain.SearchKind
 import com.abhinavxt.debforge.domain.SearchResult
 import com.abhinavxt.debforge.domain.SearchResults
+import com.abhinavxt.debforge.domain.WatchlistMatch
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -57,14 +58,18 @@ class SearchRepository @Inject constructor(
         val text: String,
         val kind: SearchKind = SearchKind.ALL,
         val season: Int? = null,
-        val episode: Int? = null
+        val episode: Int? = null,
+        /** An already known IMDb id, so none has to be looked up. */
+        val imdb: String? = null,
+        /** Keep whole-series packs, which name no season, among a season's results. */
+        val completePacks: Boolean = false
     )
 
     suspend fun search(query: Query): Outcome = coroutineScope {
         val q = if (query.kind == SearchKind.SHOW) query.copy(text = query.text.trim())
         else query.copy(text = query.text.trim(), season = null, episode = null)
         // An IMDb id makes movie / TV searches exact on indexers that support it.
-        val imdb = when (q.kind) {
+        val imdb = q.imdb ?: when (q.kind) {
             SearchKind.MOVIE -> metadata.imdbId(q.text, MediaKind.MOVIE)
             SearchKind.SHOW -> metadata.imdbId(q.text, MediaKind.SHOW)
             SearchKind.ALL -> null
@@ -74,8 +79,9 @@ class SearchRepository @Inject constructor(
         val found = replies.flatMap { (it as? DataResult.Success)?.data.orEmpty() }
             .filterNot { prefs.avoids(it.title) }
             .map { it.copy(preferred = prefs.score(it.title)) }
+        val packs = if (q.completePacks) found.filter { WatchlistMatch.isCompletePack(it.title) } else emptyList()
         Outcome(
-            results = SearchResults.rank(SearchResults.forEpisode(found, q.season, q.episode)),
+            results = SearchResults.rank(SearchResults.forEpisode(found, q.season, q.episode) + packs),
             failures = replies.mapNotNull { (it as? DataResult.Error)?.message }
         )
     }

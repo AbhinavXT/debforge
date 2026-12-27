@@ -1781,4 +1781,20 @@
     <string name="widget_continue_description">Постеры недосмотренного; нажмите, чтобы продолжить</string>
     <string name="widget_continue_empty">Нечего продолжать</string>
     <string name="widget_continue_locked">Разблокируйте DebForge, чтобы увидеть, что вы смотрели</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">Список просмотра</string>
+    <string name="watchlist_bg_channel_desc">Найденные релизы фильмов и сериалов из вашего списка</string>
+    <string name="watchlist_bg_found">Найдено: %s</string>
+    <string name="watchlist_bg_cached">в кэше</string>
+    <string name="watchlist_bg_cached_on">в кэше %s</string>
+    <string name="watchlist_bg_added_to">Добавлено в %s</string>
+    <string name="watchlist_bg_add">Добавить</string>
+    <string name="watchlist_bg_check_failed">Не удалось проверить источники поиска. Повторим позже.</string>
+    <string name="watchlist_bg_no_service">Ни один подключённый сервис не может это добавить.</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="one">Найден %d фильм или сериал из вашего списка</item>
+        <item quantity="few">Найдено %d фильма или сериала из вашего списка</item>
+        <item quantity="many">Найдено %d фильмов и сериалов из вашего списка</item>
+        <item quantity="other">Найдено %d фильмов и сериалов из вашего списка</item>
+    </plurals>
 </resources>

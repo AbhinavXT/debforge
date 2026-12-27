@@ -111,7 +111,7 @@ object SearchResults {
         }
     }
 
-    private val SEASON_PACK = Regex("""(?i)(?:^|[\s._\-\[(])(?:s(\d{1,2})|season[\s._]?(\d{1,2}))(?![\de])""")
+    internal val SEASON_PACK = Regex("""(?i)(?:^|[\s._\-\[(])(?:s(\d{1,2})|season[\s._]?(\d{1,2}))(?![\de])""")
 
     /** "The.Bear.S02.1080p" / "The Bear Season 2" → 2; null if it isn't a season pack. */
     fun seasonPackOf(title: String): Int? {

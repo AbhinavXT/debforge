@@ -1637,4 +1637,18 @@
     <string name="widget_continue_description">Bitirmediklerinizin posterleri; devam etmek için dokunun</string>
     <string name="widget_continue_empty">Devam edilecek bir şey yok</string>
     <string name="widget_continue_locked">Ne izlediğinizi görmek için DebForge kilidini açın</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">İzleme listesi</string>
+    <string name="watchlist_bg_channel_desc">İzleme listendeki film ve diziler için bulunan sürümler</string>
+    <string name="watchlist_bg_found">%s bulundu</string>
+    <string name="watchlist_bg_cached">önbellekte</string>
+    <string name="watchlist_bg_cached_on">%s önbelleğinde</string>
+    <string name="watchlist_bg_added_to">%s hizmetine eklendi</string>
+    <string name="watchlist_bg_add">Ekle</string>
+    <string name="watchlist_bg_check_failed">Arama kaynakların denetlenemedi. Tekrar denenecek.</string>
+    <string name="watchlist_bg_no_service">Oturum açılan hiçbir hizmet bunu ekleyemiyor.</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="one">İzleme listenden %d yapım bulundu</item>
+        <item quantity="other">İzleme listenden %d yapım bulundu</item>
+    </plurals>
 </resources>

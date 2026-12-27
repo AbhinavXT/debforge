@@ -1566,4 +1566,17 @@
     <string name="widget_continue_description">未看完内容的海报；点按即可续播</string>
     <string name="widget_continue_empty">没有可续播的内容</string>
     <string name="widget_continue_locked">解锁 DebForge 查看您之前观看的内容</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">想看清单</string>
+    <string name="watchlist_bg_channel_desc">为想看清单中的电影和剧集找到的资源</string>
+    <string name="watchlist_bg_found">已找到 %s</string>
+    <string name="watchlist_bg_cached">已缓存</string>
+    <string name="watchlist_bg_cached_on">%s 已缓存</string>
+    <string name="watchlist_bg_added_to">已添加到 %s</string>
+    <string name="watchlist_bg_add">添加</string>
+    <string name="watchlist_bg_check_failed">无法检查你的搜索来源，稍后重试。</string>
+    <string name="watchlist_bg_no_service">没有已登录的服务可以添加此内容。</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="other">想看清单中有 %d 部作品已找到</item>
+    </plurals>
 </resources>

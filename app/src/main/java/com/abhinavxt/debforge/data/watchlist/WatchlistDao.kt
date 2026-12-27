@@ -25,6 +25,10 @@ interface WatchlistDao {
     @Query("SELECT EXISTS(SELECT 1 FROM watchlist WHERE profileId = :profileId AND kind = :kind AND tmdbId = :tmdbId)")
     fun observeExists(profileId: Long, kind: MediaKind, tmdbId: Long): Flow<Boolean>
 
+    /** Every profile's row for one title. */
+    @Query("SELECT * FROM watchlist WHERE kind = :kind AND tmdbId = :tmdbId")
+    suspend fun sameTitle(kind: MediaKind, tmdbId: Long): List<WatchlistEntity>
+
     /** Replaces any row with the same id, or the same profile, kind and TMDB id. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(row: WatchlistEntity): Long
@@ -52,9 +56,10 @@ interface WatchlistDao {
 
     @Query(
         "UPDATE watchlist SET state = 'FOUND', foundTitle = :title, foundHash = :hash, foundMagnet = :magnet, " +
-            "foundSize = :size, foundCached = :cached, foundAt = :at, lastCheckedAt = :at, lastError = NULL WHERE id = :id"
+            "foundSize = :size, foundCached = :cached, foundAt = :at, lastCheckedAt = :at, lastError = NULL " +
+            "WHERE id = :id AND state = 'WANTED'"
     )
-    suspend fun setFound(id: Long, title: String, hash: String?, magnet: String, size: Long?, cached: Boolean, at: Long)
+    suspend fun setFound(id: Long, title: String, hash: String?, magnet: String, size: Long?, cached: Boolean, at: Long): Int
 
     @Query("UPDATE watchlist SET notifiedHash = :hash WHERE id = :id")
     suspend fun setNotified(id: Long, hash: String)

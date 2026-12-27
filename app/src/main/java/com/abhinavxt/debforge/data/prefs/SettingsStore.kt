@@ -15,6 +15,7 @@ import com.abhinavxt.debforge.domain.DefaultQuality
 import com.abhinavxt.debforge.domain.GridSize
 import com.abhinavxt.debforge.domain.OnlineSubsWhenNone
 import com.abhinavxt.debforge.domain.ReleasePrefs
+import com.abhinavxt.debforge.domain.SearchQuality
 import com.abhinavxt.debforge.domain.SortOrder
 import com.abhinavxt.debforge.domain.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -103,6 +104,9 @@ class SettingsStore @Inject constructor(
     private val keyClipboardOffer = booleanPreferencesKey("clipboard_offer")
     private val keyReleaseAvoid = stringPreferencesKey("release_avoid")
     private val keyReleasePrefer = stringPreferencesKey("release_prefer")
+    private val keyWatchlistAutoAdd = booleanPreferencesKey("watchlist_auto_add")
+    private val keyWatchlistMinQuality = stringPreferencesKey("watchlist_min_quality")
+    private val keyWatchlistMaxGb = intPreferencesKey("watchlist_max_size_gb")
     private val keyClipboardSeen = androidx.datastore.preferences.core.longPreferencesKey("clipboard_seen_at")
     private val keyYouTubeQuality = stringPreferencesKey("youtube_default_quality")
     private val keyAdBlock = booleanPreferencesKey("browser_adblock")
@@ -402,6 +406,19 @@ class SettingsStore @Inject constructor(
 
     suspend fun releasePrefs(): ReleasePrefs =
         ReleasePrefs(ReleasePrefs.words(releaseAvoidFlow.first()), ReleasePrefs.words(releasePreferFlow.first()))
+
+    /** Watchlist, when a release is found: add it to the service (true) or only notify (the default). */
+    val watchlistAutoAddFlow: Flow<Boolean> = context.settingsDataStore.data.map { it[keyWatchlistAutoAdd] ?: false }
+    suspend fun setWatchlistAutoAdd(v: Boolean) = context.settingsDataStore.edit { it[keyWatchlistAutoAdd] = v }
+
+    val watchlistMinQualityFlow: Flow<SearchQuality> = context.settingsDataStore.data.map { p ->
+        SearchQuality.entries.firstOrNull { it.name == p[keyWatchlistMinQuality] } ?: SearchQuality.FULL_HD
+    }
+    suspend fun setWatchlistMinQuality(v: SearchQuality) = context.settingsDataStore.edit { it[keyWatchlistMinQuality] = v.name }
+
+    /** Largest release the watchlist takes, in GB; 0 = any size. */
+    val watchlistMaxSizeGbFlow: Flow<Int> = context.settingsDataStore.data.map { (it[keyWatchlistMaxGb] ?: 0).coerceAtLeast(0) }
+    suspend fun setWatchlistMaxSizeGb(v: Int) = context.settingsDataStore.edit { it[keyWatchlistMaxGb] = v.coerceAtLeast(0) }
 
     /** Every download condition in one snapshot, so the engine reads them atomically. */
     val downloadRulesFlow: Flow<DownloadRules> = context.settingsDataStore.data.map { p ->

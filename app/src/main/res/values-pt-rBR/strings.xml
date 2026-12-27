@@ -1709,4 +1709,19 @@
     <string name="widget_continue_description">Pôsteres do que você não terminou; toque para retomar</string>
     <string name="widget_continue_empty">Nada para retomar</string>
     <string name="widget_continue_locked">Desbloqueie o DebForge para ver o que você estava assistindo</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">Lista para assistir</string>
+    <string name="watchlist_bg_channel_desc">Lançamentos encontrados de filmes e séries da sua lista</string>
+    <string name="watchlist_bg_found">%s encontrado</string>
+    <string name="watchlist_bg_cached">em cache</string>
+    <string name="watchlist_bg_cached_on">em cache no %s</string>
+    <string name="watchlist_bg_added_to">Adicionado ao %s</string>
+    <string name="watchlist_bg_add">Adicionar</string>
+    <string name="watchlist_bg_check_failed">Não foi possível consultar suas fontes de busca. Vamos tentar de novo.</string>
+    <string name="watchlist_bg_no_service">Nenhum serviço conectado pode adicionar isto.</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="one">%d título da sua lista encontrado</item>
+        <item quantity="many">%d de títulos da sua lista encontrados</item>
+        <item quantity="other">%d títulos da sua lista encontrados</item>
+    </plurals>
 </resources>

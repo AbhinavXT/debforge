@@ -1637,4 +1637,18 @@
     <string name="widget_continue_description">పూర్తి చేయని వాటి పోస్టర్లు; కొనసాగించడానికి నొక్కండి</string>
     <string name="widget_continue_empty">కొనసాగించడానికి ఏమీ లేదు</string>
     <string name="widget_continue_locked">మీరు చూస్తున్నవి చూడటానికి DebForge అన్‌లాక్ చేయండి</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">వాచ్‌లిస్ట్</string>
+    <string name="watchlist_bg_channel_desc">మీ వాచ్‌లిస్ట్‌లోని సినిమాలు, షోలకు దొరికిన రిలీజ్‌లు</string>
+    <string name="watchlist_bg_found">%s దొరికింది</string>
+    <string name="watchlist_bg_cached">కాష్‌లో ఉంది</string>
+    <string name="watchlist_bg_cached_on">%s కాష్‌లో ఉంది</string>
+    <string name="watchlist_bg_added_to">%sకి జోడించబడింది</string>
+    <string name="watchlist_bg_add">జోడించు</string>
+    <string name="watchlist_bg_check_failed">మీ సెర్చ్ సోర్స్‌లను తనిఖీ చేయలేకపోయాం. మళ్లీ ప్రయత్నిస్తాం.</string>
+    <string name="watchlist_bg_no_service">సైన్ ఇన్ చేసిన ఏ సర్వీస్ దీన్ని జోడించలేదు.</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="one">మీ వాచ్‌లిస్ట్ నుండి %d టైటిల్ దొరికింది</item>
+        <item quantity="other">మీ వాచ్‌లిస్ట్ నుండి %d టైటిల్‌లు దొరికాయి</item>
+    </plurals>
 </resources>

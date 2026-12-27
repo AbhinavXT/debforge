@@ -1639,4 +1639,18 @@
     <string name="widget_continue_description">Posters of what you haven\'t finished; tap to resume</string>
     <string name="widget_continue_empty">Nothing to resume</string>
     <string name="widget_continue_locked">Unlock DebForge to see what you were watching</string>
+    <!-- watchlist bg -->
+    <string name="watchlist_bg_channel">Watchlist</string>
+    <string name="watchlist_bg_channel_desc">Releases found for movies and shows on your watchlist</string>
+    <string name="watchlist_bg_found">%s found</string>
+    <string name="watchlist_bg_cached">cached</string>
+    <string name="watchlist_bg_cached_on">cached on %s</string>
+    <string name="watchlist_bg_added_to">Added to %s</string>
+    <string name="watchlist_bg_add">Add</string>
+    <string name="watchlist_bg_check_failed">Couldn\'t check your search sources. Will try again.</string>
+    <string name="watchlist_bg_no_service">No signed-in service can add this.</string>
+    <plurals name="watchlist_bg_found_many">
+        <item quantity="one">%d title from your watchlist found</item>
+        <item quantity="other">%d titles from your watchlist found</item>
+    </plurals>
 </resources>

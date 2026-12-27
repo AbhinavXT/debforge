@@ -148,12 +148,13 @@ class FollowChecker @Inject constructor(
 
 private const val CACHE_CHECK_MAX = 100
 
-/** Every couple of hours while at least one show, channel or podcast is followed. */
+/** Every couple of hours while something is followed or waiting on the watchlist. */
 @AndroidEntryPoint
 class FollowJobService : JobService() {
 
     @Inject lateinit var checker: FollowChecker
     @Inject lateinit var subscriptionChecker: SubscriptionChecker
+    @Inject lateinit var watchlistChecker: WatchlistChecker
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var work: Job? = null
@@ -174,6 +175,13 @@ class FollowJobService : JobService() {
                     throw e
                 } catch (e: Exception) {
                     android.util.Log.w("FollowJob", "Subscription check failed", e)
+                }
+                try {
+                    watchlistChecker.check()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    android.util.Log.w("FollowJob", "Watchlist check failed", e)
                 }
             } finally {
                 jobFinished(params, false)
@@ -214,23 +222,33 @@ class FollowJobService : JobService() {
             context.getSystemService(JobScheduler::class.java)?.cancel(JOB_ID)
         }
 
-        /** Runs the job while a show, channel or podcast is followed; subscriptions are read from the database each time. */
+        /**
+         * Runs the job while a show, channel or podcast is followed, or a watchlist title is waiting
+         * and there is a search source to look in. Read from storage each time.
+         */
         suspend fun sync(context: Context, anyFollows: Boolean) {
-            val subscribed = !anyFollows && try {
-                EntryPointAccessors.fromApplication(context.applicationContext, SubscriptionsEntryPoint::class.java)
-                    .subscriptionDao().all().isNotEmpty()
+            val needed = anyFollows || try {
+                val app = EntryPointAccessors.fromApplication(context.applicationContext, SubscriptionsEntryPoint::class.java)
+                val subscribed = app.subscriptionDao().all().isNotEmpty()
+                val wanted = app.watchlistDao().countWanted()
+                jobNeeded(false, subscribed, wanted, if (wanted > 0) app.searchSourceStore().all().size else 0)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 true
             }
-            if (anyFollows || subscribed) schedule(context) else cancel(context)
+            if (needed) schedule(context) else cancel(context)
         }
     }
 }
+
+internal fun jobNeeded(follows: Boolean, subscribed: Boolean, wanted: Int, sources: Int): Boolean =
+    follows || subscribed || (wanted > 0 && sources > 0)
 
 @dagger.hilt.EntryPoint
 @dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
 internal interface SubscriptionsEntryPoint {
     fun subscriptionDao(): com.abhinavxt.debforge.data.subscriptions.SubscriptionDao
+    fun watchlistDao(): com.abhinavxt.debforge.data.watchlist.WatchlistDao
+    fun searchSourceStore(): SearchSourceStore
 }
