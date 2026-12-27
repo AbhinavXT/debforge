@@ -260,6 +260,12 @@ val AUDIO_SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 val SLEEP_MINUTES = listOf(15, 30, 45, 60)
 const val SLEEP_END_OF_TRACK = -1
 
+/**
+ * The queue owner when a locked profile that was not passed is the active one (a car playing a shared list):
+ * it starts from the beginning, and nothing of it goes into that profile's resume spots, history or progress.
+ */
+private const val GUEST = -1L
+
 const val AUDIO_REMEMBER_OVER_MS = 20 * 60_000L
 const val AUDIO_RESUME_EDGE_MS = 30_000L
 
@@ -350,7 +356,9 @@ class AudioPlayer @Inject constructor(
     /** Resume spot writes still on their way, for [stopForProfileSwitch] to wait for. */
     private val resumeWrites: MutableSet<Job> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
-    private fun writeResume(write: suspend () -> Unit) {
+    /** Runs [write] on [profile]'s resume spots; a [GUEST] has none. */
+    private fun writeResume(profile: Long, write: suspend () -> Unit) {
+        if (profile == GUEST) return
         val job = scope.launch { write() }
         resumeWrites += job
         job.invokeOnCompletion { resumeWrites -= job }
@@ -543,7 +551,7 @@ class AudioPlayer @Inject constructor(
             when {
                 reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION -> {
                     val profile = owner
-                    writeResume { resume.forget(profile, id) } // finished
+                    writeResume(profile) { resume.forget(profile, id) } // finished
                     recordHistory(p, old.mediaItemIndex, old.positionMs, ended = true)
                 }
                 reason == Player.DISCONTINUITY_REASON_SEEK && old.mediaItemIndex != new.mediaItemIndex -> {
@@ -1047,7 +1055,7 @@ class AudioPlayer @Inject constructor(
             }
             when (val plan = planNow()) {
                 HandoffPlan.StartNew -> {
-                    start(listOf(t), 0, startMs.coerceAtLeast(0))
+                    start(listOf(t), 0, startMs.coerceAtLeast(0), ownerFor(activeProfile.current))
                     baseSpeed = speed
                     player?.setPlaybackSpeed(speed)
                     queueChanged.value++
@@ -1146,15 +1154,22 @@ class AudioPlayer @Inject constructor(
     fun play(queue: List<AudioTrack>, startIndex: Int) {
         if (queue.isEmpty()) return
         playJob?.cancel()
-        val profile = activeProfile.current
-        playJob = scope.launch { start(queue, startIndex, resumeFor(queue[startIndex.coerceIn(queue.indices)].resumeId, profile), profile) }
+        val active = activeProfile.current
+        playJob = scope.launch {
+            val profile = ownerFor(active)
+            start(queue, startIndex, resumeFor(queue[startIndex.coerceIn(queue.indices)].resumeId, profile), profile)
+        }
     }
 
     /** Plays [track] alone, resuming where it was left (see [audioResumeStart]). */
     fun playResuming(track: AudioTrack, historyMs: Long, durationMs: Long) {
         playJob?.cancel()
-        val profile = activeProfile.current
-        playJob = scope.launch { start(listOf(track), 0, audioResumeStart(resumeFor(track.resumeId, profile), historyMs, durationMs), profile) }
+        val active = activeProfile.current
+        playJob = scope.launch {
+            val profile = ownerFor(active)
+            val startMs = if (profile == GUEST) 0L else audioResumeStart(resumeFor(track.resumeId, profile), historyMs, durationMs)
+            start(listOf(track), 0, startMs, profile)
+        }
     }
 
     /**
@@ -1165,8 +1180,9 @@ class AudioPlayer @Inject constructor(
         if (queue.isEmpty()) return
         val tappedId = queue.getOrNull(index)?.id
         playJob?.cancel()
-        val profile = activeProfile.current
+        val active = activeProfile.current
         playJob = scope.launch {
+            val profile = ownerFor(active)
             val tracks = withContext(Dispatchers.IO) { audioTracksFor(context, queue) }
             if (tracks.isEmpty()) return@launch
             val start = startIndexOf(tracks, tappedId)
@@ -1185,10 +1201,13 @@ class AudioPlayer @Inject constructor(
 
     private fun resumeKeyOf(mediaId: String): String = tracks.firstOrNull { it.id == mediaId }?.resumeId ?: mediaId
 
-    private suspend fun resumeFor(id: String, profile: Long): Long =
-        resume.get(profile, id)?.let { resumePositionMs(it.positionMs, it.durationMs) } ?: 0L
+    /** Who a queue starting now belongs to: [active], or [GUEST] while that profile is not passed. */
+    private suspend fun ownerFor(active: Long): Long = if (profileAccess.passed()) active else GUEST
 
-    private fun start(queue: List<AudioTrack>, startIndex: Int, startMs: Long, profile: Long = activeProfile.current) {
+    private suspend fun resumeFor(id: String, profile: Long): Long =
+        if (profile == GUEST) 0L else resume.get(profile, id)?.let { resumePositionMs(it.positionMs, it.durationMs) } ?: 0L
+
+    private fun start(queue: List<AudioTrack>, startIndex: Int, startMs: Long, profile: Long) {
         saveCurrent() // the queue being replaced
         owner = profile
         val p = exo()
@@ -1226,8 +1245,9 @@ class AudioPlayer @Inject constructor(
     fun playMixed(entries: List<MixedEntry>, startIndex: Int) {
         if (entries.isEmpty()) return
         playJob?.cancel()
-        val profile = activeProfile.current
+        val active = activeProfile.current
         playJob = scope.launch {
+            val profile = ownerFor(active)
             val local = localDownloadsFor(entries)
             var queue = entries.map { buildTrack(it, local) }.distinctBy { it.id }
             val startId = buildTrack(entries[startIndex.coerceIn(entries.indices)], local).id
@@ -1668,7 +1688,7 @@ class AudioPlayer @Inject constructor(
     private fun forgetCurrentSpot() {
         val id = player?.let { tracks.getOrNull(it.currentMediaItemIndex)?.resumeId } ?: return
         val profile = owner
-        writeResume { resume.forget(profile, id) }
+        writeResume(profile) { resume.forget(profile, id) }
     }
     fun setShuffle(on: Boolean) { player?.shuffleModeEnabled = on; queueChanged.value++; resolveAhead() }
     fun cycleRepeat() { player?.let { it.repeatMode = repeatFromPlayerMode(it.repeatMode).next().toPlayerMode(); queueChanged.value++; resolveAhead(); maybeAutoplay() } }
@@ -1730,7 +1750,7 @@ class AudioPlayer @Inject constructor(
     fun removeTracks(ids: Set<String>) {
         val profile = if (player != null) owner else activeProfile.current
         removeFromQueue(ids)
-        writeResume { resume.forgetAll(profile, ids) } // after any save the removal itself triggered
+        writeResume(profile) { resume.forgetAll(profile, ids) } // after any save the removal itself triggered
     }
 
     private fun removeFromQueue(ids: Set<String>) = removeIndices(tracks.indices.filter { tracks[it].id in ids })
@@ -1756,10 +1776,13 @@ class AudioPlayer @Inject constructor(
             ?: 0L
 
     /** Remembers the current track and second for the restore after a restart. */
+    /** The second the saved queue keeps; none for a [GUEST]. */
+    private fun savedPositionMs(p: Player): Long = if (owner == GUEST) 0L else p.currentPosition
+
     private fun savePositionNow() {
         val p = player ?: return
         val id = tracks.getOrNull(p.currentMediaItemIndex)?.id ?: return
-        val pos = p.currentPosition
+        val pos = savedPositionMs(p)
         val dur = currentDurationMs(p)
         scope.launch { queueStore.savePosition(id, pos, dur) }
     }
@@ -1775,7 +1798,7 @@ class AudioPlayer @Inject constructor(
             tracks.map { it.toSaved() }, p.shuffleModeEnabled, repeatFromPlayerMode(p.repeatMode), baseSpeed, // not a show's own speed
             shuffleOrder = if (p.shuffleModeEnabled) shuffleOrderOf(p) else null
         )
-        val position = SavedPosition(tracks.getOrNull(p.currentMediaItemIndex)?.id, p.currentPosition, currentDurationMs(p))
+        val position = SavedPosition(tracks.getOrNull(p.currentMediaItemIndex)?.id, savedPositionMs(p), currentDurationMs(p))
         return Snapshot(queue, position)
     }
 
@@ -1809,6 +1832,7 @@ class AudioPlayer @Inject constructor(
 
     /** Adds the track at [index] to the play history (skipped under 5 s unless [ended]; nothing while history is paused). */
     private fun recordHistory(p: Player, index: Int, positionMs: Long, ended: Boolean = false) {
+        if (owner == GUEST) return
         val track = tracks.getOrNull(index) ?: return
         val timeline = p.currentTimeline
         val windowMs = if (index < timeline.windowCount) timeline.getWindow(index, Timeline.Window()).durationMs else C.TIME_UNSET
@@ -1829,8 +1853,8 @@ class AudioPlayer @Inject constructor(
         if (duration == C.TIME_UNSET || !shouldRemember(duration)) return
         val profile = owner
         when (resumeActionFor(positionMs, duration)) {
-            ResumeAction.SAVE -> writeResume { resume.save(profile, id, positionMs, duration) }
-            ResumeAction.FORGET -> writeResume { resume.forget(profile, id) }
+            ResumeAction.SAVE -> writeResume(profile) { resume.save(profile, id, positionMs, duration) }
+            ResumeAction.FORGET -> writeResume(profile) { resume.forget(profile, id) }
             ResumeAction.KEEP -> Unit
         }
     }

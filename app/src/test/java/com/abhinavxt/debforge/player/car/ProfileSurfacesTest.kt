@@ -3,6 +3,8 @@ package com.abhinavxt.debforge.player.car
 import androidx.test.core.app.ApplicationProvider
 import com.abhinavxt.debforge.data.local.DownloadDao
 import com.abhinavxt.debforge.data.local.DownloadEntity
+import com.abhinavxt.debforge.data.history.PlayHistory
+import com.abhinavxt.debforge.data.playback.AudioResume
 import com.abhinavxt.debforge.data.playback.AudioQueueStore
 import com.abhinavxt.debforge.data.playback.QueueSnapshot
 import com.abhinavxt.debforge.data.playback.SavedPosition
@@ -16,6 +18,7 @@ import com.abhinavxt.debforge.data.profile.ProfileRepository
 import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.player.AudioPlayer
+import com.abhinavxt.debforge.player.AudioTrack
 import com.abhinavxt.debforge.player.WidgetAction
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -35,6 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 import javax.inject.Inject
 
 /** A locked profile that was not passed, as the car, the widget, the tile and the media keys see it. */
@@ -51,6 +55,8 @@ class ProfileSurfacesTest {
     @Inject lateinit var active: ActiveProfile
     @Inject lateinit var access: ProfileAccess
     @Inject lateinit var dao: ProfileDao
+    @Inject lateinit var resume: AudioResume
+    @Inject lateinit var history: PlayHistory
 
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
 
@@ -160,6 +166,77 @@ class ProfileSurfacesTest {
         assertTrue(access.passed())
         assertEquals(listOf("continue", "music", "playlists", "podcasts"), ids("root"))
         assertTrue(audio.restore())
+    }
+
+    /** 25 minutes of silence: long enough for a resume spot to be kept. */
+    private fun longTrack(): AudioTrack {
+        val rate = 8_000
+        val data = rate * 25 * 60
+        val f = File(app.filesDir, "long.wav")
+        f.writeBytes(
+            java.nio.ByteBuffer.allocate(44 + data).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                .put("RIFF".toByteArray()).putInt(36 + data).put("WAVEfmt ".toByteArray()).putInt(16).putShort(1).putShort(1)
+                .putInt(rate).putInt(rate).putShort(1).putShort(8).put("data".toByteArray()).putInt(data).array()
+        )
+        return AudioTrack("long", android.net.Uri.fromFile(f), "Long", null, null)
+    }
+
+    private suspend fun until(done: () -> Boolean) {
+        repeat(200) { if (done()) return; kotlinx.coroutines.delay(20) }
+        throw AssertionError("timed out")
+    }
+
+    /** Plays the long track, listens at minute five and closes it. Returns where it started. */
+    private suspend fun listen(): Long {
+        audio.play(listOf(longTrack()), 0)
+        until { audio.state.value.durationMs > 0 }
+        val startedAt = audio.positionNow()
+        audio.seekTo(300_000)
+        kotlinx.coroutines.delay(200)
+        audio.clear()
+        kotlinx.coroutines.delay(500)
+        return startedAt
+    }
+
+    @Test fun anUnpassedProfileIsPlayedForWithoutReadingOrWritingIt() = onMain {
+        val kid = lockedKid()
+        resume.save(kid, "long", 600_000, 1_500_000)
+        assertTrue(listen() < 60_000) // not at the kid's ten minutes
+        assertEquals(600_000L, resume.get(kid, "long")?.positionMs)
+        assertEquals(0, history.all().size)
+    }
+
+    @Test fun aPassedProfileResumesAndRecords() = onMain {
+        val kid = lockedKid()
+        profiles.unlocked(kid)
+        resume.save(kid, "long", 600_000, 1_500_000)
+        assertTrue(listen() >= 600_000)
+        assertEquals(300_000L, resume.get(kid, "long")?.positionMs)
+        assertEquals(1, history.all().size)
+    }
+
+    private fun freshAccess() = ProfileAccess(app, profiles, active, dao)
+    private fun locks() = app.getSharedPreferences("debforge_profile_locks", 0)
+
+    @Test fun theLockListIsFilledBeforeItIsFirstReadAfterAnUpgrade() = onMain {
+        lockedKid()
+        locks().edit().clear().commit()
+        assertTrue(freshAccess().lockedNow())
+        active.set(profiles.create("open", 1)!!)
+        locks().edit().clear().commit()
+        assertFalse(freshAccess().lockedNow())
+        assertTrue(freshAccess().passedNow())
+    }
+
+    @Test fun aProfileMissingFromTheLockListCountsAsLockedExceptTheDefault() = onMain {
+        val open = profiles.create("open", 1)!!
+        locks().edit().clear().putStringSet("open_ids", setOf("1")).commit()
+        active.set(open)
+        assertTrue(freshAccess().lockedNow())
+        assertFalse(freshAccess().passedNow())
+        locks().edit().clear().putStringSet("open_ids", emptySet()).commit()
+        active.set(DEFAULT_PROFILE_ID)
+        assertFalse(freshAccess().lockedNow())
     }
 
     @Test fun theDefaultAndAnOpenProfileResumeAsBefore() = onMain {
