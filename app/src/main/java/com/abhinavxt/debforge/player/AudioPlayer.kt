@@ -338,7 +338,8 @@ class AudioPlayer @Inject constructor(
     private val sponsorSegments: SponsorSegmentRepository,
     private val settings: com.abhinavxt.debforge.data.prefs.SettingsStore,
     private val podcastPlayed: com.abhinavxt.debforge.data.podcast.PodcastPlayed,
-    private val showResolver: com.abhinavxt.debforge.data.podcast.ShowResolver
+    private val showResolver: com.abhinavxt.debforge.data.podcast.ShowResolver,
+    private val profileAccess: com.abhinavxt.debforge.data.profile.ProfileAccess
 ) {
 
     /**
@@ -1327,10 +1328,12 @@ class AudioPlayer @Inject constructor(
     /**
      * Brings the saved queue back after the app was closed: paused at the same track and second, with shuffle,
      * repeat and speed. The player is not prepared and no service starts until the user plays (see [activate]).
-     * False when something is already loaded or nothing was saved.
+     * False when something is already loaded, nothing was saved, or the active profile was not passed.
      */
     suspend fun restore(): Boolean = restoreLock.withLock {
         if (player != null) return@withLock false
+        // Widget, tile, media key and car all come through here: a locked profile has to be passed first.
+        if (!profileAccess.passed()) return@withLock false
         val snap = queueStore.load() ?: return@withLock false
         val local = withContext(Dispatchers.IO) {
             snap.queue.tracks.filter { it.local }.mapNotNull { t ->

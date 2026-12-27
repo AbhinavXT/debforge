@@ -23,7 +23,7 @@ import javax.inject.Inject
 /**
  * Quick Settings tile "DebForge audio": a tap plays or pauses the current audio queue, or the saved one when the
  * process is new, the way the player widget's Play button does ([AudioPlayer.playFromWidget]). On (active) while
- * playing. When playback cannot start from here (nothing saved, or Android refuses), a tap opens the app instead.
+ * playing. When playback cannot start from here (nothing saved, the profile is locked, or Android refuses), a tap opens the app instead.
  */
 @AndroidEntryPoint
 class AudioTileService : TileService() {

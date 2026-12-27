@@ -9,6 +9,7 @@ import coil.request.SuccessResult
 import coil.transform.RoundedCornersTransformation
 import android.net.Uri
 import com.abhinavxt.debforge.data.playback.AudioQueueStore
+import com.abhinavxt.debforge.data.profile.ProfileAccess
 import com.abhinavxt.debforge.player.AudioPlayer
 import com.abhinavxt.debforge.player.AudioTrack
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import javax.inject.Inject
@@ -33,7 +36,8 @@ import javax.inject.Singleton
 class PlayerWidgetSync @Inject constructor(
     @ApplicationContext private val context: Context,
     private val audio: AudioPlayer,
-    private val queueStore: AudioQueueStore
+    private val queueStore: AudioQueueStore,
+    private val access: ProfileAccess
 ) {
     /** Android refused to start playback from the background: Play opens the app until something plays. */
     private val startBlocked = MutableStateFlow(false)
@@ -47,6 +51,8 @@ class PlayerWidgetSync @Inject constructor(
                 Key(a.track?.id, a.track?.title, a.track?.artist, a.isPlaying, a.hasPrevious, a.hasNext, audio.isActive && !blocked)
             }.distinctUntilChanged().collectLatest { refresh() }
         }
+        // Locked until the profile is passed; redrawn as that changes.
+        scope.launch { access.state.map { it.passed }.distinctUntilChanged().drop(1).collect { refresh() } }
         // The widget shows the saved queue while no player is alive: redraw once clearing has erased it.
         scope.launch { audio.queueForgotten.collect { refresh() } }
     }
@@ -57,11 +63,16 @@ class PlayerWidgetSync @Inject constructor(
     )
 
     /** Playback could not be started from a widget tap: switch the Play button to "open the app". */
-    fun markStartBlocked() { startBlocked.value = true }
+    suspend fun markStartBlocked() { if (access.passed()) startBlocked.value = true }
 
     /** Renders the current state now (text first, artwork once it has loaded). */
     suspend fun refresh() {
         if (PlayerWidgetRenderer.widgetIds(context).isEmpty()) return
+        if (!access.passed()) {
+            art = null
+            runCatching { PlayerWidgetRenderer.push(context, LOCKED_PLAYER_STATE) }
+            return
+        }
         if (!audio.isActive) { renderSaved(); return }
         val a = audio.state.value
         val track = a.track

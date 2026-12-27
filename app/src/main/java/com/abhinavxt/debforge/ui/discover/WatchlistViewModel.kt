@@ -75,7 +75,8 @@ internal fun watchLine(row: WatchlistEntity, hasSources: Boolean, today: LocalDa
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class WatchlistViewModel internal constructor(
-    rows: Flow<List<WatchlistEntity>>,
+    activeId: StateFlow<Long>,
+    rowsOf: (Long) -> Flow<List<WatchlistEntity>>,
     hasSources: Flow<Boolean>,
     private val delete: suspend (Long) -> Unit,
     private val names: (ProviderId) -> String?,
@@ -92,7 +93,8 @@ class WatchlistViewModel internal constructor(
         @ApplicationContext context: Context,
         active: ActiveProfile
     ) : this(
-        active.id.flatMapLatest { repository.observe(it) },
+        active.id,
+        repository::observe,
         sources.sources.map { it.isNotEmpty() },
         repository::remove,
         { p -> auth.providers.firstOrNull { it.id == p }?.displayName },
@@ -106,7 +108,7 @@ class WatchlistViewModel internal constructor(
 
     private val filter = MutableStateFlow(WatchFilter.ALL)
 
-    val state: StateFlow<WatchlistState> = combine(rows, filter, hasSources) { list, f, sources -> WatchlistState(list, f, sources) }
+    val state: StateFlow<WatchlistState> = combine(activeId.flatMapLatest { rowsOf(it) }, filter, hasSources) { list, f, sources -> WatchlistState(list, f, sources) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WatchlistState())
 
     fun onFilter(value: WatchFilter) { filter.value = value }

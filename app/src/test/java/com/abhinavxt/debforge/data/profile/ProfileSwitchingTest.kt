@@ -393,7 +393,8 @@ class ProfileSwitchingTest {
         build()
         assertEquals(PinResult.Wait(30_000), lock.verify(kid, "1234"))
         assertEquals(SwitchResult.PinRequired(30_000), switcher.switchTo(kid, activity))
-        assertEquals(SwitchResult.WrongPin(30_000), switcher.switchTo(kid, activity, "1234"))
+        // A PIN given during the wait is not checked, so it is not called wrong.
+        assertEquals(SwitchResult.PinRequired(30_000), switcher.switchTo(kid, activity, "1234"))
         assertEquals(DEFAULT_PROFILE_ID, active.current)
 
         now += 30_000

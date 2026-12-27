@@ -6,6 +6,7 @@ import com.abhinavxt.debforge.data.profile.Profile
 import com.abhinavxt.debforge.data.profile.ProfileRepository
 import com.abhinavxt.debforge.data.watchlist.WatchlistLinks
 import com.abhinavxt.debforge.di.ApplicationScope
+import com.abhinavxt.debforge.domain.ExpiringQueue
 import com.abhinavxt.debforge.download.DownloadNotifications
 import com.abhinavxt.debforge.player.BackgroundPlayback
 import com.abhinavxt.debforge.player.VideoLauncher
@@ -35,6 +36,10 @@ internal fun gateFor(profiles: List<Profile>, activeId: Long, unlocked: Set<Long
     if (active.locked && activeId !in unlocked) return Gate.PICKER
     return if (!picked && profiles.size > 1) Gate.PICKER else Gate.OPEN
 }
+
+/** What waits, once both app lock and the profile's are passed; nothing, and it keeps waiting, until then. */
+internal fun <T> ExpiringQueue<T>.drainIfOpen(appUnlocked: Boolean, gate: Gate, now: Long): List<T> =
+    if (appUnlocked && gate == Gate.OPEN) drain(now) else emptyList()
 
 /** True for a launch that asks for something (widget poster, share, link, notification), not just for the app. */
 internal fun actsOnApp(intent: Intent): Boolean {

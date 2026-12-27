@@ -26,6 +26,7 @@ import com.abhinavxt.debforge.ui.DebForgeRoot
 import com.abhinavxt.debforge.ui.profile.Gate
 import com.abhinavxt.debforge.ui.profile.ProfileGate
 import com.abhinavxt.debforge.ui.profile.actsOnApp
+import com.abhinavxt.debforge.ui.profile.drainIfOpen
 import com.abhinavxt.debforge.ui.add.PendingAdd
 import com.abhinavxt.debforge.ui.add.PendingAddStore
 import com.abhinavxt.debforge.ui.theme.DebforgeTheme
@@ -192,8 +193,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun drainIfUnlocked() {
-        if (!AppLockState.isUnlocked() || profileGate.state.value != Gate.OPEN) return
-        val ready = AppLockState.waiting.drain(android.os.SystemClock.elapsedRealtime())
+        val ready = AppLockState.waiting.drainIfOpen(AppLockState.isUnlocked(), profileGate.state.value, android.os.SystemClock.elapsedRealtime())
         for (i in ready) {
             pendingAdds.offerFromIntent(i)
             handleAppAction(i)

@@ -90,6 +90,21 @@ class ProfilePickerViewModelTest {
         assertFalse(vm.prompt.value!!.wrong)
     }
 
+    @Test fun aPinTypedBeforeTheWaitIsOverIsNotCalledWrong() {
+        // The countdown shows 0 while the lock still has a moment to go.
+        val actions = FakeActions(profile(1), pinned).apply {
+            result = { _, pin -> SwitchResult.PinRequired(if (pin == null) 0 else 400) }
+        }
+        val vm = viewModel(actions)
+        vm.select(pinned, activity); idle()
+        vm.type("1234")
+        val after = vm.prompt.value!!
+        assertFalse(after.wrong)
+        assertFalse(after.checking)
+        assertEquals("", after.entry.digits)
+        assertEquals(400L, after.entry.waitMs)
+    }
+
     @Test fun aLockThatCannotBeAskedForSaysWhy() {
         val actions = FakeActions(profile(1), pinned).apply { result = { _, _ -> SwitchResult.LockUnavailable } }
         val vm = viewModel(actions)

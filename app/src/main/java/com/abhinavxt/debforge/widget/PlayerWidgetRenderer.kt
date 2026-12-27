@@ -25,7 +25,9 @@ data class PlayerWidgetState(
     val hasNext: Boolean,
     val art: Bitmap?,
     val live: Boolean,
-    val empty: Boolean
+    val empty: Boolean,
+    /** The active profile was not passed: nothing of the queue is shown, and Play goes through the app. */
+    val locked: Boolean = false
 )
 
 /** Nothing queued -> the "Nothing playing" state; otherwise the current track. */
@@ -34,6 +36,8 @@ fun stateOf(audio: AudioState, art: Bitmap?, live: Boolean): PlayerWidgetState {
         ?: return PlayerWidgetState("", null, false, false, false, null, live, empty = true)
     return PlayerWidgetState(track.title, track.artist, audio.isPlaying, audio.hasPrevious, audio.hasNext, art, live, empty = false)
 }
+
+val LOCKED_PLAYER_STATE = PlayerWidgetState("", null, false, false, false, null, live = false, empty = false, locked = true)
 
 /** Previous restarts the track when it cannot go back, so it only needs a player to talk to. */
 fun showPrevious(s: PlayerWidgetState) = !s.empty && s.live
@@ -57,14 +61,17 @@ object PlayerWidgetRenderer {
     fun render(context: Context, s: PlayerWidgetState): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_player)
 
-        if (s.empty) {
+        if (s.locked) {
+            v.setTextViewText(R.id.widget_title, context.getString(R.string.lock_prompt_title))
+            v.setTextViewText(R.id.widget_artist, context.getString(R.string.profile_locked))
+        } else if (s.empty) {
             v.setTextViewText(R.id.widget_title, context.getString(R.string.widget_player_idle))
             v.setTextViewText(R.id.widget_artist, context.getString(R.string.widget_player_idle_hint))
         } else {
             v.setTextViewText(R.id.widget_title, s.title)
             v.setTextViewText(R.id.widget_artist, s.artist.orEmpty())
         }
-        v.setViewVisibility(R.id.widget_artist, if (!s.empty && s.artist.isNullOrBlank()) View.GONE else View.VISIBLE)
+        v.setViewVisibility(R.id.widget_artist, if (!s.empty && !s.locked && s.artist.isNullOrBlank()) View.GONE else View.VISIBLE)
 
         if (s.art != null && !s.empty) {
             v.setImageViewBitmap(R.id.widget_art, s.art)
@@ -75,8 +82,8 @@ object PlayerWidgetRenderer {
 
         v.setViewVisibility(R.id.widget_play, if (showPlay(s)) View.VISIBLE else View.GONE)
         // Invisible, not gone: Play stays where it is whether or not Previous / Next are there.
-        v.setViewVisibility(R.id.widget_prev, if (showPrevious(s)) View.VISIBLE else if (s.empty) View.GONE else View.INVISIBLE)
-        v.setViewVisibility(R.id.widget_next, if (showNext(s)) View.VISIBLE else if (s.empty) View.GONE else View.INVISIBLE)
+        v.setViewVisibility(R.id.widget_prev, if (showPrevious(s)) View.VISIBLE else if (s.empty || s.locked) View.GONE else View.INVISIBLE)
+        v.setViewVisibility(R.id.widget_next, if (showNext(s)) View.VISIBLE else if (s.empty || s.locked) View.GONE else View.INVISIBLE)
 
         v.setImageViewResource(R.id.widget_play, if (s.isPlaying) R.drawable.ic_action_pause else R.drawable.ic_action_play)
         v.setContentDescription(

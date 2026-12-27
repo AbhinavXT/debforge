@@ -25,5 +25,8 @@ object AppLockRule {
     fun mayAutoPlay(pending: Boolean, unlocked: Boolean, dismissedSinceOpen: Boolean) = pending && unlocked && !dismissedSinceOpen
 
     /** Before Android 13 there is no switch for the recents thumbnail, so the window is made secure instead. */
+    /** Recents keeps no picture while app lock is on or the active profile has a lock. */
+    fun hideFromRecents(appLock: Boolean?, profileLocked: Boolean) = appLock == true || profileLocked
+
     fun needsSecureWindow(sdk: Int, enabled: Boolean?) = sdk < 33 && enabled == true
 }

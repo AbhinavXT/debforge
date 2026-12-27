@@ -54,4 +54,20 @@ class PlayerWidgetRendererTest {
         val s = stateOf(AudioState(queue = listOf(track("a"), track("b"))), null, live = true)
         assertTrue(showPlay(s) && showPrevious(s) && showNext(s))
     }
+
+    @Test fun aLockedProfileShowsNothingOfTheQueue() {
+        val s = LOCKED_PLAYER_STATE
+        assertTrue(showPlay(s))
+        assertFalse(showPrevious(s))
+        assertFalse(showNext(s))
+        assertFalse(s.live) // Play opens the app, which asks for the lock
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val view = PlayerWidgetRenderer.render(context, s).apply(context, android.widget.FrameLayout(context))
+        fun text(id: Int) = view.findViewById<android.widget.TextView>(id).text.toString()
+        assertEquals("Unlock DebForge", text(com.abhinavxt.debforge.R.id.widget_title))
+        assertEquals("Locked", text(com.abhinavxt.debforge.R.id.widget_artist))
+        view.findViewById<android.view.View>(com.abhinavxt.debforge.R.id.widget_play).performClick()
+        val opened = org.robolectric.Shadows.shadowOf(context as android.app.Application).nextStartedActivity
+        assertTrue(opened.getBooleanExtra(PlayerWidget.EXTRA_PLAY_RESTORED, false))
+    }
 }

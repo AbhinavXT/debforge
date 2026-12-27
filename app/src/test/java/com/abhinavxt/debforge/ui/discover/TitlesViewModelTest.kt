@@ -14,6 +14,11 @@ import com.abhinavxt.debforge.data.watchlist.WatchState
 import com.abhinavxt.debforge.data.watchlist.WatchlistEntity
 import com.abhinavxt.debforge.domain.MediaKind
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -67,13 +72,46 @@ class TitlesViewModelTest {
 
     private fun viewModel(
         hasKey: MutableStateFlow<Boolean> = MutableStateFlow(true),
-        toggle: suspend (TmdbTitle) -> Unit = {}
+        toggle: suspend (TmdbTitle) -> Unit = {},
+        profile: MutableStateFlow<Long> = MutableStateFlow(1L),
+        watchlist: (Long) -> Flow<List<WatchlistEntity>> = { flowOf(emptyList()) },
+        toggleFor: (suspend (Long, TmdbTitle) -> Unit)? = null
     ) = TitlesViewModel(
-        TmdbBrowseRepository(api, hasKey, { Locale.US }, { 0L }), hasKey, flowOf(emptyList()), toggle, follows,
+        TmdbBrowseRepository(api, hasKey, { Locale.US }, { 0L }), hasKey, profile, watchlist, toggleFor ?: { _, t -> toggle(t) }, follows,
         { "English ${it.title}" }
     ).also { idle() }
 
     private val TitlesViewModel.movies get() = state.value.rows.getValue(TmdbList.POPULAR_MOVIES)
+
+    @Test fun theWatchlistAndWantToWatchFollowTheActiveProfile() {
+        fun row(p: Long) = WatchlistEntity(
+            profileId = p, tmdbId = p, kind = MediaKind.MOVIE, title = "of $p", originalTitle = null, year = null,
+            releaseDate = null, posterPath = null, imdbId = null, targetSeason = null, addedAt = p
+        )
+        val profile = MutableStateFlow(1L)
+        val toggled = mutableListOf<Long>()
+        val vm = viewModel(profile = profile, watchlist = { flowOf(listOf(row(it))) }, toggleFor = { p, _ -> toggled += p })
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        scope.launch { vm.wanted.collect {} }
+        idle()
+        assertEquals(listOf("of 1"), vm.wanted.value.map { it.title })
+        profile.value = 2
+        idle()
+        assertEquals(listOf("of 2"), vm.wanted.value.map { it.title })
+        vm.toggleWanted(row(2).asTitle())
+        idle()
+        assertEquals(listOf(2L), toggled)
+
+        // The Watchlist screen too.
+        val screen = WatchlistViewModel(profile, { flowOf(listOf(row(it))) }, flowOf(true), {}, { null }, {}, {})
+        scope.launch { screen.state.collect {} }
+        idle()
+        assertEquals(listOf("of 2"), screen.state.value.rows?.map { it.title })
+        profile.value = 1
+        idle()
+        assertEquals(listOf("of 1"), screen.state.value.rows?.map { it.title })
+        scope.cancel()
+    }
 
     @Test fun rowsLoadTheFirstPageAndMoreNearTheEndUpToFive() {
         val vm = viewModel()

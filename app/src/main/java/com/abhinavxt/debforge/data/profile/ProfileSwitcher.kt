@@ -13,7 +13,7 @@ sealed interface SwitchResult {
     /** The profile asked for is now the active one. */
     data object Switched : SwitchResult
 
-    /** Ask for the PIN and call again with it; [waitMs] is how long until a try is taken. */
+    /** Ask for the PIN (again, if one was given too early to be checked) and call again with it; [waitMs] is how long until a try is taken. */
     data class PinRequired(val waitMs: Long) : SwitchResult
 
     /** The PIN was not taken; [waitMs] is how long until the next try is. */
@@ -67,7 +67,8 @@ class ProfileSwitcher @Inject constructor(
                 when (val checked = lock.verify(id, pin)) {
                     PinResult.Correct -> Unit
                     is PinResult.Wrong -> return SwitchResult.WrongPin(checked.waitMs)
-                    is PinResult.Wait -> return SwitchResult.WrongPin(checked.waitMs)
+                    // Never checked, so not wrong: the wait is shown again.
+                    is PinResult.Wait -> return SwitchResult.PinRequired(checked.waitMs)
                 }
             } else if (id != DEFAULT_PROFILE_ID) {
                 return SwitchResult.LockUnavailable

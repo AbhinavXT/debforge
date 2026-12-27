@@ -48,6 +48,7 @@ object DownloadNotifications {
     private const val WATCHLIST_OPEN_REQUEST = 1020
     /** More finds than this in one check are summed up in one notification. */
     private const val WATCHLIST_MAX_SEPARATE = 3
+    private const val WATCHLIST_HIDDEN_ID = -1
     private const val FEED_GONE_BASE = 20000
     private const val STOPPED_ID = 1005
     private const val STORAGE_ID = 1006
@@ -357,7 +358,9 @@ object DownloadNotifications {
     }
 
     /** Releases found for watchlist titles: one notification each, or a summary when there are many. */
-    fun notifyWatchlist(context: Context, notices: List<WatchlistNotice>) {
+    fun notifyWatchlist(context: Context, all: List<WatchlistNotice>) {
+        val (hidden, notices) = all.partition { it.hidden }
+        if (hidden.isNotEmpty()) notifyWatchlistHidden(context, hidden.size)
         if (notices.size <= WATCHLIST_MAX_SEPARATE) {
             notices.forEach { notifyWatchlistTitle(context, it) }
             return
@@ -375,6 +378,12 @@ object DownloadNotifications {
 
     /** One found title; also replaces its notification after the Add button. */
     fun notifyWatchlistTitle(context: Context, notice: WatchlistNotice) {
+        if (notice.hidden) {
+            // Locked since it was posted: the old one names it.
+            cancelWatchlistTitle(context, notice.rowId)
+            notifyWatchlistHidden(context, 1)
+            return
+        }
         val state = when {
             notice.addedTo != null -> context.getString(R.string.watchlist_bg_added_to, notice.addedTo)
             notice.cachedOn != null -> context.getString(R.string.watchlist_bg_cached_on, notice.cachedOn)
@@ -401,6 +410,12 @@ object DownloadNotifications {
         }
         postWatchlist(context, notice.rowId.toInt(), builder)
     }
+
+    /** Finds of locked profiles: how many, never which. */
+    private fun notifyWatchlistHidden(context: Context, count: Int) = postWatchlist(
+        context, WATCHLIST_HIDDEN_ID,
+        watchlistBuilder(context).setContentTitle(context.resources.getQuantityString(R.plurals.watchlist_bg_found_many, count, count))
+    )
 
     fun cancelWatchlistTitle(context: Context, rowId: Long) {
         runCatching { context.getSystemService(NotificationManager::class.java).cancel(WATCHLIST_TAG, rowId.toInt()) }

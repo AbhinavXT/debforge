@@ -7,6 +7,9 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -20,6 +23,8 @@ class DebForgeApp : Application() {
     @Inject lateinit var playerWidgetSync: com.abhinavxt.debforge.widget.PlayerWidgetSync
     @Inject lateinit var followStore: com.abhinavxt.debforge.data.follow.FollowStore
     @Inject lateinit var syncFolder: com.abhinavxt.debforge.data.backup.SyncFolder
+    @Inject lateinit var profileAccess: com.abhinavxt.debforge.data.profile.ProfileAccess
+    @Inject lateinit var carLibrary: com.abhinavxt.debforge.player.car.CarLibrary
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -31,6 +36,7 @@ class DebForgeApp : Application() {
         }
         CrashReporter.install(this)
         com.abhinavxt.debforge.ui.AppLockState.follow(this, settingsStore)
+        followProfileLock()
         com.abhinavxt.debforge.download.DownloadFiles.init(this)
         com.abhinavxt.debforge.data.provider.ProviderCalls.init(this)
         // Upgrade tokens saved in plaintext by older versions to encrypted
@@ -53,6 +59,18 @@ class DebForgeApp : Application() {
             runCatching {
                 com.abhinavxt.debforge.download.follow.FollowJobService.sync(this@DebForgeApp, followStore.all().isNotEmpty())
             }
+        }
+    }
+
+    /** Keeps a locked profile out of recents, and tells a connected car when it has been passed. */
+    private fun followProfileLock() {
+        // At once, before the first screen; the database answers later.
+        com.abhinavxt.debforge.ui.AppLockState.profileLocked(profileAccess.lockedNow())
+        profileAccess.follow(appScope)
+        val main = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        main.launch { profileAccess.state.collect { com.abhinavxt.debforge.ui.AppLockState.profileLocked(it.locked) } }
+        main.launch {
+            profileAccess.state.map { it.passed }.distinctUntilChanged().drop(1).collect { carLibrary.onProfileChanged() }
         }
     }
 

@@ -60,7 +60,7 @@ class ProfileOpener(
     fun open(profile: Profile, activity: Activity) {
         if (opening?.isActive == true) return
         _error.value = null
-        opening = scope.launch { apply(profile, attempt(profile, activity, null)) }
+        opening = scope.launch { apply(profile, attempt(profile, activity, null), typed = false) }
     }
 
     fun digit(digit: Char, activity: Activity) {
@@ -70,7 +70,7 @@ class ProfileOpener(
         if (entry == now.entry) return
         _prompt.value = now.copy(entry = entry, wrong = false, checking = entry.complete)
         if (!entry.complete) return
-        opening = scope.launch { apply(now.profile, attempt(now.profile, activity, entry.digits)) }
+        opening = scope.launch { apply(now.profile, attempt(now.profile, activity, entry.digits), typed = true) }
     }
 
     fun backspace() = _prompt.update { if (it == null || it.checking) it else it.copy(entry = it.entry.backspace()) }
@@ -92,12 +92,12 @@ class ProfileOpener(
         SwitchResult.Failed
     }
 
-    private fun apply(profile: Profile, result: SwitchResult) {
+    private fun apply(profile: Profile, result: SwitchResult, typed: Boolean) {
         // Closed while the PIN was being checked: only a success still counts.
-        val closed = _prompt.value == null
+        val closed = typed && _prompt.value == null
         when (result) {
             SwitchResult.Switched -> { cancel(); onOpened(profile) }
-            is SwitchResult.PinRequired -> ask(profile, result.waitMs, wrong = false)
+            is SwitchResult.PinRequired -> if (!closed) ask(profile, result.waitMs, wrong = false)
             is SwitchResult.WrongPin -> if (!closed) ask(profile, result.waitMs, wrong = true)
             SwitchResult.Cancelled -> cancel()
             SwitchResult.LockUnavailable -> fail(OpenError.LOCK_UNAVAILABLE)

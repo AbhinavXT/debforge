@@ -11,6 +11,7 @@ import com.abhinavxt.debforge.data.local.DownloadDao
 import com.abhinavxt.debforge.data.local.DownloadEntity
 import com.abhinavxt.debforge.data.playback.AudioLists
 import com.abhinavxt.debforge.data.prefs.SettingsStore
+import com.abhinavxt.debforge.data.profile.ProfileAccess
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionKind
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository
 import com.abhinavxt.debforge.data.youtube.decodeEntities
@@ -34,6 +35,7 @@ import com.abhinavxt.debforge.ui.media.GroupMarker
 import com.abhinavxt.debforge.ui.media.PlaylistRow
 import com.abhinavxt.debforge.ui.media.SMART_LISTS
 import com.abhinavxt.debforge.ui.media.SMART_MOST
+import com.abhinavxt.debforge.ui.media.SMART_NEVER
 import com.abhinavxt.debforge.ui.media.SMART_RECENT
 import com.abhinavxt.debforge.ui.media.YouTubeLocals
 import com.abhinavxt.debforge.ui.media.displayTitle
@@ -63,6 +65,10 @@ internal fun playId(parent: String, entry: String): String = "play/${Uri.encode(
 internal fun parsePlayId(id: String): Pair<String, String>? =
     id.split('/').takeIf { it.size == 3 && it[0] == "play" }?.let { Uri.decode(it[1]) to Uri.decode(it[2]) }
 
+/** The lists built from the profile's own history: not shown until it is passed. */
+internal fun carHides(node: String, passed: Boolean): Boolean =
+    !passed && (node == "continue" || node == SMART_MOST || node == SMART_NEVER)
+
 /** The browse tree a car shows, and playing its rows. Car screens show four root tabs at most, so favourites head the playlists. */
 @Singleton
 class CarLibrary @Inject constructor(
@@ -72,15 +78,18 @@ class CarLibrary @Inject constructor(
     private val subs: SubscriptionRepository,
     private val history: PlayHistory,
     private val settings: SettingsStore,
-    private val audio: AudioPlayer
+    private val audio: AudioPlayer,
+    private val access: ProfileAccess
 ) {
     val root: MediaItem = folder(ROOT, context.getString(R.string.app_name))
 
     /** Null for an unknown node. */
     suspend fun children(parent: String): List<MediaItem>? = withContext(Dispatchers.Default) {
+        val passed = access.passed()
+        if (carHides(parent, passed)) return@withContext emptyList()
         when {
-            parent == ROOT -> listOf(
-                folder(CONTINUE, context.getString(R.string.home_continue_listening)),
+            parent == ROOT -> listOfNotNull(
+                folder(CONTINUE, context.getString(R.string.home_continue_listening)).takeUnless { carHides(CONTINUE, passed) },
                 folder(MUSIC, context.getString(R.string.yt_mode_audio)),
                 folder(PLAYLISTS, context.getString(R.string.yt_type_playlists)),
                 folder(PODCASTS, context.getString(R.string.podcasts_chip))
@@ -93,7 +102,7 @@ class CarLibrary @Inject constructor(
                 folder("$GROUPS${BrowseMode.FOLDERS}", context.getString(R.string.media_browse_folders))
             )
             parent == PLAYLISTS -> listOf(folder(FAVOURITES, context.getString(R.string.media_list_favourites))) +
-                lists.snapshot().playlists.map { folder(PLAYLIST + it.id, it.name) } + smartFolders()
+                lists.snapshot().playlists.map { folder(PLAYLIST + it.id, it.name) } + smartFolders(passed)
             parent.startsWith(GROUPS) -> {
                 val mode = modeOf(parent.removePrefix(GROUPS)) ?: return@withContext null
                 groupsOf(audioRows(), mode, downloadRoot()).map { folder("$GROUP$mode:${it.key}", groupTitle(it, mode)) }
@@ -131,6 +140,7 @@ class CarLibrary @Inject constructor(
     suspend fun play(id: String): Boolean {
         if (id.isBlank()) return audio.state.value.isPlaying || audio.playFromMediaKey(WidgetAction.TOGGLE)
         val (parent, entry) = parsePlayId(id) ?: return false
+        if (carHides(parent, access.passed())) return false
         when {
             parent == CONTINUE -> {
                 val e = continueRows().firstOrNull { it.itemId == entry } ?: return false
@@ -185,10 +195,10 @@ class CarLibrary @Inject constructor(
     private suspend fun audioPlays() = history.all().filter { it.kind == HistoryKind.AUDIO }.associate { it.itemId to it.playCount }
 
     /** Most played, Recently added and Never played, those that have tracks. */
-    private suspend fun smartFolders(): List<MediaItem> {
+    private suspend fun smartFolders(passed: Boolean): List<MediaItem> {
         val rows = audioRows()
         val plays = audioPlays()
-        return SMART_LISTS.filter { smartList(rows, it, plays).orEmpty().isNotEmpty() }.map { id ->
+        return SMART_LISTS.filter { !carHides(it, passed) && smartList(rows, it, plays).orEmpty().isNotEmpty() }.map { id ->
             folder(id, context.getString(when (id) {
                 SMART_MOST -> R.string.media_list_most_played
                 SMART_RECENT -> R.string.media_list_recently_added

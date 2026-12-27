@@ -33,6 +33,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.abhinavxt.debforge.data.profile.ProfileDao
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -50,7 +51,9 @@ data class WatchlistNotice(
     val addedTo: String? = null,
     /** A signed-in service takes magnets, so Add can be offered. */
     val canAdd: Boolean = true,
-    val error: String? = null
+    val error: String? = null,
+    /** Only locked profiles want it: [name] is blank and the notification just counts. */
+    val hidden: Boolean = false
 )
 
 data class WatchlistSettings(
@@ -78,6 +81,9 @@ interface WatchlistEnv {
     fun noServiceMessage(): String
     fun addTimeoutMessage(): String
     fun notify(notices: List<WatchlistNotice>)
+
+    /** The profiles whose titles a notification must not name. */
+    suspend fun lockedProfiles(): Set<Long>
 }
 
 /**
@@ -209,7 +215,8 @@ class WatchlistChecker @Inject constructor(
                     .forEach { dao.setChecked(it.id, it.lastCheckedAt, env.addTimeoutMessage()) }
                 val row = rows.firstNotNullOfOrNull { dao.get(it.id) } ?: return@isolated true
                 val resolution = row.foundTitle?.let { WatchlistMatch.resolutionOf(releaseNamed(it)) }
-                notices += notice(row, resolution, row.foundSize, row.foundCached == true).copy(
+                val notice = notice(row, resolution, row.foundSize, row.foundCached == true)
+                notices += if (notice.hidden) notice else notice.copy(
                     cachedOn = cachedOn[row.foundHash]?.let(env::serviceName),
                     addedTo = addedName(row),
                     canAdd = target != null,
@@ -299,7 +306,12 @@ class WatchlistChecker @Inject constructor(
     private fun releaseNamed(title: String) =
         com.abhinavxt.debforge.domain.SearchResult("", title, "", 0, null, null, null, null, null)
 
-    private fun notice(row: WatchlistEntity, resolution: String?, size: Long?, cached: Boolean): WatchlistNotice {
+    private suspend fun notice(row: WatchlistEntity, resolution: String?, size: Long?, cached: Boolean): WatchlistNotice {
+        val locked = env.lockedProfiles()
+        // A title an open profile wants too gives nothing away.
+        if (locked.isNotEmpty() && dao.sameTitle(row.kind, row.tmdbId).all { it.profileId in locked }) {
+            return WatchlistNotice(row.id, "", null, null, cached = false, canAdd = false, hidden = true)
+        }
         val name = when {
             row.kind == MediaKind.SHOW -> "%s · S%02d".format(java.util.Locale.ROOT, row.title, row.targetSeason ?: 1)
             row.year != null -> "${row.title} (${row.year})"
@@ -327,8 +339,11 @@ class AppWatchlistEnv @Inject constructor(
     private val searchRepository: SearchRepository,
     private val auth: AuthRepository,
     private val downloads: DownloadsRepository,
-    private val prefs: SettingsStore
+    private val prefs: SettingsStore,
+    private val profiles: ProfileDao
 ) : WatchlistEnv {
+
+    override suspend fun lockedProfiles(): Set<Long> = profiles.all().filter { it.locked }.map { it.id }.toSet()
 
     override suspend fun sourceCount(): Int = sources.all().size
 

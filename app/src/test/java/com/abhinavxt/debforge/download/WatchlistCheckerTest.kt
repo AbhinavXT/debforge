@@ -16,6 +16,7 @@ import com.abhinavxt.debforge.domain.SearchResult
 import com.abhinavxt.debforge.download.follow.CachedHashes
 import com.abhinavxt.debforge.download.follow.WatchlistChecker
 import com.abhinavxt.debforge.download.follow.WatchlistEnv
+import com.abhinavxt.debforge.download.DownloadNotifications
 import com.abhinavxt.debforge.download.follow.WatchlistNotice
 import com.abhinavxt.debforge.download.follow.WatchlistSettings
 import com.abhinavxt.debforge.download.follow.jobNeeded
@@ -82,6 +83,8 @@ class WatchlistCheckerTest {
         override suspend fun settings() = WatchlistSettings(autoAdd = autoAdd)
         override fun checkFailedMessage() = "failed"
         override fun noServiceMessage() = "no service"
+        var locked = emptySet<Long>()
+        override suspend fun lockedProfiles() = locked
         override fun notify(notices: List<WatchlistNotice>) {
             if (notifyThrows) error("no notification")
             this.notices += notices
@@ -171,6 +174,37 @@ class WatchlistCheckerTest {
         checker.add(a)
         assertEquals(WatchState.ADDED, dao.get(b)!!.state)
         assertEquals(1, env.added.size)
+    }
+
+    @Test
+    fun aLockedProfilesTitleIsNotNamed() = runBlocking {
+        dune(profileId = 2)
+        env.locked = setOf(2L)
+        checker.check()
+        val notice = env.notices.single()
+        assertTrue(notice.hidden)
+        assertEquals("", notice.name)
+        assertEquals(false, notice.canAdd)
+    }
+
+    @Test
+    fun aTitleAnOpenProfileWantsTooIsNamed() = runBlocking {
+        dune()
+        dune(profileId = 2)
+        env.locked = setOf(2L)
+        checker.check()
+        assertEquals("Dune: Part Two (2024)", env.notices.single().name)
+    }
+
+    @Test
+    fun hiddenFindsArePostedAsACountOnly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val hidden = WatchlistNotice(5, "", null, null, cached = false, canAdd = false, hidden = true)
+        DownloadNotifications.notifyWatchlist(context, listOf(hidden, hidden.copy(rowId = 6)))
+        val posted = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single()
+        assertEquals("2 titles from your watchlist found", posted.extras.getString("android.title"))
+        assertNull(posted.extras.getCharSequence("android.text"))
+        assertNull(posted.actions)
     }
 
     @Test

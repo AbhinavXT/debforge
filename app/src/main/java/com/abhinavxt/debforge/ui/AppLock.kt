@@ -23,6 +23,7 @@ object AppLockState {
     private var startedCount = 0 // activities of the app on screen; moving between them is not leaving
     private var current: java.lang.ref.WeakReference<Activity>? = null
     private var lock: java.lang.ref.WeakReference<Activity>? = null // the LockActivity, while it exists
+    private var profileLocked = false // the active profile has a lock: kept out of recents as app lock is
     private var promptSignal: CancellationSignal? = null // the system prompt showing, if any
     val prompting get() = promptSignal != null
     fun promptStarted(s: CancellationSignal) { promptSignal = s }
@@ -101,10 +102,16 @@ object AppLockState {
 
     val waiting = com.abhinavxt.debforge.domain.ExpiringQueue<Intent>()
 
+    fun profileLocked(locked: Boolean) {
+        profileLocked = locked
+        current?.get()?.let(::recents)
+    }
+
     private fun recents(a: Activity) {
         val sdk = android.os.Build.VERSION.SDK_INT
-        if (sdk >= 33) a.setRecentsScreenshotEnabled(enabled != true)
-        else if (AppLockRule.needsSecureWindow(sdk, enabled)) a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        val hide = AppLockRule.hideFromRecents(enabled, profileLocked)
+        if (sdk >= 33) a.setRecentsScreenshotEnabled(!hide)
+        else if (AppLockRule.needsSecureWindow(sdk, hide)) a.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         else a.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
     }
 

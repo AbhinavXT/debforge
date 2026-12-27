@@ -91,8 +91,9 @@ data class TitlesState(
 class TitlesViewModel internal constructor(
     private val browse: TmdbBrowseRepository,
     enabled: Flow<Boolean>,
-    watchlist: Flow<List<WatchlistEntity>>,
-    private val toggle: suspend (TmdbTitle) -> Unit,
+    private val activeId: StateFlow<Long>,
+    watchlistOf: (Long) -> Flow<List<WatchlistEntity>>,
+    private val toggle: suspend (Long, TmdbTitle) -> Unit,
     private val follows: ShowFollows,
     private val englishName: suspend (TmdbTitle) -> String
 ) : ViewModel() {
@@ -108,8 +109,9 @@ class TitlesViewModel internal constructor(
     ) : this(
         browse,
         metadata.enabled,
-        active.id.flatMapLatest { repository.observe(it) },
-        { repository.toggle(active.current, it) },
+        active.id,
+        repository::observe,
+        { profile, title -> repository.toggle(profile, title) },
         follows,
         api::englishTitle
     )
@@ -117,7 +119,7 @@ class TitlesViewModel internal constructor(
     private val _state = MutableStateFlow(TitlesState())
     val state: StateFlow<TitlesState> = _state.asStateFlow()
 
-    val wanted: StateFlow<List<WatchlistEntity>> = watchlist
+    val wanted: StateFlow<List<WatchlistEntity>> = activeId.flatMapLatest { watchlistOf(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val _selected = MutableStateFlow<TmdbTitle?>(null)
@@ -256,7 +258,7 @@ class TitlesViewModel internal constructor(
         _busy.update { it + title.key }
         viewModelScope.launch {
             try {
-                toggle(title)
+                toggle(activeId.value, title)
             } finally {
                 _busy.update { it - title.key }
             }

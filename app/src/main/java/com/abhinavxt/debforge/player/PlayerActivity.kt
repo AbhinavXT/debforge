@@ -80,8 +80,7 @@ import com.abhinavxt.debforge.ui.browse.playExternally
 class PlayerActivity : ComponentActivity() {
 
     @Inject lateinit var session: VideoSession
-    @Inject lateinit var profiles: com.abhinavxt.debforge.data.profile.ProfileRepository
-    @Inject lateinit var activeProfile: com.abhinavxt.debforge.data.profile.ActiveProfile
+    @Inject lateinit var profileAccess: com.abhinavxt.debforge.data.profile.ProfileAccess
     @Inject lateinit var settings: com.abhinavxt.debforge.data.prefs.SettingsStore
     @Inject lateinit var caster: com.abhinavxt.debforge.player.cast.DlnaCaster
     @Inject lateinit var downloads: com.abhinavxt.debforge.download.DownloadController
@@ -144,7 +143,7 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val uri = intent.data ?: run { finish(); return }
         // Brought back after the process died: a locked profile has to be passed again, in MainActivity.
-        if (savedInstanceState != null && !runBlocking { profiles.isUnlockedThisSession(activeProfile.current) }) {
+        if (savedInstanceState != null && !profileAccess.unlockedNow()) {
             finish()
             return
         }
