@@ -1798,4 +1798,42 @@
         <item quantity="many">Найдено %d фильмов и сериалов из вашего списка</item>
         <item quantity="other">Найдено %d фильмов и сериалов из вашего списка</item>
     </plurals>
+
+    <!-- watchlist ui -->
+    <string name="discover_titles">Кино и ТВ</string>
+    <string name="titles_search_hint">Поиск фильмов и сериалов</string>
+    <string name="titles_want_row">Хочу посмотреть</string>
+    <string name="titles_see_all">Показать все</string>
+    <string name="titles_trending_movies">Фильмы в тренде</string>
+    <string name="titles_trending_shows">Сериалы в тренде</string>
+    <string name="titles_popular_movies">Популярные фильмы</string>
+    <string name="titles_popular_shows">Популярные сериалы</string>
+    <string name="titles_upcoming">Скоро в прокате</string>
+    <string name="titles_on_air">Сейчас в эфире</string>
+    <string name="titles_needs_key">Для раздела «Кино и ТВ» нужен ваш бесплатный ключ TMDB</string>
+    <string name="titles_setup_key">Настроить ключ</string>
+    <string name="titles_get_key">Получить ключ на TMDB</string>
+    <string name="titles_err_key">TMDB отклонил ваш ключ</string>
+    <string name="titles_err_busy">TMDB перегружен. Повторите чуть позже.</string>
+    <string name="titles_err_offline">Не удалось связаться с TMDB</string>
+    <string name="titles_err_other">Не удалось загрузить этот список</string>
+    <string name="title_wanted">В вашем списке</string>
+    <string name="title_search_now">Искать сейчас</string>
+    <string name="title_follow">Следить за новыми сериями</string>
+    <string name="title_unfollow">Не следить</string>
+    <string name="watchlist_title">Список к просмотру</string>
+    <string name="watchlist_filter_found">Найдено</string>
+    <string name="watchlist_filter_waiting">Ожидают</string>
+    <string name="watchlist_filter_empty">Здесь пока пусто</string>
+    <string name="watchlist_state_out">Выходит %1$s</string>
+    <string name="watchlist_state_looking">Ищем · проверено %1$s</string>
+    <string name="watchlist_state_waiting">Ждёт первой проверки</string>
+    <string name="watchlist_state_found">Найдено: %1$s</string>
+    <string name="watchlist_state_added">Добавлено в %1$s</string>
+    <string name="watchlist_state_no_source">Добавьте источник поиска, чтобы получать уведомления</string>
+    <string name="watchlist_add">Добавить</string>
+    <string name="watchlist_remove">Убрать</string>
+    <string name="watchlist_empty_title">Ваш список пуст</string>
+    <string name="watchlist_empty_body">Откройте фильм или сериал в разделе «Обзор» и нажмите «Хочу посмотреть».</string>
+    <string name="watchlist_browse">Открыть «Кино и ТВ»</string>
 </resources>

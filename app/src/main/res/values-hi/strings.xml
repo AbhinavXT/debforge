@@ -1652,4 +1652,42 @@
         <item quantity="one">आपकी वॉचलिस्ट का %d टाइटल मिला</item>
         <item quantity="other">आपकी वॉचलिस्ट के %d टाइटल मिले</item>
     </plurals>
+
+    <!-- watchlist ui -->
+    <string name="discover_titles">फ़िल्में और टीवी</string>
+    <string name="titles_search_hint">फ़िल्में और शो खोजें</string>
+    <string name="titles_want_row">देखना है</string>
+    <string name="titles_see_all">सभी देखें</string>
+    <string name="titles_trending_movies">ट्रेंडिंग फ़िल्में</string>
+    <string name="titles_trending_shows">ट्रेंडिंग शो</string>
+    <string name="titles_popular_movies">लोकप्रिय फ़िल्में</string>
+    <string name="titles_popular_shows">लोकप्रिय शो</string>
+    <string name="titles_upcoming">आने वाली फ़िल्में</string>
+    <string name="titles_on_air">अभी प्रसारित</string>
+    <string name="titles_needs_key">फ़िल्में और टीवी के लिए आपकी मुफ़्त TMDB कुंजी चाहिए</string>
+    <string name="titles_setup_key">कुंजी सेट करें</string>
+    <string name="titles_get_key">TMDB से कुंजी पाएँ</string>
+    <string name="titles_err_key">TMDB ने आपकी कुंजी अस्वीकार कर दी</string>
+    <string name="titles_err_busy">TMDB अभी व्यस्त है। थोड़ी देर में फिर कोशिश करें।</string>
+    <string name="titles_err_offline">TMDB से संपर्क नहीं हो सका</string>
+    <string name="titles_err_other">यह सूची लोड नहीं हो सकी</string>
+    <string name="title_wanted">आपकी वॉचलिस्ट में है</string>
+    <string name="title_search_now">अभी खोजें</string>
+    <string name="title_follow">नए एपिसोड फ़ॉलो करें</string>
+    <string name="title_unfollow">फ़ॉलो करना बंद करें</string>
+    <string name="watchlist_title">वॉचलिस्ट</string>
+    <string name="watchlist_filter_found">मिल गए</string>
+    <string name="watchlist_filter_waiting">इंतज़ार में</string>
+    <string name="watchlist_filter_empty">यहाँ अभी कुछ नहीं है</string>
+    <string name="watchlist_state_out">रिलीज़ %1$s</string>
+    <string name="watchlist_state_looking">खोज जारी · पिछली जाँच %1$s</string>
+    <string name="watchlist_state_waiting">पहली जाँच का इंतज़ार</string>
+    <string name="watchlist_state_found">मिला: %1$s</string>
+    <string name="watchlist_state_added">%1$s में जोड़ा गया</string>
+    <string name="watchlist_state_no_source">सूचना पाने के लिए कोई खोज स्रोत जोड़ें</string>
+    <string name="watchlist_add">जोड़ें</string>
+    <string name="watchlist_remove">हटाएँ</string>
+    <string name="watchlist_empty_title">आपकी वॉचलिस्ट खाली है</string>
+    <string name="watchlist_empty_body">Discover में कोई फ़िल्म या शो खोलें और “देखना है” पर टैप करें।</string>
+    <string name="watchlist_browse">फ़िल्में और टीवी देखें</string>
 </resources>

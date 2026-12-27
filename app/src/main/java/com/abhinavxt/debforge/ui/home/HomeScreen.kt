@@ -98,6 +98,11 @@ import com.abhinavxt.debforge.ui.homepage.HomeShortcut
 import com.abhinavxt.debforge.ui.browser.BrowserScreen
 import com.abhinavxt.debforge.ui.browser.BrowserViewModel
 import com.abhinavxt.debforge.ui.youtube.SEG_WEB
+import com.abhinavxt.debforge.ui.youtube.SEG_TITLES
+import com.abhinavxt.debforge.ui.discover.TitlesPane
+import com.abhinavxt.debforge.ui.discover.WatchlistScreen
+import com.abhinavxt.debforge.ui.settings.SettingsTarget
+import com.abhinavxt.debforge.domain.SearchKind
 import com.abhinavxt.debforge.ui.youtube.SEG_YOUTUBE
 import com.abhinavxt.debforge.ui.youtube.segmentAfterChannel
 import com.abhinavxt.debforge.ui.youtube.segmentBeforeChannel
@@ -174,9 +179,12 @@ internal enum class HomeTab(
 /** Play history: pushed from the Media tab header, so it is a route but not a tab. */
 private const val HISTORY_ROUTE = "history"
 
+/** Movies and shows marked "Want to watch": pushed from Discover or its notification. */
+private const val WATCHLIST_ROUTE = "watchlist"
+
 /** Screens reached from a header icon: Back returns to where they were opened from. */
 private fun isPushedRoute(route: String?) =
-    route == HomeTab.Active.route || route == HomeTab.Settings.route || route == HISTORY_ROUTE
+    route == HomeTab.Active.route || route == HomeTab.Settings.route || route == HISTORY_ROUTE || route == WATCHLIST_ROUTE
 
 /**
  * The app shell. Bottom-nav switches between Browse / Search / Active / Browser /
@@ -378,6 +386,16 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
         }
     }
 
+    val watchlistRequested by NowPlayingRequest.openWatchlist.collectAsStateWithLifecycle()
+    LaunchedEffect(watchlistRequested) {
+        if (watchlistRequested) {
+            nowPlaying = false
+            if (videoExpanded) videoLauncher.dispatch(VideoModeEvent.Minimise)
+            pushRoute(WATCHLIST_ROUTE)
+            NowPlayingRequest.openWatchlist.value = false
+        }
+    }
+
     // A YouTube link shared into the app (cold start or already open).
     val pendingYouTube by shell.pending.youtube.collectAsStateWithLifecycle()
     LaunchedEffect(pendingYouTube) {
@@ -440,6 +458,15 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
         val bar = currentPrefs.bar
         if (TabConfig.opensWeb(key, bar)) discoverSegment = SEG_WEB
         go(HomeTab.of(if (key == TabConfig.BROWSER) TabConfig.browserTab(bar) else key) ?: return)
+    }
+    // "Search now" on a movie or show: the Search tab takes the query itself.
+    fun searchFor(query: String, kind: SearchKind) {
+        NowPlayingRequest.searchFor.value = SearchFor(query, kind)
+        go(HomeTab.Search)
+    }
+    fun openSearchSources() {
+        SettingsTarget.section.value = SettingsTarget.SEARCH_SOURCES
+        push(HomeTab.Settings)
     }
     // Tabs left out of the bar stay reachable through go(): the bar then just highlights nothing.
     val barTabs = prefs.bar.mapNotNull(HomeTab::of)
@@ -526,6 +553,10 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
                                 viewModel = browserViewModel()
                             )
                         },
+                        titles = {
+                            TitlesPane(onSearch = ::searchFor, onOpenWatchlist = { pushRoute(WATCHLIST_ROUTE) })
+                        },
+                        onOpenWatchlist = { pushRoute(WATCHLIST_ROUTE) },
                         viewModel = youtubeViewModel)
                 }
                 composable(HomeTab.Media.route) {
@@ -542,6 +573,16 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
                 composable(HISTORY_ROUTE) {
                     Pushed(wide, onBack = ::backFromPushed) {
                         HistoryScreen(onOpenYouTube = { url -> youtubeViewModel.offer(url); go(HomeTab.YouTube) })
+                    }
+                }
+                composable(WATCHLIST_ROUTE) {
+                    Pushed(wide, onBack = ::backFromPushed) {
+                        WatchlistScreen(
+                            onSearch = ::searchFor,
+                            onAdd = { addViewModel.open(prefillText = it) },
+                            onBrowse = { discoverSegment = SEG_TITLES; go(HomeTab.YouTube) },
+                            onOpenSearchSources = ::openSearchSources
+                        )
                     }
                 }
                 composable(HomeTab.Active.route) {

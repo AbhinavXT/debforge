@@ -71,6 +71,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Download
@@ -187,6 +188,8 @@ internal val LocalDiscoverTopBar = androidx.compose.runtime.staticCompositionLoc
 
 const val SEG_PODCASTS = 1
 const val SEG_WEB = 2
+/** TMDB movies and shows, and the way into the Watchlist. */
+const val SEG_TITLES = 3
 
 /** The segment to restore when a channel page closes: the one remembered when it opened, else the one showing now. */
 internal fun segmentAfterChannel(remembered: Int?, current: Int): Int = remembered ?: current
@@ -206,6 +209,9 @@ fun YouTubeScreen(
     onSegment: (Int) -> Unit = {},
     /** The in-app browser, shown in the Web segment. */
     web: @Composable () -> Unit = {},
+    /** Movies and shows from TMDB, shown in that segment. */
+    titles: @Composable () -> Unit = {},
+    onOpenWatchlist: () -> Unit = {},
     viewModel: YouTubeViewModel = hiltViewModel()
 ) {
     val ui by viewModel.ui.collectAsStateWithLifecycle()
@@ -381,20 +387,27 @@ fun YouTubeScreen(
                 if (segment == SEG_YOUTUBE) IconButton(onClick = { observedOpen = true }) {
                     Icon(Icons.Rounded.Autorenew, contentDescription = stringResource(R.string.yt_observe_sources_title))
                 }
+                if (segment == SEG_TITLES) IconButton(onClick = onOpenWatchlist) {
+                    Icon(Icons.Rounded.Bookmarks, contentDescription = stringResource(R.string.watchlist_title))
+                }
                 HeaderNavActions(onOpenSettings, onOpenDownloads = onOpenDownloads, activeCount = activeDownloads)
             }
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                listOf("YouTube", stringResource(R.string.podcasts_chip), stringResource(R.string.discover_web)).forEachIndexed { i, label ->
+                val labels = listOf("YouTube", stringResource(R.string.podcasts_chip), stringResource(R.string.discover_web), stringResource(R.string.discover_titles))
+                labels.forEachIndexed { i, label ->
                     SegmentedButton(
                         selected = segment == i,
                         onClick = { onSegment(i) },
-                        shape = SegmentedButtonDefaults.itemShape(i, 3),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) { Text(label, maxLines = 1) }
+                        shape = SegmentedButtonDefaults.itemShape(i, labels.size),
+                        // Four labels on a phone: the longest gets more of the row, and there is no room for a check mark.
+                        modifier = Modifier.weight(if (i == SEG_TITLES) 1.4f else 1f).heightIn(min = 48.dp),
+                        icon = {}
+                    ) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
             }
             if (segment == SEG_WEB) Box(Modifier.weight(1f).fillMaxWidth()) { CompositionLocalProvider(LocalDiscoverTopBar provides bar) { web() } }
+            else if (segment == SEG_TITLES) Box(Modifier.weight(1f).fillMaxWidth()) { titles() }
             else if (podcasts) Box(Modifier.weight(1f).fillMaxWidth()) {
                 com.abhinavxt.debforge.ui.media.PodcastsPane(playingId, tell = { m -> scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(m) } })
             } else Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {

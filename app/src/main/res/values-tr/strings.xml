@@ -1652,4 +1652,42 @@
         <item quantity="one">İzleme listenden %d yapım bulundu</item>
         <item quantity="other">İzleme listenden %d yapım bulundu</item>
     </plurals>
+
+    <!-- watchlist ui -->
+    <string name="discover_titles">Film ve Dizi</string>
+    <string name="titles_search_hint">Film ve dizi ara</string>
+    <string name="titles_want_row">İzlemek istiyorum</string>
+    <string name="titles_see_all">Tümünü gör</string>
+    <string name="titles_trending_movies">Gündemdeki filmler</string>
+    <string name="titles_trending_shows">Gündemdeki diziler</string>
+    <string name="titles_popular_movies">Popüler filmler</string>
+    <string name="titles_popular_shows">Popüler diziler</string>
+    <string name="titles_upcoming">Yakında gösterimde</string>
+    <string name="titles_on_air">Yayında</string>
+    <string name="titles_needs_key">Film ve Dizi için ücretsiz TMDB anahtarınız gerekiyor</string>
+    <string name="titles_setup_key">Anahtarı ayarla</string>
+    <string name="titles_get_key">TMDB\'den anahtar al</string>
+    <string name="titles_err_key">TMDB anahtarınızı reddetti</string>
+    <string name="titles_err_busy">TMDB yoğun. Biraz sonra tekrar deneyin.</string>
+    <string name="titles_err_offline">TMDB\'ye ulaşılamadı</string>
+    <string name="titles_err_other">Bu liste yüklenemedi</string>
+    <string name="title_wanted">İzleme listenizde</string>
+    <string name="title_search_now">Şimdi ara</string>
+    <string name="title_follow">Yeni bölümleri takip et</string>
+    <string name="title_unfollow">Takibi bırak</string>
+    <string name="watchlist_title">İzleme listesi</string>
+    <string name="watchlist_filter_found">Bulunanlar</string>
+    <string name="watchlist_filter_waiting">Bekleyenler</string>
+    <string name="watchlist_filter_empty">Henüz bir şey yok</string>
+    <string name="watchlist_state_out">Çıkış: %1$s</string>
+    <string name="watchlist_state_looking">Aranıyor · son kontrol %1$s</string>
+    <string name="watchlist_state_waiting">İlk kontrol bekleniyor</string>
+    <string name="watchlist_state_found">Bulundu: %1$s</string>
+    <string name="watchlist_state_added">%1$s hesabına eklendi</string>
+    <string name="watchlist_state_no_source">Bildirim almak için bir arama kaynağı ekleyin</string>
+    <string name="watchlist_add">Ekle</string>
+    <string name="watchlist_remove">Kaldır</string>
+    <string name="watchlist_empty_title">İzleme listeniz boş</string>
+    <string name="watchlist_empty_body">Keşfet\'te bir film veya dizi açıp İzlemek istiyorum\'a dokunun.</string>
+    <string name="watchlist_browse">Film ve Dizi\'ye göz at</string>
 </resources>

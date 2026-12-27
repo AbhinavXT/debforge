@@ -1654,4 +1654,42 @@
         <item quantity="one">%d title from your watchlist found</item>
         <item quantity="other">%d titles from your watchlist found</item>
     </plurals>
+
+    <!-- watchlist ui -->
+    <string name="discover_titles">Movies &amp; TV</string>
+    <string name="titles_search_hint">Search movies and shows</string>
+    <string name="titles_want_row">Want to watch</string>
+    <string name="titles_see_all">See all</string>
+    <string name="titles_trending_movies">Trending movies</string>
+    <string name="titles_trending_shows">Trending shows</string>
+    <string name="titles_popular_movies">Popular movies</string>
+    <string name="titles_popular_shows">Popular shows</string>
+    <string name="titles_upcoming">Upcoming movies</string>
+    <string name="titles_on_air">On the air</string>
+    <string name="titles_needs_key">Movies &amp; TV needs your free TMDB key</string>
+    <string name="titles_setup_key">Set up key</string>
+    <string name="titles_get_key">Get a key from TMDB</string>
+    <string name="titles_err_key">TMDB rejected your key</string>
+    <string name="titles_err_busy">TMDB is busy. Try again in a moment.</string>
+    <string name="titles_err_offline">Couldn\'t reach TMDB</string>
+    <string name="titles_err_other">Couldn\'t load this list</string>
+    <string name="title_wanted">On your watchlist</string>
+    <string name="title_search_now">Search now</string>
+    <string name="title_follow">Follow new episodes</string>
+    <string name="title_unfollow">Stop following</string>
+    <string name="watchlist_title">Watchlist</string>
+    <string name="watchlist_filter_found">Found</string>
+    <string name="watchlist_filter_waiting">Waiting</string>
+    <string name="watchlist_filter_empty">Nothing here yet</string>
+    <string name="watchlist_state_out">Out %1$s</string>
+    <string name="watchlist_state_looking">Looking · checked %1$s</string>
+    <string name="watchlist_state_waiting">Waiting for the first check</string>
+    <string name="watchlist_state_found">Found: %1$s</string>
+    <string name="watchlist_state_added">Added to %1$s</string>
+    <string name="watchlist_state_no_source">Add a search source to get alerts</string>
+    <string name="watchlist_add">Add</string>
+    <string name="watchlist_remove">Remove</string>
+    <string name="watchlist_empty_title">Your watchlist is empty</string>
+    <string name="watchlist_empty_body">Open a movie or show in Discover and tap Want to watch.</string>
+    <string name="watchlist_browse">Browse Movies &amp; TV</string>
 </resources>

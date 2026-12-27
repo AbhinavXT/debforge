@@ -1580,4 +1580,42 @@
     <plurals name="watchlist_bg_found_many">
         <item quantity="other">%d judul dari daftar tonton Anda ditemukan</item>
     </plurals>
+
+    <!-- watchlist ui -->
+    <string name="discover_titles">Film &amp; TV</string>
+    <string name="titles_search_hint">Cari film dan serial</string>
+    <string name="titles_want_row">Ingin ditonton</string>
+    <string name="titles_see_all">Lihat semua</string>
+    <string name="titles_trending_movies">Film sedang tren</string>
+    <string name="titles_trending_shows">Serial sedang tren</string>
+    <string name="titles_popular_movies">Film populer</string>
+    <string name="titles_popular_shows">Serial populer</string>
+    <string name="titles_upcoming">Segera tayang</string>
+    <string name="titles_on_air">Sedang tayang</string>
+    <string name="titles_needs_key">Film &amp; TV memerlukan kunci TMDB gratis Anda</string>
+    <string name="titles_setup_key">Siapkan kunci</string>
+    <string name="titles_get_key">Dapatkan kunci dari TMDB</string>
+    <string name="titles_err_key">TMDB menolak kunci Anda</string>
+    <string name="titles_err_busy">TMDB sedang sibuk. Coba lagi sebentar lagi.</string>
+    <string name="titles_err_offline">Tidak dapat menghubungi TMDB</string>
+    <string name="titles_err_other">Tidak dapat memuat daftar ini</string>
+    <string name="title_wanted">Ada di daftar tontonan</string>
+    <string name="title_search_now">Cari sekarang</string>
+    <string name="title_follow">Ikuti episode baru</string>
+    <string name="title_unfollow">Berhenti mengikuti</string>
+    <string name="watchlist_title">Daftar tontonan</string>
+    <string name="watchlist_filter_found">Ditemukan</string>
+    <string name="watchlist_filter_waiting">Menunggu</string>
+    <string name="watchlist_filter_empty">Belum ada apa-apa di sini</string>
+    <string name="watchlist_state_out">Rilis %1$s</string>
+    <string name="watchlist_state_looking">Mencari · diperiksa %1$s</string>
+    <string name="watchlist_state_waiting">Menunggu pemeriksaan pertama</string>
+    <string name="watchlist_state_found">Ditemukan: %1$s</string>
+    <string name="watchlist_state_added">Ditambahkan ke %1$s</string>
+    <string name="watchlist_state_no_source">Tambahkan sumber pencarian untuk mendapat pemberitahuan</string>
+    <string name="watchlist_add">Tambahkan</string>
+    <string name="watchlist_remove">Hapus</string>
+    <string name="watchlist_empty_title">Daftar tontonan kosong</string>
+    <string name="watchlist_empty_body">Buka film atau serial di Jelajahi lalu ketuk Ingin ditonton.</string>
+    <string name="watchlist_browse">Jelajahi Film &amp; TV</string>
 </resources>

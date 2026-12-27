@@ -58,6 +58,21 @@ data class TmdbPage(val items: List<TmdbTitle>, val totalPages: Int) {
     }
 }
 
+/** TMDB takes language or language-REGION: a script ("zh-Hant-TW") is left out, or turned into its usual region. */
+internal fun tmdbLanguage(locale: Locale): String {
+    // toLanguageTag, not language: Java still says "in" and "iw" for Indonesian and Hebrew.
+    val language = locale.toLanguageTag().substringBefore('-').takeIf { it != "und" } ?: return "en"
+    val region = tmdbRegion(locale) ?: when (locale.script) {
+        "Hans" -> "CN"
+        "Hant" -> "TW"
+        else -> null
+    }
+    return if (region == null) language else "$language-$region"
+}
+
+/** Two-letter countries only: TMDB has no "419" (Latin America). */
+internal fun tmdbRegion(locale: Locale): String? = locale.country.takeIf { it.length == 2 }
+
 /**
  * TMDB lists and search for Discover. Without a TMDB key every call returns an empty page and
  * nothing is requested. Network and HTTP failures are thrown.
@@ -82,7 +97,7 @@ class TmdbBrowseRepository internal constructor(
     suspend fun page(list: TmdbList, page: Int = 1): TmdbPage {
         if (!enabled.first()) return TmdbPage.EMPTY
         val current = locale()
-        val key = Key(list, page, current.toLanguageTag(), current.country.takeIf { it.isNotBlank() })
+        val key = Key(list, page, tmdbLanguage(current), tmdbRegion(current))
         fresh(key)?.let { return it }
         return gate.withPermit {
             // Someone may have loaded it while this call waited.
@@ -93,7 +108,7 @@ class TmdbBrowseRepository internal constructor(
     /** Movies and shows matching [query] (not cached). */
     suspend fun search(query: String, page: Int = 1): TmdbPage {
         if (query.isBlank() || !enabled.first()) return TmdbPage.EMPTY
-        return gate.withPermit { api.searchMulti(query.trim(), page, locale().toLanguageTag()).toPage(null) }
+        return gate.withPermit { api.searchMulti(query.trim(), page, tmdbLanguage(locale())).toPage(null) }
     }
 
     private fun fresh(key: Key): TmdbPage? = cache[key]?.takeIf { now() - it.at < TTL_MS }?.page

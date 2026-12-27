@@ -44,7 +44,15 @@ object NowPlayingRequest {
 
     /** A Continue watching widget tap (item id): Home plays it and clears it. */
     val playSaved = MutableStateFlow<String?>(null)
+
+    /** The watchlist notification: HomeScreen opens the Watchlist and clears it. */
+    val openWatchlist = MutableStateFlow(false)
+
+    /** "Search now" on a movie or show: the Search tab takes it, runs it and clears it. */
+    val searchFor = MutableStateFlow<SearchFor?>(null)
 }
+
+data class SearchFor(val query: String, val kind: com.abhinavxt.debforge.domain.SearchKind)
 
 /** The outcome of "Watch video" in the audio player. */
 sealed interface WatchEvent {

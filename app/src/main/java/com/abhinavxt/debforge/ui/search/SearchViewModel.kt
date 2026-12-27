@@ -4,20 +4,21 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.follow.FollowStore
+import com.abhinavxt.debforge.data.follow.followService
+import com.abhinavxt.debforge.data.follow.toggleSearchFollow
 import com.abhinavxt.debforge.data.repository.AuthRepository
 import com.abhinavxt.debforge.data.repository.DownloadsRepository
 import com.abhinavxt.debforge.data.search.SearchHistoryStore
 import com.abhinavxt.debforge.data.search.SearchRepository
 import com.abhinavxt.debforge.data.search.SearchSourceStore
-import com.abhinavxt.debforge.domain.AddKind
-import com.abhinavxt.debforge.domain.Follow
 import com.abhinavxt.debforge.domain.MediaKind
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.SearchKind
 import com.abhinavxt.debforge.domain.SearchQuality
 import com.abhinavxt.debforge.domain.SearchResult
 import com.abhinavxt.debforge.domain.SearchResults
-import com.abhinavxt.debforge.download.follow.FollowJobService
+import com.abhinavxt.debforge.ui.home.NowPlayingRequest
+import kotlinx.coroutines.flow.filterNotNull
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
@@ -92,19 +93,19 @@ class SearchViewModel @Inject constructor(
     val recent: StateFlow<List<String>> = history.recent
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    /** The service a followed show's episodes go to: the active one if it takes magnets, else another that does. */
-    private suspend fun followService(): ProviderId? {
-        val signedIn = auth.signedInProviders.first()
-        val takesMagnets = { p: ProviderId -> AddKind.MAGNET in downloads.addCapabilities(p) }
-        return auth.signedInProvider.first()?.takeIf(takesMagnets)
-            ?: ProviderId.entries.firstOrNull { it in signedIn && takesMagnets(it) }
-    }
-
     private val service = MutableStateFlow<ProviderId?>(null)
 
     init {
         viewModelScope.launch {
-            auth.signedInProviders.collect { service.value = followService() }
+            auth.signedInProviders.collect { service.value = followService(auth, downloads) }
+        }
+        // "Search now" on a movie or show: fill the box and, with a source to ask, search.
+        viewModelScope.launch {
+            NowPlayingRequest.searchFor.filterNotNull().collect { request ->
+                NowPlayingRequest.searchFor.value = null
+                _state.update { it.copy(query = request.query, kind = request.kind, season = null, episode = null) }
+                if (available.filterNotNull().first()) submit()
+            }
         }
     }
 
@@ -197,19 +198,10 @@ class SearchViewModel @Inject constructor(
      */
     fun toggleFollow(offer: FollowOffer) {
         viewModelScope.launch {
-            if (offer.following) {
-                followStore.unfollow(offer.provider, offer.showKey)
-            } else {
-                val existing = followStore.all().firstOrNull { it.provider == offer.provider && it.showKey == offer.showKey }
-                followStore.follow(
-                    (existing ?: Follow(offer.provider, offer.showKey, offer.title, since = System.currentTimeMillis()))
-                        .copy(
-                            autoSearch = true,
-                            resolution = SearchResults.resolutionOf(_state.value.quality) ?: existing?.resolution
-                        )
-                )
-            }
-            FollowJobService.sync(context, followStore.all().isNotEmpty())
+            followStore.toggleSearchFollow(
+                context, offer.provider, offer.showKey, offer.title, offer.following,
+                SearchResults.resolutionOf(_state.value.quality)
+            )
         }
     }
 

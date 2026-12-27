@@ -29,16 +29,15 @@ class WatchlistRepository @Inject constructor(
 
     /** Adds [title] to the profile's watchlist, or takes it off. True when it is on the list afterwards. */
     suspend fun toggle(profileId: Long, title: TmdbTitle): Boolean {
-        val added = lock.withLock {
-            val existing = dao.find(profileId, title.kind, title.tmdbId)
-            if (existing != null) {
-                dao.delete(existing.id)
-                false
-            } else {
-                dao.insertIfAbsent(row(profileId, title))
-                true
-            }
+        val removed = lock.withLock {
+            dao.find(profileId, title.kind, title.tmdbId)?.also { dao.delete(it.id) } != null
         }
+        // TMDB is asked outside the lock: a slow lookup must not hold up other titles.
+        if (!removed) {
+            val row = row(profileId, title)
+            lock.withLock { dao.insertIfAbsent(row) }
+        }
+        val added = !removed
         syncJob()
         return added
     }

@@ -14,6 +14,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import com.abhinavxt.debforge.data.watchlist.WatchlistLinks
 import com.abhinavxt.debforge.domain.ThemeMode
 import com.abhinavxt.debforge.ui.AppLockState
 import com.abhinavxt.debforge.download.DownloadController
@@ -162,6 +163,7 @@ class MainActivity : ComponentActivity() {
             // Taken below; a copy that kept it would expand the mini bar again when the activity is recreated.
             removeExtra(com.abhinavxt.debforge.player.VideoLauncher.EXTRA_OPEN_VIDEO)
             removeExtra(DownloadNotifications.EXTRA_JOB_REF)
+            removeExtra(WatchlistLinks.EXTRA_OPEN_WATCHLIST)
         })
         takeExpandRequest(intent)
         enqueue(intent)
@@ -182,6 +184,7 @@ class MainActivity : ComponentActivity() {
             takeCloudReady(i)
             takeOpenVideo(i)
             takePlayRestored(i)
+            takeOpenWatchlist(i)
         }
     }
 
@@ -198,6 +201,14 @@ class MainActivity : ComponentActivity() {
             auth.setActiveProvider(target)
             com.abhinavxt.debforge.ui.home.NowPlayingRequest.openLibrary.value = true
         }
+    }
+
+    /** The watchlist's notification: show the Watchlist. */
+    private fun takeOpenWatchlist(intent: Intent?) {
+        if (intent?.getBooleanExtra(WatchlistLinks.EXTRA_OPEN_WATCHLIST, false) != true) return
+        intent.removeExtra(WatchlistLinks.EXTRA_OPEN_WATCHLIST)
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        com.abhinavxt.debforge.ui.home.NowPlayingRequest.openWatchlist.value = true
     }
 
     /** The video's notification: show the watch page of the video playing (nothing when it has ended). */

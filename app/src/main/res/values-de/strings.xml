@@ -1652,4 +1652,42 @@
         <item quantity="one">%d Titel von deiner Merkliste gefunden</item>
         <item quantity="other">%d Titel von deiner Merkliste gefunden</item>
     </plurals>
+
+    <!-- watchlist ui -->
+    <string name="discover_titles">Filme &amp; Serien</string>
+    <string name="titles_search_hint">Filme und Serien suchen</string>
+    <string name="titles_want_row">Will ich sehen</string>
+    <string name="titles_see_all">Alle ansehen</string>
+    <string name="titles_trending_movies">Filme im Trend</string>
+    <string name="titles_trending_shows">Serien im Trend</string>
+    <string name="titles_popular_movies">Beliebte Filme</string>
+    <string name="titles_popular_shows">Beliebte Serien</string>
+    <string name="titles_upcoming">Demnächst im Kino</string>
+    <string name="titles_on_air">Aktuell im TV</string>
+    <string name="titles_needs_key">Filme &amp; Serien braucht deinen kostenlosen TMDB-Schlüssel</string>
+    <string name="titles_setup_key">Schlüssel einrichten</string>
+    <string name="titles_get_key">Schlüssel bei TMDB holen</string>
+    <string name="titles_err_key">TMDB hat deinen Schlüssel abgelehnt</string>
+    <string name="titles_err_busy">TMDB ist ausgelastet. Versuch es gleich noch einmal.</string>
+    <string name="titles_err_offline">TMDB ist nicht erreichbar</string>
+    <string name="titles_err_other">Diese Liste konnte nicht geladen werden</string>
+    <string name="title_wanted">Auf deiner Merkliste</string>
+    <string name="title_search_now">Jetzt suchen</string>
+    <string name="title_follow">Neue Folgen abonnieren</string>
+    <string name="title_unfollow">Nicht mehr folgen</string>
+    <string name="watchlist_title">Merkliste</string>
+    <string name="watchlist_filter_found">Gefunden</string>
+    <string name="watchlist_filter_waiting">Wartet</string>
+    <string name="watchlist_filter_empty">Hier ist noch nichts</string>
+    <string name="watchlist_state_out">Erscheint am %1$s</string>
+    <string name="watchlist_state_looking">Wird gesucht · geprüft %1$s</string>
+    <string name="watchlist_state_waiting">Wartet auf die erste Prüfung</string>
+    <string name="watchlist_state_found">Gefunden: %1$s</string>
+    <string name="watchlist_state_added">Zu %1$s hinzugefügt</string>
+    <string name="watchlist_state_no_source">Füge eine Suchquelle hinzu, um benachrichtigt zu werden</string>
+    <string name="watchlist_add">Hinzufügen</string>
+    <string name="watchlist_remove">Entfernen</string>
+    <string name="watchlist_empty_title">Deine Merkliste ist leer</string>
+    <string name="watchlist_empty_body">Öffne in Entdecken einen Film oder eine Serie und tippe auf „Will ich sehen“.</string>
+    <string name="watchlist_browse">Filme &amp; Serien ansehen</string>
 </resources>

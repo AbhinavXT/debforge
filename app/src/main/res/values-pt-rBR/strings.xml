@@ -1725,4 +1725,42 @@
         <item quantity="many">%d de títulos da sua lista encontrados</item>
         <item quantity="other">%d títulos da sua lista encontrados</item>
     </plurals>
+
+    <!-- watchlist ui -->
+    <string name="discover_titles">Filmes e TV</string>
+    <string name="titles_search_hint">Buscar filmes e séries</string>
+    <string name="titles_want_row">Quero assistir</string>
+    <string name="titles_see_all">Ver tudo</string>
+    <string name="titles_trending_movies">Filmes em alta</string>
+    <string name="titles_trending_shows">Séries em alta</string>
+    <string name="titles_popular_movies">Filmes populares</string>
+    <string name="titles_popular_shows">Séries populares</string>
+    <string name="titles_upcoming">Próximas estreias</string>
+    <string name="titles_on_air">No ar</string>
+    <string name="titles_needs_key">Filmes e TV precisa da sua chave gratuita do TMDB</string>
+    <string name="titles_setup_key">Configurar chave</string>
+    <string name="titles_get_key">Obter uma chave no TMDB</string>
+    <string name="titles_err_key">O TMDB recusou sua chave</string>
+    <string name="titles_err_busy">O TMDB está sobrecarregado. Tente de novo em instantes.</string>
+    <string name="titles_err_offline">Não foi possível acessar o TMDB</string>
+    <string name="titles_err_other">Não foi possível carregar esta lista</string>
+    <string name="title_wanted">Na sua lista</string>
+    <string name="title_search_now">Buscar agora</string>
+    <string name="title_follow">Seguir novos episódios</string>
+    <string name="title_unfollow">Deixar de seguir</string>
+    <string name="watchlist_title">Minha lista</string>
+    <string name="watchlist_filter_found">Encontrados</string>
+    <string name="watchlist_filter_waiting">Aguardando</string>
+    <string name="watchlist_filter_empty">Nada aqui ainda</string>
+    <string name="watchlist_state_out">Estreia em %1$s</string>
+    <string name="watchlist_state_looking">Procurando · verificado %1$s</string>
+    <string name="watchlist_state_waiting">Aguardando a primeira verificação</string>
+    <string name="watchlist_state_found">Encontrado: %1$s</string>
+    <string name="watchlist_state_added">Adicionado ao %1$s</string>
+    <string name="watchlist_state_no_source">Adicione uma fonte de busca para receber alertas</string>
+    <string name="watchlist_add">Adicionar</string>
+    <string name="watchlist_remove">Remover</string>
+    <string name="watchlist_empty_title">Sua lista está vazia</string>
+    <string name="watchlist_empty_body">Abra um filme ou série em Descobrir e toque em Quero assistir.</string>
+    <string name="watchlist_browse">Explorar Filmes e TV</string>
 </resources>
