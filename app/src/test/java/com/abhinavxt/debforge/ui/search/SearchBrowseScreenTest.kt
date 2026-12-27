@@ -38,6 +38,7 @@ import com.abhinavxt.debforge.data.metadata.TmdbApi
 import com.abhinavxt.debforge.data.metadata.TmdbBrowseRepository
 import com.abhinavxt.debforge.data.metadata.TmdbListItem
 import com.abhinavxt.debforge.data.metadata.TmdbSearchResponse
+import com.abhinavxt.debforge.data.metadata.TmdbTitle
 import com.abhinavxt.debforge.data.search.SearchRepository
 import com.abhinavxt.debforge.ui.discover.TitlesViewModel
 import com.abhinavxt.debforge.ui.home.NowPlayingRequest
