@@ -29,10 +29,11 @@ object HistoryBackup {
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     /**
+     * The rows are restored into [profileId] (the backup does not record one).
      * LOCAL-origin rows are dropped on restore: their sourceRef is a path or
      * content URI that only means something on the phone that wrote it.
      */
-    fun fromJson(value: Any?, now: Long = System.currentTimeMillis()): List<HistoryEntity> {
+    fun fromJson(value: Any?, profileId: Long, now: Long = System.currentTimeMillis()): List<HistoryEntity> {
         val m = value as? Map<*, *> ?: return emptyList()
         return (m["items"] as? List<*>).orEmpty().take(HISTORY_LIMIT * 4).mapNotNull { e ->
             val o = e as? Map<*, *> ?: return@mapNotNull null
@@ -44,6 +45,7 @@ object HistoryBackup {
             val art = str("a")?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
             val at = num("at")?.takeIf { it in 1..(now + DAY_MS) } ?: return@mapNotNull null
             HistoryEntity(
+                profileId = profileId,
                 itemId = str("id", 512) ?: return@mapNotNull null,
                 kind = kind,
                 origin = origin,

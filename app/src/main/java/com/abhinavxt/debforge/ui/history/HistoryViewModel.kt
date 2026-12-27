@@ -52,6 +52,7 @@ data class HistoryUiState(val items: List<HistoryEntity> = emptyList(), val load
 class HistoryViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val history: PlayHistory,
+    private val activeProfile: com.abhinavxt.debforge.data.profile.ActiveProfile,
     private val settings: SettingsStore,
     private val downloads: DownloadDao,
     private val localPlayback: LocalPlayback,
@@ -84,9 +85,9 @@ class HistoryViewModel @Inject constructor(
 
     fun setPaused(paused: Boolean) { viewModelScope.launch { settings.setHistoryPaused(paused) } }
 
-    fun remove(itemId: String) { viewModelScope.launch { runCatching { history.remove(itemId) } } }
+    fun remove(itemId: String) { viewModelScope.launch { runCatching { history.remove(activeProfile.current, itemId) } } }
 
-    fun clear() { viewModelScope.launch { runCatching { history.clear() } } }
+    fun clear() { viewModelScope.launch { runCatching { history.clear(activeProfile.current) } } }
 
     /** Replays [e]; anything that cannot be played ends as [HistoryEvent.Unplayable], never an exception. */
     fun replay(e: HistoryEntity) {

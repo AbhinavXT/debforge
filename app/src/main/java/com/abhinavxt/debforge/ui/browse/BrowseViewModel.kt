@@ -105,6 +105,7 @@ class BrowseViewModel @Inject constructor(
     private val followStore: com.abhinavxt.debforge.data.follow.FollowStore,
     private val followChecker: com.abhinavxt.debforge.download.follow.FollowChecker,
     private val playbackPositions: com.abhinavxt.debforge.data.playback.PlaybackPositions,
+    private val activeProfile: com.abhinavxt.debforge.data.profile.ActiveProfile,
     private val subtitleResolver: com.abhinavxt.debforge.player.SubtitleResolver,
     private val upNext: com.abhinavxt.debforge.player.UpNext,
     private val localPlayback: com.abhinavxt.debforge.player.LocalPlayback,
@@ -907,6 +908,7 @@ class BrowseViewModel @Inject constructor(
                     val old = playback.value[item.id]
                     playbackPositions.save(
                         com.abhinavxt.debforge.data.playback.PlaybackEntity(
+                            profileId = activeProfile.current,
                             itemId = item.id,
                             provider = item.provider,
                             sourceRef = item.sourceRef,
@@ -921,7 +923,7 @@ class BrowseViewModel @Inject constructor(
                         )
                     )
                 } else {
-                    playbackPositions.forget(item.id)
+                    playbackPositions.forget(activeProfile.current, item.id)
                 }
             }
             val synced = trakt.markWatched(videos.map { it.second }, watched)
@@ -934,7 +936,7 @@ class BrowseViewModel @Inject constructor(
     }
 
     fun forgetPlayback(entry: com.abhinavxt.debforge.data.playback.PlaybackEntity) {
-        viewModelScope.launch { playbackPositions.forget(entry.itemId) }
+        viewModelScope.launch { playbackPositions.forget(entry.profileId, entry.itemId) }
     }
 
     fun reportNoPlayer() {

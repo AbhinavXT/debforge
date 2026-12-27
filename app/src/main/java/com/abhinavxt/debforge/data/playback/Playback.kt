@@ -3,18 +3,20 @@ package com.abhinavxt.debforge.data.playback
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
-import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import com.abhinavxt.debforge.data.profile.ActiveProfile
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.Resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
@@ -31,9 +33,15 @@ import javax.inject.Singleton
  * [sourceRef] + [provider] let "Continue watching" get a fresh link later.
  * [showKey] (ReleaseInfo.groupKey) ties episodes to their show.
  */
-@Entity(tableName = "playback_positions", indices = [Index("updatedAt")])
+@Entity(
+    tableName = "playback_positions",
+    primaryKeys = ["profileId", "itemId"],
+    indices = [Index("profileId", "updatedAt")]
+)
 data class PlaybackEntity(
-    @PrimaryKey val itemId: String,
+    /** Whose progress this is. No default: every write names a profile. */
+    val profileId: Long,
+    val itemId: String,
     val provider: ProviderId,
     val sourceRef: String,
     val filename: String,
@@ -58,15 +66,15 @@ interface PlaybackDao {
     @Upsert
     suspend fun upsert(entity: PlaybackEntity)
 
-    @Query("SELECT * FROM playback_positions WHERE itemId = :itemId")
-    suspend fun get(itemId: String): PlaybackEntity?
+    @Query("SELECT * FROM playback_positions WHERE profileId = :profileId AND itemId = :itemId")
+    suspend fun get(profileId: Long, itemId: String): PlaybackEntity?
 
-    /** Everything, newest first; small (one row per video ever played). */
-    @Query("SELECT * FROM playback_positions ORDER BY updatedAt DESC")
-    fun observeAll(): Flow<List<PlaybackEntity>>
+    /** Everything of one profile, newest first; small (one row per video ever played). */
+    @Query("SELECT * FROM playback_positions WHERE profileId = :profileId ORDER BY updatedAt DESC")
+    fun observeAll(profileId: Long): Flow<List<PlaybackEntity>>
 
-    @Query("DELETE FROM playback_positions WHERE itemId = :itemId")
-    suspend fun delete(itemId: String)
+    @Query("DELETE FROM playback_positions WHERE profileId = :profileId AND itemId = :itemId")
+    suspend fun delete(profileId: Long, itemId: String)
 }
 
 /**
@@ -74,10 +82,11 @@ interface PlaybackDao {
  * finish even though the activity is going away.
  */
 @Singleton
-class PlaybackPositions @Inject constructor(private val dao: PlaybackDao) {
+class PlaybackPositions @Inject constructor(private val dao: PlaybackDao, private val active: ActiveProfile) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    suspend fun get(itemId: String): PlaybackEntity? = dao.get(itemId)
+    /** The active profile's. */
+    suspend fun get(itemId: String): PlaybackEntity? = dao.get(active.current, itemId)
 
     fun save(entity: PlaybackEntity) {
         scope.launch { runCatching { dao.upsert(entity) } }
@@ -97,7 +106,9 @@ class PlaybackPositions @Inject constructor(private val dao: PlaybackDao) {
         scope.coroutineContext[Job]?.children?.toList()?.joinAll()
     }
 
-    val all: Flow<List<PlaybackEntity>> = dao.observeAll()
+    /** The active profile's; follows a switch. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val all: Flow<List<PlaybackEntity>> = active.id.flatMapLatest { dao.observeAll(it) }
 
-    suspend fun forget(itemId: String) = dao.delete(itemId)
+    suspend fun forget(profileId: Long, itemId: String) = dao.delete(profileId, itemId)
 }

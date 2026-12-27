@@ -14,7 +14,7 @@ class WatchedVideosTest {
     )
 
     private fun pos(id: String, p: Long, d: Long, finished: Boolean = false) = PlaybackEntity(
-        itemId = id, provider = ProviderId.REAL_DEBRID, sourceRef = "r", filename = "$id.mkv", title = id,
+        profileId = 1, itemId = id, provider = ProviderId.REAL_DEBRID, sourceRef = "r", filename = "$id.mkv", title = id,
         showKey = null, positionMs = p, durationMs = d, finished = finished, updatedAt = 0L
     )
 

@@ -134,7 +134,7 @@ class DatabaseMigrationTest {
                 assertEquals("/tmp/x.part", d.partFilePath)
                 assertEquals(listOf(500L), room.chunkDao().getForDownload("d1").map { it.bytesWritten })
                 // Tables added later start empty and work.
-                assertNull(room.playbackDao().get("anything"))
+                assertNull(room.playbackDao().get(1, "anything"))
             }
         } finally {
             room.close()
@@ -225,7 +225,7 @@ class DatabaseMigrationTest {
         }
         val room = openWithRoom(name)
         try {
-            val p = runBlocking { room.playbackDao().get("p1") }
+            val p = runBlocking { room.playbackDao().get(1, "p1") }
             assertEquals(61_000L, p?.positionMs)
             assertNull(p?.parentRef)
         } finally {
@@ -275,10 +275,10 @@ class DatabaseMigrationTest {
             runBlocking {
                 // Nothing that was there is lost.
                 assertEquals(100L, room.downloadDao().getById("d1")?.bytesDownloaded)
-                assertEquals(61_000L, room.playbackDao().get("p1")?.positionMs)
-                assertEquals(9_000L, room.playbackDao().get("ytstream:abc")?.positionMs)
+                assertEquals(61_000L, room.playbackDao().get(1, "p1")?.positionMs)
+                assertEquals(9_000L, room.playbackDao().get(1, "ytstream:abc")?.positionMs)
 
-                val history = room.historyDao().all()
+                val history = room.historyDao().all(1)
                 assertEquals(listOf("ytstream:abc", "p1"), history.map { it.itemId }) // newest first
 
                 val cloud = history.single { it.itemId == "p1" }
@@ -547,7 +547,56 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun v23ProgressAndHistoryMoveToTheDefaultProfileUnchanged() {
+        val positionColumns = "itemId, provider, sourceRef, filename, title, showKey, positionMs, durationMs, finished, updatedAt, parentRef"
+        val historyColumns = "itemId, kind, origin, provider, sourceRef, parentRef, showKey, title, subtitle, artworkUrl, " +
+            "positionMs, durationMs, playedAt, playCount"
+        val before = mutableMapOf<String, List<List<String?>>>()
+        val name = create(23) { db ->
+            db.execSQL("INSERT INTO playback_positions ($positionColumns) VALUES ('p1', 'TORBOX', 'ref', 'a.mkv', 'A', 'show:a', 61000, 1800000, 0, 5, 't1')")
+            db.execSQL("INSERT INTO playback_positions ($positionColumns) VALUES ('p2', 'REAL_DEBRID', 'r2', 'b.mkv', 'B', NULL, 9, 10, 1, 6, NULL)")
+            db.execSQL("INSERT INTO play_history ($historyColumns) VALUES ('p1', 'VIDEO', 'CLOUD', 'TORBOX', 'ref', 't1', 'show:a', 'A', 'sub', 'https://x/a.jpg', 61000, 1800000, 5, 3)")
+            db.execSQL("INSERT INTO play_history ($historyColumns) VALUES ('yt', 'AUDIO', 'YOUTUBE', NULL, 'abc', NULL, NULL, 'Y', NULL, NULL, 1, 2, 7, 0)")
+            db.execSQL("INSERT INTO watchlist (profileId, tmdbId, kind, title, addedAt) VALUES (1, 7, 'MOVIE', 'Dune', 5)")
+            before["playback_positions"] = db.rawQuery("SELECT $positionColumns FROM playback_positions ORDER BY itemId", null).use { it.rows() }
+            before["play_history"] = db.rawQuery("SELECT $historyColumns FROM play_history ORDER BY itemId", null).use { it.rows() }
+        }
+        val room = openWithRoom(name)
+        try {
+            val db = room.openHelper.writableDatabase
+            listOf("playback_positions" to positionColumns, "play_history" to historyColumns).forEach { (table, columns) ->
+                assertEquals(before[table], db.query("SELECT $columns FROM $table ORDER BY itemId").use { it.rows() })
+                assertEquals(listOf(listOf("1"), listOf("1")), db.query("SELECT profileId FROM $table").use { it.rows() })
+            }
+            runBlocking {
+                assertEquals("", room.profileDao().get(1)?.name)
+                assertNull(room.profileDao().get(1)?.pinHash)
+                assertEquals("Dune", room.watchlistDao().all(1).single().title)
+            }
+        } finally {
+            room.close()
+        }
+    }
+
+    @Test
+    fun aFreshInstallHasTheDefaultProfile() {
+        val name = "fresh".also { opened += it }
+        val room = Room.databaseBuilder(context, DebForgeDatabase::class.java, name)
+            .addCallback(DebForgeDatabase.ON_CREATE)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            runBlocking { assertEquals(listOf(1L), room.profileDao().observeAll().first().map { it.id }) }
+        } finally {
+            room.close()
+        }
+    }
+
     // --- helpers ---------------------------------------------------------------
+
+    private fun android.database.Cursor.rows(): List<List<String?>> =
+        generateSequence { if (moveToNext()) List(columnCount) { getString(it) } else null }.toList()
 
     private fun schemaFile(version: Int) =
         File("schemas/${DebForgeDatabase::class.java.name}/$version.json")

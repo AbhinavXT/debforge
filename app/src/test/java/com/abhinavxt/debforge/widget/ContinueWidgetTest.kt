@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 class ContinueWidgetTest {
 
     private fun saved(id: String, at: Long, position: Long = 600_000, duration: Long = 3_600_000, finished: Boolean = false) =
-        PlaybackEntity(id, ProviderId.entries.first(), "ref", "$id.mkv", "Title $id", null, position, duration, finished, at)
+        PlaybackEntity(1, id, ProviderId.entries.first(), "ref", "$id.mkv", "Title $id", null, position, duration, finished, at)
 
     private fun inflate(tiles: List<ContinueTile>, slots: Int, locked: Boolean = false): View {
         val context = RuntimeEnvironment.getApplication()

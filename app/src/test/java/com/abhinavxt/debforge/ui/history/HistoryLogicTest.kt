@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class HistoryLogicTest {
     private fun entity(kind: String = HistoryKind.VIDEO, origin: String = HistoryOrigin.CLOUD, provider: String? = "REAL_DEBRID", sourceRef: String = "src", itemId: String = "id") =
-        HistoryEntity(itemId, kind, origin, provider, sourceRef, null, null, "T", null, null, 0, 0, 0)
+        HistoryEntity(1, itemId, kind, origin, provider, sourceRef, null, null, "T", null, null, 0, 0, 0)
 
     @Test fun routes() {
         assertEquals(ReplayRoute.YOUTUBE, replayRoute(entity(origin = HistoryOrigin.YOUTUBE)))
@@ -63,7 +63,7 @@ class HistoryLogicTest {
         AudioTrack("tid", Uri.EMPTY, "Song", artist, null, artworkUrl = "https://t/a.jpg", youtube = yt)
 
     @Test fun audioEntryLocal() {
-        val e = audioHistoryEntry(track(), 12_000, 200_000, false, 99)!!
+        val e = audioHistoryEntry(1, track(), 12_000, 200_000, false, 99)!!
         assertEquals(HistoryKind.AUDIO, e.kind)
         assertEquals(HistoryOrigin.LOCAL, e.origin)
         assertEquals("tid", e.sourceRef)
@@ -73,7 +73,7 @@ class HistoryLogicTest {
     }
 
     @Test fun audioEntryYouTube() {
-        val e = audioHistoryEntry(track(YouTubeAudio("vid", 140), artist = " "), 6_000, 0, false, 1)!!
+        val e = audioHistoryEntry(1, track(YouTubeAudio("vid", 140), artist = " "), 6_000, 0, false, 1)!!
         assertEquals(HistoryOrigin.YOUTUBE, e.origin)
         assertEquals("vid", e.sourceRef)
         assertEquals("https://t/a.jpg", e.artworkUrl)
@@ -81,9 +81,9 @@ class HistoryLogicTest {
     }
 
     @Test fun audioEntryThreshold() {
-        assertNull(audioHistoryEntry(track(), 4_999, 200_000, false, 1))
-        assertEquals(5_000L, audioHistoryEntry(track(), 5_000, 200_000, false, 1)!!.positionMs)
-        val ended = audioHistoryEntry(track(), 1_000, 30_000, true, 1)!!
+        assertNull(audioHistoryEntry(1, track(), 4_999, 200_000, false, 1))
+        assertEquals(5_000L, audioHistoryEntry(1, track(), 5_000, 200_000, false, 1)!!.positionMs)
+        val ended = audioHistoryEntry(1, track(), 1_000, 30_000, true, 1)!!
         assertEquals(30_000L, ended.positionMs)
     }
 }

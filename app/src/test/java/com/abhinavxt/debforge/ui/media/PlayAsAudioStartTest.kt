@@ -7,7 +7,7 @@ import org.junit.Test
 
 class PlayAsAudioStartTest {
     private fun saved(pos: Long, finished: Boolean = false) = PlaybackEntity(
-        itemId = "a", provider = ProviderId.entries.first(), sourceRef = "r", filename = "f.mkv",
+        profileId = 1, itemId = "a", provider = ProviderId.entries.first(), sourceRef = "r", filename = "f.mkv",
         title = "t", showKey = null, positionMs = pos, durationMs = 1_200_000, finished = finished, updatedAt = 0L
     )
 

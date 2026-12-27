@@ -18,7 +18,7 @@ class FolderSyncTest {
     private fun root(json: String) = runCatching { adapter.fromJson(json) }.getOrNull()
 
     private fun row(id: String, at: Long, pos: Long = 0) = HistoryEntity(
-        id, "VIDEO", "CLOUD", "TORBOX", "src-$id", null, null, id, null, null, pos, 5000, at
+        1, id, "VIDEO", "CLOUD", "TORBOX", "src-$id", null, null, id, null, null, pos, 5000, at
     )
 
     @Test fun fileNamesAreSafeAndPerDevice() {
@@ -44,7 +44,7 @@ class FolderSyncTest {
         val r = FolderSync.usableRoot(root("""{"app":"DebForge","format":1,"futureThing":{"v":9},"history":{"v":1,"items":[]}}"""))
         assertNotNull(r)
         assertEquals(AudioListsState(), AudioListsBackup.fromJson(r!!["futureThing"]))
-        assertEquals(emptyList<HistoryEntity>(), HistoryBackup.fromJson(r["futureThing"]))
+        assertEquals(emptyList<HistoryEntity>(), HistoryBackup.fromJson(r["futureThing"], 1))
     }
 
     @Test fun newerPlayWinsPerItem() {

@@ -3,7 +3,6 @@ package com.abhinavxt.debforge.data.backup
 import com.abhinavxt.debforge.BuildConfig
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.prefs.TokenStore
-import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
 import com.abhinavxt.debforge.data.provider.OAuthCredentials
 import com.abhinavxt.debforge.data.watchlist.WatchlistBackup
 import com.abhinavxt.debforge.domain.ProviderId
@@ -45,6 +44,7 @@ class BackupManager @Inject constructor(
     private val searchSources: com.abhinavxt.debforge.data.search.SearchSourceStore,
     private val trakt: com.abhinavxt.debforge.data.trakt.TraktStore,
     private val watchlist: com.abhinavxt.debforge.data.watchlist.WatchlistDao,
+    private val activeProfile: com.abhinavxt.debforge.data.profile.ActiveProfile,
     moshi: Moshi
 ) {
     private val mapAdapter: JsonAdapter<Map<String, Any?>> = moshi.adapter<Map<String, Any?>>(
@@ -70,7 +70,7 @@ class BackupManager @Inject constructor(
             SearchesBackup.toJson(SearchesBackup.Model(searchStore.all(), youtubeSearchStore.all()))
         }.getOrNull()?.let { root["searches"] = it }
         runCatching { SubscriptionsBackup.toJson(subscriptions.all()) }.getOrNull()?.let { root["subscriptions"] = it }
-        runCatching { WatchlistBackup.toJson(watchlist.all(DEFAULT_PROFILE_ID)) }.getOrNull()?.let { root["watchlist"] = it }
+        runCatching { WatchlistBackup.toJson(watchlist.all(activeProfile.current)) }.getOrNull()?.let { root["watchlist"] = it }
         if (password != null) {
             val secrets = linkedMapOf<String, Any?>(
                 "active" to tokens.activeProvider()?.name,
@@ -219,7 +219,7 @@ class BackupManager @Inject constructor(
             follows.mergeFromBackup(com.abhinavxt.debforge.data.follow.FollowBackup.fromJson(root["follows"]))
         }.getOrDefault(0)
         val lists = runCatching { audioLists.mergeFromBackup(AudioListsBackup.fromJson(root["audioLists"]), byName) }.getOrNull()
-        val historyAdded = if (skipHistory) 0 else runCatching { history.mergeFromBackup(HistoryBackup.fromJson(root["history"])) }.getOrDefault(0)
+        val historyAdded = if (skipHistory) 0 else runCatching { history.mergeFromBackup(HistoryBackup.fromJson(root["history"], activeProfile.current)) }.getOrDefault(0)
         runCatching { bookmarks.mergeFromBackup(BookmarksBackup.fromJson(root["bookmarks"])) }
         val searches = SearchesBackup.fromJson(root["searches"])
         val searchesAdded = runCatching { searchStore.mergeFromBackup(searches.search) }.getOrDefault(0) +
@@ -230,7 +230,7 @@ class BackupManager @Inject constructor(
             fresh.count { subscriptions.insert(it) > 0 }
         }.getOrDefault(0)
         val watchlistAdded = runCatching {
-            WatchlistBackup.fromJson(root["watchlist"], DEFAULT_PROFILE_ID).count { watchlist.insertIfAbsent(it) > 0 }
+            WatchlistBackup.fromJson(root["watchlist"], activeProfile.current).count { watchlist.insertIfAbsent(it) > 0 }
         }.getOrDefault(0)
         return Sections(followsAdded, lists, historyAdded, searchesAdded, subscriptionsAdded, watchlistAdded)
     }

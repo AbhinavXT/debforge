@@ -333,6 +333,7 @@ class AudioPlayer @Inject constructor(
     private val queueStore: AudioQueueStore,
     private val downloads: DownloadDao,
     private val history: PlayHistory,
+    private val activeProfile: com.abhinavxt.debforge.data.profile.ActiveProfile,
     private val sponsorSegments: SponsorSegmentRepository,
     private val settings: com.abhinavxt.debforge.data.prefs.SettingsStore,
     private val podcastPlayed: com.abhinavxt.debforge.data.podcast.PodcastPlayed,
@@ -1782,7 +1783,7 @@ class AudioPlayer @Inject constructor(
         val windowMs = if (index < timeline.windowCount) timeline.getWindow(index, Timeline.Window()).durationMs else C.TIME_UNSET
         val duration = if (windowMs != C.TIME_UNSET) windowMs
             else if (index == p.currentMediaItemIndex) currentDurationMs(p) else 0L
-        audioHistoryEntry(track, positionMs, duration, ended, System.currentTimeMillis())?.let {
+        audioHistoryEntry(activeProfile.current, track, positionMs, duration, ended, System.currentTimeMillis())?.let {
             val count = pendingCountId == track.id
             if (count) pendingCountId = null
             history.record(it, count)

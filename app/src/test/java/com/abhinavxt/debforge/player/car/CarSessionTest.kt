@@ -314,7 +314,7 @@ class CarSessionTest {
         assertEquals(listOf("favourites"), carLibrary.children("playlists")!!.map { it.mediaId })
         seedTracks(2)
         assertEquals(listOf("favourites", "smart:recent", "smart:never"), carLibrary.children("playlists")!!.map { it.mediaId })
-        historyDao.upsert(com.abhinavxt.debforge.data.history.HistoryEntity("id0", "AUDIO", "LOCAL", null, "s", null, null, "t", null, null, 0, 0, 1, 2))
+        historyDao.upsert(com.abhinavxt.debforge.data.history.HistoryEntity(1, "id0", "AUDIO", "LOCAL", null, "s", null, null, "t", null, null, 0, 0, 1, 2))
         assertEquals(listOf("favourites", "smart:most", "smart:recent", "smart:never"), carLibrary.children("playlists")!!.map { it.mediaId })
         assertEquals(1, carLibrary.children("smart:most")!!.size)
         assertEquals(1, carLibrary.children("smart:never")!!.size)

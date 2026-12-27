@@ -80,6 +80,7 @@ class VideoSession @Inject constructor(
     @param:ApplicationContext internal val context: Context,
     internal val positions: PlaybackPositions,
     private val history: com.abhinavxt.debforge.data.history.PlayHistory,
+    private val activeProfile: com.abhinavxt.debforge.data.profile.ActiveProfile,
     internal val audioPlayer: AudioPlayer,
     private val videoHandoff: VideoHandoff,
     private val upNext: UpNext,
@@ -604,6 +605,7 @@ class VideoSession @Inject constructor(
         val position = if (ended) duration else p.currentPosition.coerceIn(0, duration)
         positions.save(
             PlaybackEntity(
+                profileId = activeProfile.current,
                 itemId = id.itemId,
                 provider = id.provider,
                 sourceRef = id.sourceRef,
@@ -622,6 +624,7 @@ class VideoSession @Inject constructor(
             val yt = youtube
             history.record(
                 com.abhinavxt.debforge.data.history.HistoryEntity(
+                    profileId = activeProfile.current,
                     itemId = id.itemId,
                     kind = com.abhinavxt.debforge.data.history.HistoryKind.VIDEO,
                     origin = com.abhinavxt.debforge.data.history.historyOriginFor(yt != null, isLocalFile()),

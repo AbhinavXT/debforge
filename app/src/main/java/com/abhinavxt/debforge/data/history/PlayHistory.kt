@@ -4,17 +4,20 @@ import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
-import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.abhinavxt.debforge.data.prefs.SettingsStore
+import com.abhinavxt.debforge.data.profile.ActiveProfile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,13 +25,19 @@ import javax.inject.Singleton
 /**
  * One played video or audio track. Same key space as `playback_positions` and
  * AudioResume (download id, provider item id, `ytstream:<id>`, `ytaudio:<id>`),
- * one row per item so a replay moves it to the top. [kind], [origin] and
+ * one row per profile and item so a replay moves it to the top. [kind], [origin] and
  * [provider] are plain strings (see [HistoryKind], [HistoryOrigin]; provider is
  * a ProviderId name): persisted values, never rename them.
  */
-@Entity(tableName = "play_history", indices = [Index("playedAt")])
+@Entity(
+    tableName = "play_history",
+    primaryKeys = ["profileId", "itemId"],
+    indices = [Index("profileId", "playedAt")]
+)
 data class HistoryEntity(
-    @PrimaryKey val itemId: String,
+    /** Whose history this is. No default: every write names a profile. */
+    val profileId: Long,
+    val itemId: String,
     val kind: String,
     val origin: String,
     val provider: String?,
@@ -56,7 +65,7 @@ object HistoryOrigin {
     const val YOUTUBE = "YOUTUBE"
 }
 
-/** Newest rows kept. */
+/** Newest rows kept per profile. */
 const val HISTORY_LIMIT = 500
 
 /** Under this far in, a play is a mis-tap, not history (unless it reached the end). */
@@ -77,47 +86,47 @@ abstract class HistoryDao {
     abstract suspend fun upsert(entity: HistoryEntity)
 
     /** Newest first. */
-    @Query("SELECT * FROM play_history ORDER BY playedAt DESC")
-    abstract fun observeAll(): Flow<List<HistoryEntity>>
+    @Query("SELECT * FROM play_history WHERE profileId = :profileId ORDER BY playedAt DESC")
+    abstract fun observeAll(profileId: Long): Flow<List<HistoryEntity>>
 
-    @Query("SELECT * FROM play_history ORDER BY playedAt DESC")
-    abstract suspend fun all(): List<HistoryEntity>
+    @Query("SELECT * FROM play_history WHERE profileId = :profileId ORDER BY playedAt DESC")
+    abstract suspend fun all(profileId: Long): List<HistoryEntity>
 
-    @Query("SELECT * FROM play_history WHERE itemId = :itemId")
-    abstract suspend fun get(itemId: String): HistoryEntity?
+    @Query("SELECT * FROM play_history WHERE profileId = :profileId AND itemId = :itemId")
+    abstract suspend fun get(profileId: Long, itemId: String): HistoryEntity?
 
-    @Query("DELETE FROM play_history WHERE itemId = :itemId")
-    abstract suspend fun delete(itemId: String)
+    @Query("DELETE FROM play_history WHERE profileId = :profileId AND itemId = :itemId")
+    abstract suspend fun delete(profileId: Long, itemId: String)
 
-    @Query("DELETE FROM play_history")
-    abstract suspend fun clear()
+    @Query("DELETE FROM play_history WHERE profileId = :profileId")
+    abstract suspend fun clear(profileId: Long)
 
-    /** Deletes everything but the newest [keep] rows. */
+    /** Deletes everything of the profile but its newest [keep] rows. */
     @Query(
-        "DELETE FROM play_history WHERE itemId NOT IN " +
-            "(SELECT itemId FROM play_history ORDER BY playedAt DESC LIMIT :keep)"
+        "DELETE FROM play_history WHERE profileId = :profileId AND itemId NOT IN " +
+            "(SELECT itemId FROM play_history WHERE profileId = :profileId ORDER BY playedAt DESC LIMIT :keep)"
     )
-    abstract suspend fun prune(keep: Int = HISTORY_LIMIT)
+    abstract suspend fun prune(profileId: Long, keep: Int = HISTORY_LIMIT)
 
     /** Upsert and prune together so the table never overshoots. */
     @Transaction
     open suspend fun record(entity: HistoryEntity, countPlay: Boolean = false, keep: Int = HISTORY_LIMIT) {
         // record runs every few seconds while playing: only the call that marks a play start adds to the count.
-        upsert(entity.copy(playCount = (get(entity.itemId)?.playCount ?: 0) + if (countPlay) 1 else 0))
-        prune(keep)
+        upsert(entity.copy(playCount = (get(entity.profileId, entity.itemId)?.playCount ?: 0) + if (countPlay) 1 else 0))
+        prune(entity.profileId, keep)
     }
 
     /** For restore: adds the row unless one at least as new is already there. */
     @Transaction
     open suspend fun insertIfNewer(entity: HistoryEntity, keep: Int = HISTORY_LIMIT) {
-        val existing = get(entity.itemId)
+        val existing = get(entity.profileId, entity.itemId)
         if (existing == null || existing.playedAt < entity.playedAt) record(entity, keep = keep)
     }
 
-    /** For restore: writes the rows newer than what is stored, then prunes once. Returns how many were written. */
+    /** For restore: writes the rows (all of [profileId]) newer than what is stored, then prunes once. Returns how many were written. */
     @Transaction
-    open suspend fun mergeFromBackup(rows: List<HistoryEntity>, keep: Int = HISTORY_LIMIT): Int {
-        val local = all()
+    open suspend fun mergeFromBackup(profileId: Long, rows: List<HistoryEntity>, keep: Int = HISTORY_LIMIT): Int {
+        val local = all(profileId)
         val have = local.associate { it.itemId to it.playedAt }
         val counts = local.associate { it.itemId to it.playCount }
         val written = HashSet<String>()
@@ -127,8 +136,8 @@ abstract class HistoryDao {
         local.associateBy { it.itemId }.let { byId ->
             rows.forEach { r -> byId[r.itemId]?.takeIf { it.itemId !in written && r.playCount > it.playCount }?.let { upsert(it.copy(playCount = r.playCount)) } }
         }
-        prune(keep)
-        return todo.count { get(it.itemId) != null }
+        prune(profileId, keep)
+        return todo.count { get(profileId, it.itemId) != null }
     }
 }
 
@@ -141,11 +150,12 @@ abstract class HistoryDao {
 class PlayHistory internal constructor(
     private val dao: HistoryDao,
     private val paused: Flow<Boolean>,
-    private val scope: CoroutineScope
+    private val scope: CoroutineScope,
+    private val profile: StateFlow<Long>
 ) {
     @Inject
-    constructor(dao: HistoryDao, settings: SettingsStore) :
-        this(dao, settings.historyPausedFlow, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+    constructor(dao: HistoryDao, settings: SettingsStore, active: ActiveProfile) :
+        this(dao, settings.historyPausedFlow, CoroutineScope(SupervisorJob() + Dispatchers.IO), active.id)
 
     /** Writes go through one queue, so two records of the same item land in the order they were made. */
     private val pending = Channel<Pair<HistoryEntity, Boolean>>(Channel.UNLIMITED)
@@ -163,16 +173,20 @@ class PlayHistory internal constructor(
         pending.trySend(entry to countPlay)
     }
 
-    fun observe(): Flow<List<HistoryEntity>> = dao.observeAll()
+    /** The active profile's; follows a switch. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observe(): Flow<List<HistoryEntity>> = profile.flatMapLatest { dao.observeAll(it) }
 
-    suspend fun all(): List<HistoryEntity> = dao.all()
+    /** The active profile's. */
+    suspend fun all(): List<HistoryEntity> = dao.all(profile.value)
 
-    suspend fun remove(itemId: String) = dao.delete(itemId)
+    suspend fun remove(profileId: Long, itemId: String) = dao.delete(profileId, itemId)
 
-    suspend fun clear() = dao.clear()
+    suspend fun clear(profileId: Long) = dao.clear(profileId)
 
     suspend fun insertIfNewer(entry: HistoryEntity) = dao.insertIfNewer(entry)
 
     /** Backup restore: merge, newest playedAt wins per item. Returns rows added or updated. */
-    suspend fun mergeFromBackup(rows: List<HistoryEntity>): Int = dao.mergeFromBackup(rows)
+    suspend fun mergeFromBackup(rows: List<HistoryEntity>): Int =
+        rows.groupBy { it.profileId }.entries.sumOf { (id, mine) -> dao.mergeFromBackup(id, mine) }
 }

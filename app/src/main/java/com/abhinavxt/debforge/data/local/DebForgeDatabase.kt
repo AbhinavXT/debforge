@@ -10,6 +10,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.abhinavxt.debforge.data.metadata.MediaMetaDao
 import com.abhinavxt.debforge.data.metadata.MediaMetaEntity
+import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
+import com.abhinavxt.debforge.data.profile.insertDefaultProfile
 import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.download.watch.WatchDao
 import com.abhinavxt.debforge.download.watch.WatchEntity
@@ -41,9 +43,10 @@ class Converters {
         com.abhinavxt.debforge.data.subscriptions.FeedItemEntity::class,
         com.abhinavxt.debforge.data.sponsor.SponsorSegmentEntity::class,
         com.abhinavxt.debforge.data.bookmarks.BookmarkEntity::class,
-        com.abhinavxt.debforge.data.watchlist.WatchlistEntity::class
+        com.abhinavxt.debforge.data.watchlist.WatchlistEntity::class,
+        com.abhinavxt.debforge.data.profile.ProfileEntity::class
     ],
-    version = 23,
+    version = 24,
     // Schemas land in app/schemas (commit them): DatabaseMigrationTest checks
     // every migration against them. v1–v7 were rebuilt from the migrations.
     exportSchema = true
@@ -61,13 +64,74 @@ abstract class DebForgeDatabase : RoomDatabase() {
     abstract fun sponsorSegmentDao(): com.abhinavxt.debforge.data.sponsor.SponsorSegmentDao
     abstract fun bookmarkDao(): com.abhinavxt.debforge.data.bookmarks.BookmarkDao
     abstract fun watchlistDao(): com.abhinavxt.debforge.data.watchlist.WatchlistDao
+    abstract fun profileDao(): com.abhinavxt.debforge.data.profile.ProfileDao
 
     companion object {
         const val NAME = "debforge.db"
 
         /** Every migration, oldest first. A new one goes here (and DatabaseMigrationTest checks it). Lazy: they are declared below. */
         val ALL_MIGRATIONS: Array<Migration> by lazy {
-            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23)
+            arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24)
+        }
+
+        /** A fresh install runs no migration, so the default profile is created here. */
+        val ON_CREATE = object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) = insertDefaultProfile(db)
+        }
+
+        /**
+         * v23 -> v24: profiles. Watch progress and history get a profile and both tables are rebuilt for the
+         * new primary key; every existing row moves to the default profile. The watchlist already had one.
+         */
+        val MIGRATION_23_24 = object : Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `profiles` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `color` INTEGER NOT NULL, `locked` INTEGER NOT NULL, " +
+                        "`position` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `pinHash` TEXT, `pinSalt` TEXT)"
+                )
+                insertDefaultProfile(db)
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `playback_positions_new` (`profileId` INTEGER NOT NULL, " +
+                        "`itemId` TEXT NOT NULL, `provider` TEXT NOT NULL, `sourceRef` TEXT NOT NULL, " +
+                        "`filename` TEXT NOT NULL, `title` TEXT NOT NULL, `showKey` TEXT, " +
+                        "`positionMs` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, `finished` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, `parentRef` TEXT, PRIMARY KEY(`profileId`, `itemId`))"
+                )
+                val positions = "`itemId`, `provider`, `sourceRef`, `filename`, `title`, `showKey`, `positionMs`, " +
+                    "`durationMs`, `finished`, `updatedAt`, `parentRef`"
+                db.execSQL(
+                    "INSERT INTO `playback_positions_new` (`profileId`, $positions) " +
+                        "SELECT $DEFAULT_PROFILE_ID, $positions FROM `playback_positions`"
+                )
+                db.execSQL("DROP TABLE `playback_positions`")
+                db.execSQL("ALTER TABLE `playback_positions_new` RENAME TO `playback_positions`")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_playback_positions_profileId_updatedAt` " +
+                        "ON `playback_positions` (`profileId`, `updatedAt`)"
+                )
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `play_history_new` (`profileId` INTEGER NOT NULL, `itemId` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `origin` TEXT NOT NULL, `provider` TEXT, `sourceRef` TEXT NOT NULL, " +
+                        "`parentRef` TEXT, `showKey` TEXT, `title` TEXT NOT NULL, `subtitle` TEXT, `artworkUrl` TEXT, " +
+                        "`positionMs` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, `playedAt` INTEGER NOT NULL, " +
+                        "`playCount` INTEGER NOT NULL DEFAULT 1, PRIMARY KEY(`profileId`, `itemId`))"
+                )
+                val history = "`itemId`, `kind`, `origin`, `provider`, `sourceRef`, `parentRef`, `showKey`, `title`, " +
+                    "`subtitle`, `artworkUrl`, `positionMs`, `durationMs`, `playedAt`, `playCount`"
+                db.execSQL(
+                    "INSERT INTO `play_history_new` (`profileId`, $history) " +
+                        "SELECT $DEFAULT_PROFILE_ID, $history FROM `play_history`"
+                )
+                db.execSQL("DROP TABLE `play_history`")
+                db.execSQL("ALTER TABLE `play_history_new` RENAME TO `play_history`")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_play_history_profileId_playedAt` " +
+                        "ON `play_history` (`profileId`, `playedAt`)"
+                )
+            }
         }
 
         /**

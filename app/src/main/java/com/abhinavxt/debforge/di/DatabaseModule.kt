@@ -27,7 +27,11 @@ object DatabaseModule {
             DebForgeDatabase.NAME
         )
             .addMigrations(*DebForgeDatabase.ALL_MIGRATIONS)
+            .addCallback(DebForgeDatabase.ON_CREATE)
             .build()
+
+    @Provides
+    fun provideProfileDao(db: DebForgeDatabase): com.abhinavxt.debforge.data.profile.ProfileDao = db.profileDao()
 
     @Provides
     fun provideDownloadDao(db: DebForgeDatabase): DownloadDao = db.downloadDao()

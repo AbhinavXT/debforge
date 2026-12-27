@@ -21,7 +21,7 @@ class TitlePageTest {
     )
 
     private fun pos(f: ParsedItem, ms: Long, finished: Boolean = false, at: Long = 1) = PlaybackEntity(
-        itemId = f.item.id, provider = ProviderId.TORBOX, sourceRef = "", filename = f.item.filename, title = "",
+        profileId = 1, itemId = f.item.id, provider = ProviderId.TORBOX, sourceRef = "", filename = f.item.filename, title = "",
         showKey = null, positionMs = ms, durationMs = 3_600_000, finished = finished, updatedAt = at
     )
 

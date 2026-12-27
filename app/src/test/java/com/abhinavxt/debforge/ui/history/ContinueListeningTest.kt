@@ -10,7 +10,7 @@ class ContinueListeningTest {
     private fun row(
         id: String, pos: Long = 500, dur: Long = 1000, at: Long = 1, kind: String = HistoryKind.AUDIO,
         origin: String = HistoryOrigin.LOCAL
-    ) = HistoryEntity(id, kind, origin, null, id, null, null, id, null, null, pos, dur, at)
+    ) = HistoryEntity(1, id, kind, origin, null, id, null, null, id, null, null, pos, dur, at)
 
     private fun ids(rows: List<HistoryEntity>, hidden: Map<String, Long> = emptyMap()) = continueListening(rows, hidden).map { it.itemId }
 

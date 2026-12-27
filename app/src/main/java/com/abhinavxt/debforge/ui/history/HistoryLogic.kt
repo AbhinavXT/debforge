@@ -13,12 +13,13 @@ import com.abhinavxt.debforge.player.AudioTrack
  * The history row for [track] at [positionMs], or null when it is not worth recording (under 5 s in, unless it
  * [ended]). A finished track is stored at its full length so it shows as watched through.
  */
-fun audioHistoryEntry(track: AudioTrack, positionMs: Long, durationMs: Long, ended: Boolean, now: Long): HistoryEntity? {
+fun audioHistoryEntry(profileId: Long, track: AudioTrack, positionMs: Long, durationMs: Long, ended: Boolean, now: Long): HistoryEntity? {
     val dur = durationMs.coerceAtLeast(0)
     val pos = if (ended && dur > 0) dur else positionMs.coerceAtLeast(0)
     if (!shouldRecord(pos, ended)) return null
     val yt = track.youtube
     return HistoryEntity(
+        profileId = profileId,
         itemId = track.id,
         kind = HistoryKind.AUDIO,
         origin = if (yt != null) HistoryOrigin.YOUTUBE else HistoryOrigin.LOCAL,

@@ -8,7 +8,7 @@ import org.junit.Test
 
 class WatchProgressTest {
     private fun saved(pos: Long, dur: Long, finished: Boolean = false) = PlaybackEntity(
-        itemId = "a", provider = ProviderId.entries.first(), sourceRef = "r", filename = "f.mkv",
+        profileId = 1, itemId = "a", provider = ProviderId.entries.first(), sourceRef = "r", filename = "f.mkv",
         title = "t", showKey = null, positionMs = pos, durationMs = dur, finished = finished, updatedAt = 0L
     )
 

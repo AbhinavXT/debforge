@@ -10,7 +10,7 @@ class ContinueWatchingTest {
     private fun row(
         id: String, pos: Long = 500, dur: Long = 1000, at: Long = 1, kind: String = HistoryKind.AUDIO,
         show: String? = null, origin: String = HistoryOrigin.CLOUD
-    ) = HistoryEntity(id, kind, origin, "TORBOX", id, null, show, id, null, null, pos, dur, at)
+    ) = HistoryEntity(1, id, kind, origin, "TORBOX", id, null, show, id, null, null, pos, dur, at)
 
     private fun ids(rows: List<HistoryEntity>, hidden: Map<String, Long> = emptyMap()) = continueListening(rows, hidden).map { it.itemId }
 
