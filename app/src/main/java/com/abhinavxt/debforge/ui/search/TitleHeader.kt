@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.domain.MediaKind
 import com.abhinavxt.debforge.ui.discover.Poster
-import com.abhinavxt.debforge.ui.discover.firstFocus
 
 /** Above the results for a picked movie or show: what it is, "Want to watch", and for shows the season. */
 @Composable
@@ -42,11 +41,10 @@ internal fun TitleHeader(
     busy: Boolean,
     onToggleWanted: () -> Unit,
     season: Int?,
-    onSeason: (Int?) -> Unit
+    onSeason: (Int?) -> Unit,
+    buttonModifier: Modifier = Modifier
 ) {
     val year = picked.resolved?.year ?: picked.title.year
-    // D-pad: a newly picked title starts on its button.
-    val first = firstFocus(true, picked.title.tmdbId)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -64,7 +62,7 @@ internal fun TitleHeader(
             year?.let { Text(it.toString(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Never disabled while busy: a disabled button would drop the D-pad's focus.
-                FilledTonalButton(onClick = { if (!busy) onToggleWanted() }, modifier = first) {
+                FilledTonalButton(onClick = { if (!busy) onToggleWanted() }, modifier = buttonModifier) {
                     // Adding asks TMDB for the details first.
                     if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
                     else Icon(if (wanted) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp))

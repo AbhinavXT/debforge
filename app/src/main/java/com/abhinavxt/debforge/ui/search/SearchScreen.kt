@@ -91,6 +91,7 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import com.abhinavxt.debforge.ui.components.BannerCard
 import com.abhinavxt.debforge.ui.discover.TitleRows
 import com.abhinavxt.debforge.ui.discover.TitlesViewModel
+import com.abhinavxt.debforge.ui.discover.firstFocus
 import com.abhinavxt.debforge.ui.player.focusRing
 import com.abhinavxt.debforge.ui.posters.PosterSetupSheet
 
@@ -137,7 +138,12 @@ fun SearchScreen(
         }
     }
 
-    BackHandler(state.title != null || state.searched != null) { viewModel.backToBrowse() }
+    // Set while the box is being edited, so rows that come back under it don't take D-pad focus.
+    var editing by remember { mutableStateOf(false) }
+    BackHandler(state.title != null || state.searched != null) {
+        editing = false
+        viewModel.backToBrowse()
+    }
 
     val openSettings = {
         SettingsTarget.section.value = SettingsTarget.SEARCH_SOURCES
@@ -163,7 +169,16 @@ fun SearchScreen(
         if (hasSource) {
             SearchPill(
                 query = state.query,
-                onQuery = viewModel::onQueryChange,
+                onQuery = { q ->
+                    editing = true
+                    viewModel.onQueryChange(q)
+                    // Emptying the box drops a typed search, so Back has nothing left to undo.
+                    if (q.isEmpty() && state.title == null && state.searched != null) {
+                        val kind = state.kind
+                        viewModel.backToBrowse()
+                        viewModel.onKind(kind)
+                    }
+                },
                 placeholder = stringResource(R.string.search_hint),
                 clearDescription = stringResource(R.string.action_clear),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -192,9 +207,10 @@ fun SearchScreen(
                 listState = listState,
                 rowState = { row -> rowStates.getOrPut(row) { LazyListState(titles.rowScroll[row] ?: 0) } },
                 focusKey = titles.lastOpenedKey,
-                grabFocus = state.query.isEmpty() && state.searched == null,
+                grabFocus = !editing && state.query.isEmpty() && state.searched == null,
                 onOpen = { key, title, imdb ->
                     titles.lastOpenedKey = key
+                    editing = false
                     keyboard?.hide()
                     viewModel.searchTitle(title, imdb)
                 },
@@ -306,6 +322,9 @@ fun SearchScreen(
             if (picked != null) {
                 // The header scrolls away with the results: a phone on its side has no room to keep it.
                 key(picked.title.kind, picked.title.tmdbId) {
+                    // D-pad: a newly picked title starts on its button. Asked for above the list, as the
+                    // header is composed again every time it scrolls back into view.
+                    val first = firstFocus(true)
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
                         item(key = "title") {
                             TitleHeader(
@@ -314,7 +333,8 @@ fun SearchScreen(
                                 busy = "${picked.title.kind.name}:${picked.title.tmdbId}" in busy,
                                 onToggleWanted = { titles.toggleWanted(picked.title) },
                                 season = state.season,
-                                onSeason = viewModel::onSeason
+                                onSeason = viewModel::onSeason,
+                                buttonModifier = first
                             )
                         }
                         item(key = "controls") { controls() }
