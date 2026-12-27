@@ -62,18 +62,19 @@ class SearchRepository @Inject constructor(
         /** An already known IMDb id, so none has to be looked up. */
         val imdb: String? = null,
         /** Keep whole-series packs, which name no season, among a season's results. */
-        val completePacks: Boolean = false
+        val completePacks: Boolean = false,
+        /**
+         * Whether a missing [imdb] may be looked up from [text]. Off for a title picked by the user: the first
+         * match for its name can be another film, so it is searched by name alone.
+         */
+        val lookupImdb: Boolean = true
     )
 
     suspend fun search(query: Query): Outcome = coroutineScope {
         val q = if (query.kind == SearchKind.SHOW) query.copy(text = query.text.trim())
         else query.copy(text = query.text.trim(), season = null, episode = null)
         // An IMDb id makes movie / TV searches exact on indexers that support it.
-        val imdb = q.imdb ?: when (q.kind) {
-            SearchKind.MOVIE -> metadata.imdbId(q.text, MediaKind.MOVIE)
-            SearchKind.SHOW -> metadata.imdbId(q.text, MediaKind.SHOW)
-            SearchKind.ALL -> null
-        }
+        val imdb = imdbFor(q, metadata::imdbId)
         val replies = store.all().map { source -> async { searchOne(source, q, imdb) } }.awaitAll()
         val prefs = settings.releasePrefs()
         val found = replies.flatMap { (it as? DataResult.Success)?.data.orEmpty() }
@@ -115,6 +116,18 @@ class SearchRepository @Inject constructor(
         if (checkers.isEmpty() || hashes.isEmpty()) return@coroutineScope null
         val answers = checkers.map { p -> async { auth.info(p).displayName to downloads.cachedHashes(p, hashes) } }.awaitAll()
         SearchResults.combineCache(hashes, answers)
+    }
+
+    internal companion object {
+        /** The IMDb id to search [query] with, asking [lookup] by name only where the query allows it. */
+        suspend fun imdbFor(query: Query, lookup: suspend (String, MediaKind) -> String?): String? {
+            if (query.imdb != null || !query.lookupImdb) return query.imdb
+            return when (query.kind) {
+                SearchKind.MOVIE -> lookup(query.text, MediaKind.MOVIE)
+                SearchKind.SHOW -> lookup(query.text, MediaKind.SHOW)
+                SearchKind.ALL -> null
+            }
+        }
     }
 
     private suspend fun <T> fetch(source: SearchSource, params: Map<String, String>, read: (String) -> T): DataResult<T> =

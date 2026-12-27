@@ -193,7 +193,8 @@ class SearchViewModel internal constructor(
 
     /**
      * Keyboard search key or the retry button. A blank query does nothing. With a title picked, its own name
-     * searches it again; any other text drops the title and is an ordinary search.
+     * searches it again, looking it up again first if something is still missing; any other text drops the title
+     * and is an ordinary search.
      */
     fun submit() {
         val q = _state.value.query.trim()
@@ -201,7 +202,7 @@ class SearchViewModel internal constructor(
         _state.value.title?.let { picked ->
             if (q == picked.name.trim()) {
                 // Still resolving or nothing to search with: the title's own job runs it.
-                if (!picked.resolving && available.value != false) searchPickedTitle()
+                if (!picked.resolving && available.value != false) retryPickedTitle(picked)
                 return
             }
             leaveTitle()
@@ -216,7 +217,16 @@ class SearchViewModel internal constructor(
      * With an [imdb] already known nothing is waited for. Without a search source the title is still shown
      * ([available] is false), and the search runs once a source is added.
      */
-    fun searchTitle(title: TmdbTitle, imdb: String? = null) {
+    fun searchTitle(title: TmdbTitle, imdb: String? = null) = openTitle(title, imdb, season = null)
+
+    /** A lookup that failed left no IMDb id or season count: ask again (answers already had are cached). */
+    private fun retryPickedTitle(picked: TitleContext) {
+        val resolved = picked.resolved ?: return
+        val missing = resolved.imdb == null || (picked.title.kind == MediaKind.SHOW && resolved.seasons == null)
+        if (missing) openTitle(picked.title, resolved.imdb, _state.value.season) else searchPickedTitle()
+    }
+
+    private fun openTitle(title: TmdbTitle, imdb: String?, season: Int?) {
         leaveTitle()
         job?.cancel()
         val known = imdb?.takeIf { it.startsWith("tt") }?.let { ResolvedTitle(title.title, it, title.year, null) }
@@ -224,7 +234,7 @@ class SearchViewModel internal constructor(
             it.copy(
                 query = title.title,
                 kind = if (title.kind == MediaKind.SHOW) SearchKind.SHOW else SearchKind.MOVIE,
-                season = null,
+                season = season,
                 episode = null,
                 searched = null,
                 loading = false,
@@ -275,7 +285,8 @@ class SearchViewModel internal constructor(
         val resolved = s.title?.resolved ?: return
         run(
             SearchRepository.Query(
-                resolved.name, s.kind, s.season, imdb = resolved.imdb, completePacks = s.season != null
+                resolved.name, s.kind, s.season, imdb = resolved.imdb, completePacks = s.season != null,
+                lookupImdb = false
             )
         )
     }
