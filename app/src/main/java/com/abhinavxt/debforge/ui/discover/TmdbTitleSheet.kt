@@ -21,6 +21,8 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -83,7 +85,9 @@ fun TmdbTitleSheet(
             ) {
                 // Never disabled while busy: a disabled button would drop the D-pad's focus.
                 Button(onClick = { if (!busy) onToggleWanted() }, modifier = first) {
-                    Icon(if (wanted) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp))
+                    // Adding asks TMDB for the details first.
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = LocalContentColor.current, strokeWidth = 2.dp)
+                    else Icon(if (wanted) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(if (wanted) R.string.title_wanted else R.string.titles_want_row))
                 }

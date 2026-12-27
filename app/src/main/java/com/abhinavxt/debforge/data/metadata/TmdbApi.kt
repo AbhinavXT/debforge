@@ -77,7 +77,10 @@ interface TmdbApi {
 
     /** A show's details. */
     @GET("tv/{id}")
-    suspend fun tvDetails(@retrofit2.http.Path("id") id: Long): TmdbTvDetails
+    suspend fun tvDetails(
+        @retrofit2.http.Path("id") id: Long,
+        @Query("language") language: String? = null
+    ): TmdbTvDetails
 
     @GET("tv/{id}/external_ids")
     suspend fun tvExternalIds(@retrofit2.http.Path("id") id: Long): TmdbExternalIds
@@ -136,6 +139,7 @@ data class TmdbListItem(
     @Json(name = "name") val name: String? = null,
     @Json(name = "original_title") val originalTitle: String? = null,
     @Json(name = "original_name") val originalName: String? = null,
+    @Json(name = "original_language") val originalLanguage: String? = null,
     @Json(name = "release_date") val releaseDate: String? = null,
     @Json(name = "first_air_date") val firstAirDate: String? = null,
     @Json(name = "poster_path") val posterPath: String? = null,

@@ -1,10 +1,12 @@
 package com.abhinavxt.debforge.data.metadata
 
 import com.abhinavxt.debforge.domain.MediaKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -21,7 +23,9 @@ data class TmdbTitle(
     val releaseDate: String?,
     val posterPath: String?,
     val backdropPath: String?,
-    val overview: String?
+    val overview: String?,
+    /** ISO 639-1, as TMDB says; null for a title read back from the watchlist. */
+    val originalLanguage: String? = null
 ) {
     companion object {
         /** Null for people and nameless entries. [fallback] is the kind for lists that send no `media_type`. */
@@ -44,7 +48,8 @@ data class TmdbTitle(
                 releaseDate = date,
                 posterPath = item.posterPath,
                 backdropPath = item.backdropPath,
-                overview = item.overview?.takeIf { it.isNotBlank() }
+                overview = item.overview?.takeIf { it.isNotBlank() },
+                originalLanguage = item.originalLanguage
             )
         }
     }
@@ -57,6 +62,28 @@ data class TmdbPage(val items: List<TmdbTitle>, val totalPages: Int) {
         val EMPTY = TmdbPage(emptyList(), 0)
     }
 }
+
+/** Releases are named in English: this is the language to ask TMDB for a title's name in. */
+internal const val ENGLISH = "en-US"
+
+/** The name to search by when TMDB can't be asked for the English one. */
+internal val TmdbTitle.offlineName: String get() = originalTitle?.takeIf { originalLanguage == "en" } ?: title
+
+/** The English name of [title], or [offlineName] if TMDB doesn't answer in a few seconds. */
+internal suspend fun TmdbApi.englishTitle(title: TmdbTitle): String {
+    val name = try {
+        withTimeoutOrNull(ENGLISH_TIMEOUT_MS) {
+            if (title.kind == MediaKind.SHOW) tvDetails(title.tmdbId, ENGLISH).name else movieDetails(title.tmdbId, ENGLISH).title
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+    return name?.takeIf { it.isNotBlank() } ?: title.offlineName
+}
+
+private const val ENGLISH_TIMEOUT_MS = 5_000L
 
 /** TMDB takes language or language-REGION: a script ("zh-Hant-TW") is left out, or turned into its usual region. */
 internal fun tmdbLanguage(locale: Locale): String {

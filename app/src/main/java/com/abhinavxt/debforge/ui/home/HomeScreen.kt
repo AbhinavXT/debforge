@@ -579,7 +579,6 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
                     Pushed(wide, onBack = ::backFromPushed) {
                         WatchlistScreen(
                             onSearch = ::searchFor,
-                            onAdd = { addViewModel.open(prefillText = it) },
                             onBrowse = { discoverSegment = SEG_TITLES; go(HomeTab.YouTube) },
                             onOpenSearchSources = ::openSearchSources
                         )

@@ -2,6 +2,8 @@ package com.abhinavxt.debforge.data.watchlist
 
 import android.content.Context
 import com.abhinavxt.debforge.data.follow.FollowStore
+import com.abhinavxt.debforge.data.metadata.ENGLISH
+import com.abhinavxt.debforge.data.metadata.offlineName
 import com.abhinavxt.debforge.data.metadata.TmdbApi
 import com.abhinavxt.debforge.data.metadata.TmdbTitle
 import com.abhinavxt.debforge.domain.MediaKind
@@ -53,14 +55,18 @@ class WatchlistRepository @Inject constructor(
         var imdbId: String? = null
         var releaseDate = title.releaseDate
         var originalTitle = title.originalTitle
+        // Stored in English: searching and matching releases go by it.
+        var name: String? = null
         if (show) {
-            attempt { api.tvDetails(title.tmdbId) }?.let {
+            attempt { api.tvDetails(title.tmdbId, ENGLISH) }?.let {
+                name = it.name
                 releaseDate = it.firstAirDate?.takeIf(String::isNotBlank) ?: releaseDate
                 originalTitle = it.originalName ?: originalTitle
             }
             imdbId = attempt { api.tvExternalIds(title.tmdbId) }?.imdbId
         } else {
-            attempt { api.movieDetails(title.tmdbId) }?.let {
+            attempt { api.movieDetails(title.tmdbId, ENGLISH) }?.let {
+                name = it.title
                 releaseDate = it.releaseDate?.takeIf(String::isNotBlank) ?: releaseDate
                 originalTitle = it.originalTitle ?: originalTitle
                 imdbId = it.imdbId
@@ -70,7 +76,7 @@ class WatchlistRepository @Inject constructor(
             profileId = profileId,
             tmdbId = title.tmdbId,
             kind = title.kind,
-            title = title.title,
+            title = name?.takeIf(String::isNotBlank) ?: title.offlineName,
             originalTitle = originalTitle,
             year = releaseDate?.take(4)?.toIntOrNull() ?: title.year,
             releaseDate = releaseDate,

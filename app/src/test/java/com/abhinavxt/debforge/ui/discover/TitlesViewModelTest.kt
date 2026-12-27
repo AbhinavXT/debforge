@@ -7,6 +7,7 @@ import com.abhinavxt.debforge.data.metadata.TmdbList
 import com.abhinavxt.debforge.data.metadata.TmdbListItem
 import com.abhinavxt.debforge.data.metadata.TmdbSearchResponse
 import com.abhinavxt.debforge.data.metadata.TmdbTitle
+import com.abhinavxt.debforge.data.metadata.englishTitle
 import com.abhinavxt.debforge.data.metadata.tmdbLanguage
 import com.abhinavxt.debforge.data.metadata.tmdbRegion
 import com.abhinavxt.debforge.data.watchlist.WatchState
@@ -15,6 +16,7 @@ import com.abhinavxt.debforge.domain.MediaKind
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -58,13 +60,17 @@ class TitlesViewModelTest {
         override suspend fun toggle(follow: ShowFollow) = Unit
     }
 
-    private fun idle() { repeat(5) { shadowOf(Looper.getMainLooper()).idle() } }
+    private fun idle(ms: Long = 0) {
+        if (ms > 0) shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
+        repeat(5) { shadowOf(Looper.getMainLooper()).idle() }
+    }
 
     private fun viewModel(
         hasKey: MutableStateFlow<Boolean> = MutableStateFlow(true),
         toggle: suspend (TmdbTitle) -> Unit = {}
     ) = TitlesViewModel(
-        TmdbBrowseRepository(api, hasKey, { Locale.US }, { 0L }), hasKey, flowOf(emptyList()), toggle, follows
+        TmdbBrowseRepository(api, hasKey, { Locale.US }, { 0L }), hasKey, flowOf(emptyList()), toggle, follows,
+        { "English ${it.title}" }
     ).also { idle() }
 
     private val TitlesViewModel.movies get() = state.value.rows.getValue(TmdbList.POPULAR_MOVIES)
@@ -110,6 +116,41 @@ class TitlesViewModelTest {
         vm.retry(TmdbList.POPULAR_MOVIES); idle()
         assertNull(vm.movies.error)
         assertEquals(20, vm.movies.items.size)
+    }
+
+    @Test fun aLaterSearchPageThatFailsCanBeRetried() {
+        val vm = viewModel()
+        vm.onQuery("t"); idle(400)
+        assertEquals(20, vm.state.value.results.items.size)
+
+        failure = HttpException(Response.error<Any>(429, "".toResponseBody(null)))
+        vm.onResultShown(19); idle()
+        assertEquals(TitlesError.BUSY, vm.state.value.results.error)
+        assertEquals(20, vm.state.value.results.items.size)
+
+        failure = null
+        vm.retrySearch(); idle()
+        assertNull(vm.state.value.results.error)
+        vm.onResultShown(vm.state.value.results.items.lastIndex); idle()
+        assertEquals(3, vm.state.value.results.page)
+    }
+
+    @Test fun searchNowGoesByTheEnglishName() {
+        val vm = viewModel()
+        val title = vm.movies.items.first()
+        vm.open(title)
+        vm.onSearchNow(title); idle()
+        assertEquals("English ${title.title}" to MediaKind.MOVIE, vm.searchNow.value)
+        assertNull(vm.selected.value)
+    }
+
+    @Test fun offlineTheOriginalNameIsUsedOnlyForEnglishTitles() {
+        val title = TmdbTitle(1, MediaKind.MOVIE, "Der Pate", "The Godfather", 1972, null, null, null, null, "en")
+        failure = IOException()
+        runBlocking {
+            assertEquals("The Godfather", api.englishTitle(title))
+            assertEquals("Der Pate", api.englishTitle(title.copy(originalLanguage = "it")))
+        }
     }
 
     @Test fun errorsAreTold() {

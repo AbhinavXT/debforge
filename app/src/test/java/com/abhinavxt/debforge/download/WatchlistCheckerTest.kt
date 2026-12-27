@@ -138,6 +138,29 @@ class WatchlistCheckerTest {
     }
 
     @Test
+    fun checkNowSearchesOneTitleWhetherOrNotDue() = runBlocking {
+        val id = dune()
+        val other = dune(tmdbId = 2, title = "Other")
+        dao.setChecked(id, System.currentTimeMillis(), null)
+        checker.checkNow(id)
+        assertEquals("Dune: Part Two", env.queries.single().text)
+        assertEquals(WatchState.FOUND, dao.get(id)!!.state)
+        assertEquals(WatchState.WANTED, dao.get(other)!!.state)
+        assertEquals(1, env.notices.size)
+        // Found already: nothing more to search.
+        checker.checkNow(id)
+        assertEquals(1, env.queries.size)
+    }
+
+    @Test
+    fun checkNowSaysWhenNoSourceAnswers() = runBlocking {
+        val id = dune()
+        env.failingTitle = "Dune: Part Two"
+        checker.checkNow(id)
+        assertEquals("failed", dao.get(id)!!.lastError)
+    }
+
+    @Test
     fun profilesShareOneSearchAndOneNotice() = runBlocking {
         val a = dune()
         val b = dune(profileId = 2)

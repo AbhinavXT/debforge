@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -99,6 +100,12 @@ fun TitlesPane(
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val follow by viewModel.follow.collectAsStateWithLifecycle()
     var keySetup by remember { mutableStateOf(false) }
+    val searchNow by viewModel.searchNow.collectAsStateWithLifecycle()
+    LaunchedEffect(searchNow) {
+        val (name, kind) = searchNow ?: return@LaunchedEffect
+        viewModel.searchNowTaken()
+        onSearch(name, kind.searchKind)
+    }
     val keyboard = LocalSoftwareKeyboardController.current
 
     // D-pad: the first card takes focus once it is there.
@@ -185,10 +192,7 @@ fun TitlesPane(
             busy = title.key in busy,
             follow = follow,
             onToggleWanted = { viewModel.toggleWanted(title) },
-            onSearchNow = {
-                viewModel.closeSheet()
-                onSearch(title.title, title.kind.searchKind)
-            },
+            onSearchNow = { viewModel.onSearchNow(title) },
             onToggleFollow = viewModel::toggleFollow,
             onDismiss = viewModel::closeSheet
         )
@@ -207,6 +211,12 @@ private fun Results(row: TitleRow, query: String, viewModel: TitlesViewModel, on
             itemsIndexed(row.items, key = { _, t -> t.key }) { i, title ->
                 LaunchedEffect(i, row.items.size) { viewModel.onResultShown(i) }
                 TitleCard(title, { viewModel.open(title) }, Modifier.fillMaxWidth(), fill = true)
+            }
+            // A later page that failed (or is on its way) shows under what is there.
+            if (row.error != null) item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                LoadError(row.error, viewModel::retrySearch, onSetUpKey)
+            } else if (row.loading) item(key = "loading", span = { GridItemSpan(maxLineSpan) }) {
+                Loading(Modifier.fillMaxWidth().padding(16.dp))
             }
         }
         row.loading -> Loading(Modifier.fillMaxWidth().padding(32.dp))

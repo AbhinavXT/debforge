@@ -125,6 +125,21 @@ class WatchlistChecker @Inject constructor(
         announce(settings, cachedOn)
     }
 
+    /** "Check now" on one waiting title: the same search and telling as a run, whether or not it is due. */
+    suspend fun checkNow(rowId: Long, now: Long = System.currentTimeMillis()) = checkLock.withLock {
+        val row = dao.get(rowId) ?: return@withLock
+        val sources = env.sourceCount()
+        if (sources == 0) return@withLock
+        val rows = dao.sameTitle(row.kind, row.tmdbId).filter { it.state == WatchState.WANTED }
+        if (rows.isEmpty()) return@withLock
+        val settings = env.settings()
+        val cachedOn = mutableMapOf<String, ProviderId>()
+        if (!isolated { checkTitle(rows, sources, settings, now, cachedOn) }) {
+            rows.forEach { dao.setChecked(it.id, now, env.checkFailedMessage()) }
+        }
+        announce(settings, cachedOn)
+    }
+
     /** False when [step] threw or said it failed. */
     private suspend fun isolated(step: suspend () -> Any): Boolean = try {
         step() != false

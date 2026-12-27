@@ -19,12 +19,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,16 +53,31 @@ import java.time.format.FormatStyle
 @Composable
 fun WatchlistScreen(
     onSearch: (String, SearchKind) -> Unit,
-    /** Opens the Add dialog with a found release's magnet. */
-    onAdd: (String) -> Unit,
     onBrowse: () -> Unit,
     onOpenSearchSources: () -> Unit,
     viewModel: WatchlistViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
     val shown = state.shown
-    // D-pad: the first row holds focus on open, and after the focused row is removed.
-    val first = firstFocus(shown.isNotEmpty(), shown.firstOrNull()?.id)
+    // D-pad: what should hold focus. The first row on open; then whichever row was last acted on, or
+    // after a removal its neighbour ([CHIPS] when the filter has none left). Picking a filter moves nothing.
+    var target by remember { mutableStateOf<Long?>(null) }
+    var opened by remember { mutableStateOf(false) }
+    // Counts the asks: the same row can be the target twice running.
+    var asked by remember { mutableStateOf(0) }
+    fun hold(id: Long) {
+        target = id
+        asked++
+    }
+    LaunchedEffect(state.rows == null) {
+        if (!opened && state.rows != null) {
+            opened = true
+            shown.firstOrNull()?.let { hold(it.id) }
+        }
+    }
+    // Asked again when the row's state changes: its buttons do too.
+    val focus = firstFocus(target != null, asked to state.rows?.firstOrNull { it.id == target }?.state)
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.watchlist_title))
@@ -78,7 +98,15 @@ fun WatchlistScreen(
                 WatchFilter.FOUND to R.string.watchlist_filter_found,
                 WatchFilter.WAITING to R.string.watchlist_filter_waiting
             ).forEach { (value, label) ->
-                FilterChip(selected = state.filter == value, onClick = { viewModel.onFilter(value) }, label = { Text(stringResource(label)) })
+                FilterChip(
+                    selected = state.filter == value,
+                    onClick = {
+                        target = null
+                        viewModel.onFilter(value)
+                    },
+                    label = { Text(stringResource(label)) },
+                    modifier = if (target == CHIPS && state.filter == value) focus else Modifier
+                )
             }
         }
         if (!state.hasSources) Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -92,24 +120,39 @@ fun WatchlistScreen(
                     row = row,
                     line = watchLine(row, state.hasSources, LocalDate.now()),
                     serviceName = viewModel.serviceName(row.addedTo),
-                    firstButton = if (i == 0) first else Modifier,
+                    busy = row.id in busy,
+                    firstButton = if (target == row.id) focus else Modifier,
                     onSearch = { onSearch(row.title, row.kind.searchKind) },
-                    onAdd = onAdd,
-                    onRemove = { viewModel.remove(row.id) }
+                    onAdd = {
+                        hold(row.id)
+                        viewModel.add(row.id)
+                    },
+                    onCheck = {
+                        hold(row.id)
+                        viewModel.checkNow(row.id)
+                    },
+                    onRemove = {
+                        hold(shown.getOrNull(i + 1)?.id ?: shown.getOrNull(i - 1)?.id ?: CHIPS)
+                        viewModel.remove(row.id)
+                    }
                 )
             }
         }
     }
 }
 
+private const val CHIPS = -1L
+
 @Composable
 private fun WatchRow(
     row: WatchlistEntity,
     line: WatchLine,
     serviceName: String,
+    busy: Boolean,
     firstButton: Modifier,
     onSearch: () -> Unit,
-    onAdd: (String) -> Unit,
+    onAdd: () -> Unit,
+    onCheck: () -> Unit,
     onRemove: () -> Unit
 ) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
@@ -125,10 +168,14 @@ private fun WatchRow(
                     color = if (line == WatchLine.Found) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 row.lastError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val magnet = row.foundMagnet?.takeIf { row.state == WatchState.FOUND }
-                    if (magnet != null) Button(onClick = { onAdd(magnet) }, modifier = firstButton) { Text(stringResource(R.string.watchlist_add)) }
-                    OutlinedButton(onClick = onSearch, modifier = if (magnet == null) firstButton else Modifier) {
+                    // Never disabled while busy (that would drop D-pad focus): the ViewModel ignores repeats.
+                    val found = row.state == WatchState.FOUND && row.foundMagnet != null
+                    val checkable = line == WatchLine.NotChecked || line is WatchLine.Looking
+                    if (found) Button(onClick = onAdd, modifier = firstButton) { Text(stringResource(R.string.watchlist_add)) }
+                    if (checkable) Button(onClick = onCheck, modifier = firstButton) { Text(stringResource(R.string.yt_observe_check_now)) }
+                    OutlinedButton(onClick = onSearch, modifier = if (found || checkable) Modifier else firstButton) {
                         Text(stringResource(R.string.title_search_now))
                     }
                     TextButton(onClick = onRemove) { Text(stringResource(R.string.watchlist_remove)) }

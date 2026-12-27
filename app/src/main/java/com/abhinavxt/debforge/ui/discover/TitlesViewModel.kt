@@ -3,6 +3,8 @@ package com.abhinavxt.debforge.ui.discover
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.metadata.MetadataRepository
+import com.abhinavxt.debforge.data.metadata.TmdbApi
+import com.abhinavxt.debforge.data.metadata.englishTitle
 import com.abhinavxt.debforge.data.metadata.TmdbBrowseRepository
 import com.abhinavxt.debforge.data.metadata.TmdbList
 import com.abhinavxt.debforge.data.metadata.TmdbPage
@@ -91,16 +93,24 @@ class TitlesViewModel internal constructor(
     enabled: Flow<Boolean>,
     watchlist: Flow<List<WatchlistEntity>>,
     private val toggle: suspend (TmdbTitle) -> Unit,
-    private val follows: ShowFollows
+    private val follows: ShowFollows,
+    private val englishName: suspend (TmdbTitle) -> String
 ) : ViewModel() {
 
     @Inject
-    constructor(browse: TmdbBrowseRepository, metadata: MetadataRepository, repository: WatchlistRepository, follows: SearchShowFollows) : this(
+    constructor(
+        browse: TmdbBrowseRepository,
+        metadata: MetadataRepository,
+        repository: WatchlistRepository,
+        follows: SearchShowFollows,
+        api: TmdbApi
+    ) : this(
         browse,
         metadata.enabled,
         repository.observe(DEFAULT_PROFILE_ID),
         { repository.toggle(DEFAULT_PROFILE_ID, it) },
-        follows
+        follows,
+        api::englishTitle
     )
 
     private val _state = MutableStateFlow(TitlesState())
@@ -116,6 +126,11 @@ class TitlesViewModel internal constructor(
     /** Titles being put on or taken off the watchlist: further taps wait. */
     private val _busy = MutableStateFlow(emptySet<String>())
     val busy: StateFlow<Set<String>> = _busy.asStateFlow()
+
+    /** A "Search now" ready to run; the pane takes it. */
+    private val _searchNow = MutableStateFlow<Pair<String, MediaKind>?>(null)
+    val searchNow: StateFlow<Pair<String, MediaKind>?> = _searchNow.asStateFlow()
+    private var searchNowJob: Job? = null
 
     val follow: StateFlow<ShowFollow?> = _selected
         .flatMapLatest { t -> if (t?.kind == MediaKind.SHOW) follows.offer(t) else flowOf(null) }
@@ -217,7 +232,23 @@ class TitlesViewModel internal constructor(
             (s.rows.values.flatMap { it.items } + s.results.items).firstOrNull { it.key == title.key } ?: title
     }
 
-    fun closeSheet() { _selected.value = null }
+    fun closeSheet() {
+        searchNowJob?.cancel()
+        _selected.value = null
+    }
+
+    /** Releases are named in English: searches for [title] by that name, then closes the sheet. */
+    fun onSearchNow(title: TmdbTitle) {
+        if (searchNowJob?.isActive == true) return
+        searchNowJob = viewModelScope.launch {
+            // A watchlist row already holds the English name.
+            val name = wanted.value.firstOrNull { it.key == title.key }?.title ?: englishName(title)
+            _selected.value = null
+            _searchNow.value = name to title.kind
+        }
+    }
+
+    fun searchNowTaken() { _searchNow.value = null }
 
     fun toggleWanted(title: TmdbTitle) {
         if (title.key in _busy.value) return

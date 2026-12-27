@@ -7,13 +7,14 @@ import com.abhinavxt.debforge.data.follow.toggleSearchFollow
 import com.abhinavxt.debforge.data.metadata.MetadataRepository
 import com.abhinavxt.debforge.data.metadata.TmdbApi
 import com.abhinavxt.debforge.data.metadata.TmdbTitle
+import com.abhinavxt.debforge.data.metadata.englishTitle
+import com.abhinavxt.debforge.data.metadata.offlineName
 import com.abhinavxt.debforge.data.repository.AuthRepository
 import com.abhinavxt.debforge.data.repository.DownloadsRepository
 import com.abhinavxt.debforge.data.search.SearchSourceStore
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.ReleaseNameParser
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
@@ -49,7 +50,7 @@ class SearchShowFollows @Inject constructor(
 
     override fun offer(show: TmdbTitle): Flow<ShowFollow?> = flow {
         // Releases are named in English; without a language TMDB answers in it, whatever the lists use.
-        val name = englishName(show.tmdbId) ?: show.title
+        val name = if (metadata.enabled.first()) api.englishTitle(show) else show.offlineName
         val showKey = ReleaseNameParser.parse("$name S01E01").groupKey
         emitAll(
             combine(sources.sources, store.follows, auth.signedInProviders, auth.signedInProvider) { list, follows, _, _ ->
@@ -65,17 +66,6 @@ class SearchShowFollows @Inject constructor(
                 }
             }
         )
-    }
-
-    private suspend fun englishName(id: Long): String? {
-        if (!metadata.enabled.first()) return null
-        return try {
-            api.tvDetails(id).name?.takeIf { it.isNotBlank() }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            null
-        }
     }
 
     override suspend fun toggle(follow: ShowFollow) =

@@ -1,5 +1,6 @@
 package com.abhinavxt.debforge.ui.discover
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
@@ -9,7 +10,12 @@ import com.abhinavxt.debforge.data.watchlist.WatchState
 import com.abhinavxt.debforge.data.watchlist.WatchlistEntity
 import com.abhinavxt.debforge.data.watchlist.WatchlistRepository
 import com.abhinavxt.debforge.domain.ProviderId
+import com.abhinavxt.debforge.download.DownloadNotifications
+import com.abhinavxt.debforge.download.follow.WatchlistChecker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,7 +23,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import javax.inject.Inject
 
@@ -66,15 +75,29 @@ class WatchlistViewModel internal constructor(
     rows: Flow<List<WatchlistEntity>>,
     hasSources: Flow<Boolean>,
     private val delete: suspend (Long) -> Unit,
-    private val names: (ProviderId) -> String?
+    private val names: (ProviderId) -> String?,
+    private val addFound: suspend (Long) -> Unit,
+    private val checkOne: suspend (Long) -> Unit
 ) : ViewModel() {
 
     @Inject
-    constructor(repository: WatchlistRepository, sources: SearchSourceStore, auth: AuthRepository) : this(
+    constructor(
+        repository: WatchlistRepository,
+        sources: SearchSourceStore,
+        auth: AuthRepository,
+        checker: WatchlistChecker,
+        @ApplicationContext context: Context
+    ) : this(
         repository.observe(DEFAULT_PROFILE_ID),
         sources.sources.map { it.isNotEmpty() },
         repository::remove,
-        { p -> auth.providers.firstOrNull { it.id == p }?.displayName }
+        { p -> auth.providers.firstOrNull { it.id == p }?.displayName },
+        { id ->
+            // A failure is written on the row itself. Either way the notification's Add is out of date.
+            val outcome = checker.add(id)
+            if (outcome !is WatchlistChecker.Added.Failed) DownloadNotifications.cancelWatchlistTitle(context, id)
+        },
+        { checker.checkNow(it) }
     )
 
     private val filter = MutableStateFlow(WatchFilter.ALL)
@@ -86,6 +109,30 @@ class WatchlistViewModel internal constructor(
 
     /** The name of the service stored as [provider]; empty if it isn't one. */
     fun serviceName(provider: String?): String = ProviderId.entries.firstOrNull { it.name == provider }?.let(names).orEmpty()
+
+    /** Rows being added or checked. */
+    private val _busy = MutableStateFlow(emptySet<Long>())
+    val busy: StateFlow<Set<Long>> = _busy.asStateFlow()
+
+    fun add(id: Long) = run(id, addFound)
+    fun checkNow(id: Long) = run(id, checkOne)
+
+    private fun run(id: Long, work: suspend (Long) -> Unit) {
+        if (id in _busy.value) return
+        _busy.update { it + id }
+        viewModelScope.launch {
+            try {
+                // Leaving the screen must not cut an add off after the service has it.
+                withContext(NonCancellable) { work(id) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("Watchlist", "Failed", e)
+            } finally {
+                _busy.update { it - id }
+            }
+        }
+    }
 
     fun remove(id: Long) { viewModelScope.launch { delete(id) } }
 }
