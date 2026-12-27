@@ -142,7 +142,9 @@ class BackupManager @Inject constructor(
         /** Channels and podcasts newly followed from the file. */
         val subscriptionsAdded: Int = 0,
         /** Movies and shows newly on the watchlist from the file. */
-        val watchlistAdded: Int = 0
+        val watchlistAdded: Int = 0,
+        /** History and watchlist rows left out because this device cannot hold another profile. */
+        val profileRowsSkipped: Int = 0
     )
 
     /**
@@ -198,7 +200,7 @@ class BackupManager @Inject constructor(
         return Result(
             outcome.applied, services, outcome.skippedFolder, m.followsAdded, follows.all().isNotEmpty(),
             m.lists?.favouritesAdded ?: 0, m.lists?.playlistsAdded ?: 0, m.historyAdded, m.searchesAdded, m.subscriptionsAdded,
-            m.watchlistAdded
+            m.watchlistAdded, m.profileRowsSkipped
         )
     }
 
@@ -208,7 +210,8 @@ class BackupManager @Inject constructor(
         val historyAdded: Int,
         val searchesAdded: Int,
         val subscriptionsAdded: Int,
-        val watchlistAdded: Int
+        val watchlistAdded: Int,
+        val profileRowsSkipped: Int
     )
 
     /** Merges everything except settings and sign-ins. Each section on its own; merge only, never delete. */
@@ -227,7 +230,7 @@ class BackupManager @Inject constructor(
             fresh.count { subscriptions.insert(it) > 0 }
         }.getOrDefault(0)
         val mine = profileSections.merge(root, skipHistory, createMissing = !byName)
-        return Sections(followsAdded, lists, mine.historyAdded, searchesAdded, subscriptionsAdded, mine.watchlistAdded)
+        return Sections(followsAdded, lists, mine.historyAdded, searchesAdded, subscriptionsAdded, mine.watchlistAdded, mine.skippedRows)
     }
 
     data class FolderMerge(

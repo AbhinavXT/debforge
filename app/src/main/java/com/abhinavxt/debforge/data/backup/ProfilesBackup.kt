@@ -1,6 +1,7 @@
 package com.abhinavxt.debforge.data.backup
 
 import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
+import com.abhinavxt.debforge.data.profile.MAX_PROFILES
 import com.abhinavxt.debforge.data.profile.ProfileEntity
 
 /** A backed-up row's "pf" -> the profile on this device to restore it into; null drops the row. */
@@ -12,8 +13,6 @@ typealias ProfileRoute = (Any?) -> Long?
  * Pure; the decoder never throws.
  */
 object ProfilesBackup {
-    /** Far more than a household; bounds what a crafted file can make a restore do. */
-    const val MAX_PROFILES = 50
     private const val MAX_NAME = 40
     private const val COLORS = 8
 

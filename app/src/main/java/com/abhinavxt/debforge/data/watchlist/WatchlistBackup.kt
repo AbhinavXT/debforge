@@ -1,7 +1,7 @@
 package com.abhinavxt.debforge.data.watchlist
 
-import com.abhinavxt.debforge.data.backup.ProfilesBackup
 import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
+import com.abhinavxt.debforge.data.profile.MAX_PROFILES
 import com.abhinavxt.debforge.domain.MediaKind
 import com.abhinavxt.debforge.domain.ProviderId
 
@@ -51,7 +51,7 @@ object WatchlistBackup {
     fun fromJson(value: Any?, route: (Any?) -> Long?): List<WatchlistEntity> {
         val m = value as? Map<*, *> ?: return emptyList()
         val entries = (m["items"] as? List<*>).orEmpty().take(MAX_IMPORT) +
-            (m["others"] as? List<*>).orEmpty().take(MAX_IMPORT * ProfilesBackup.MAX_PROFILES)
+            (m["others"] as? List<*>).orEmpty().take(MAX_IMPORT * MAX_PROFILES)
         return entries.mapNotNull { e ->
             val o = e as? Map<*, *> ?: return@mapNotNull null
             fun text(key: String) = (o[key] as? String)?.trim()?.take(300)?.takeIf { it.isNotEmpty() }

@@ -28,8 +28,9 @@ abstract class ProfileKeysModule {
 
 /** The one way to make a profile. */
 class ProfileCreation @Inject constructor(private val profiles: ProfileDao, private val keys: ProfileKeysCleaner) {
-    /** The new profile's id. It starts unlocked and with nothing stored under it. */
-    suspend fun create(name: String, color: Int, position: Int): Long {
+    /** The new profile's id, or null at [MAX_PROFILES]. It starts unlocked and with nothing stored under it. */
+    suspend fun create(name: String, color: Int, position: Int): Long? {
+        if (profiles.all().size >= MAX_PROFILES) return null
         val id = profiles.insert(
             ProfileEntity(name = name, color = color, locked = false, position = position, createdAt = System.currentTimeMillis())
         )

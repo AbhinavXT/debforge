@@ -8,6 +8,7 @@ import com.abhinavxt.debforge.data.history.HistoryEntity
 import com.abhinavxt.debforge.data.local.DebForgeDatabase
 import com.abhinavxt.debforge.data.profile.ActiveProfile
 import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
+import com.abhinavxt.debforge.data.profile.MAX_PROFILES
 import com.abhinavxt.debforge.data.profile.ProfileCreation
 import com.abhinavxt.debforge.data.profile.ProfileEntity
 import com.abhinavxt.debforge.data.watchlist.WatchlistEntity
@@ -127,6 +128,37 @@ class ProfileSectionsTest {
 
         assertEquals(listOf("Alex"), to.names())
         assertEquals(listOf("mine"), to.history(DEFAULT_PROFILE_ID))
+    }
+
+    @Test
+    fun aNameNeverMatchesTheProfileTheFilesDefaultTook() = runBlocking {
+        val from = device()
+        val alex = from.add("Alex")
+        from.fill(DEFAULT_PROFILE_ID, "mine")
+        from.fill(alex, "theirs")
+        val json = from.backup()
+        val to = device()
+        to.rename(DEFAULT_PROFILE_ID, "Alex")
+
+        assertEquals(ProfileSections.Merged(1, 1), to.sync(json))
+        assertEquals(listOf("mine"), to.history(DEFAULT_PROFILE_ID))
+
+        assertEquals(ProfileSections.Merged(1, 1), to.restore(json))
+        assertEquals(listOf("Alex", "Alex"), to.names())
+        assertEquals(listOf("mine"), to.history(DEFAULT_PROFILE_ID))
+        assertEquals(listOf("theirs"), to.history(to.db.profileDao().all()[1].id))
+        assertEquals(ProfileSections.Merged(0, 0), to.restore(json))
+        assertEquals(2, to.names().size)
+    }
+
+    @Test
+    fun aFullDeviceGetsNoMoreProfilesAndCountsTheSkippedRows() = runBlocking {
+        val json = twoProfiles()
+        val to = device()
+        repeat(MAX_PROFILES - 1) { to.add("P$it") }
+        assertEquals(ProfileSections.Merged(1, 1, skippedRows = 2), to.restore(json))
+        assertEquals(MAX_PROFILES, to.names().size)
+        assertEquals(emptyList<Long>(), to.cleared)
     }
 
     @Test

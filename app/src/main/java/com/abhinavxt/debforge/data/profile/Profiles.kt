@@ -12,6 +12,9 @@ import kotlinx.coroutines.flow.Flow
 /** The one profile every install has; it can be renamed but never deleted. */
 const val DEFAULT_PROFILE_ID = 1L
 
+/** Profiles one device can hold. Far more than a household; bounds what a crafted backup can create. */
+const val MAX_PROFILES = 50
+
 /**
  * One viewer. Watch progress, history and the watchlist carry its [id], which is never reused.
  * A blank [name] is shown as the translated "Default".

@@ -5,6 +5,7 @@ import com.abhinavxt.debforge.data.history.HistoryEntity
 import com.abhinavxt.debforge.data.history.HistoryKind
 import com.abhinavxt.debforge.data.history.HistoryOrigin
 import com.abhinavxt.debforge.data.profile.DEFAULT_PROFILE_ID
+import com.abhinavxt.debforge.data.profile.MAX_PROFILES
 import com.abhinavxt.debforge.domain.ProviderId
 
 /**
@@ -41,7 +42,7 @@ object HistoryBackup {
         val m = value as? Map<*, *> ?: return emptyList()
         // "items" is one profile's and "others" everyone else's; each profile is cut to its limit when written.
         val entries = (m["items"] as? List<*>).orEmpty().take(HISTORY_LIMIT * 4) +
-            (m["others"] as? List<*>).orEmpty().take(HISTORY_LIMIT * ProfilesBackup.MAX_PROFILES)
+            (m["others"] as? List<*>).orEmpty().take(HISTORY_LIMIT * MAX_PROFILES)
         return entries.mapNotNull { e ->
             val o = e as? Map<*, *> ?: return@mapNotNull null
             fun str(k: String, max: Int = 2048) = (o[k] as? String)?.takeIf { it.isNotEmpty() && it.length <= max }
