@@ -1,0 +1,249 @@
+package com.abhinavxt.debforge.player
+
+import android.net.Uri
+import androidx.media3.session.MediaBrowser
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.test.core.app.ApplicationProvider
+import com.abhinavxt.debforge.data.history.HistoryDao
+import com.abhinavxt.debforge.data.playback.AudioResume
+import com.abhinavxt.debforge.data.playback.PlaybackDao
+import com.abhinavxt.debforge.data.prefs.TokenCipher
+import com.abhinavxt.debforge.data.profile.ActiveProfile
+import com.abhinavxt.debforge.data.profile.ProfileDao
+import com.abhinavxt.debforge.data.profile.ProfileEntity
+import com.abhinavxt.debforge.data.subtitles.OpenSubtitlesApi
+import com.abhinavxt.debforge.data.subtitles.OpenSubtitlesStore
+import com.abhinavxt.debforge.data.trakt.TraktApi
+import com.abhinavxt.debforge.data.trakt.TraktStore
+import com.abhinavxt.debforge.data.trakt.TraktToken
+import com.abhinavxt.debforge.di.ConnectionsModule
+import com.abhinavxt.debforge.domain.ProviderId
+import com.abhinavxt.debforge.player.car.CarLibrary
+import com.abhinavxt.debforge.player.session.VideoIdentity
+import com.abhinavxt.debforge.player.session.VideoSession
+import com.abhinavxt.debforge.player.session.VideoTarget
+import com.squareup.moshi.Moshi
+import dagger.hilt.android.testing.BindValue
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import dagger.hilt.android.testing.UninstallModules
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+import java.time.Duration
+import java.util.concurrent.CopyOnWriteArrayList
+import javax.crypto.spec.SecretKeySpec
+import javax.inject.Inject
+
+/** Playback belongs to the profile it started under, up to and through the stop before a switch. */
+@HiltAndroidTest
+@UninstallModules(ConnectionsModule::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(application = HiltTestApplication::class, sdk = [34])
+class PlaybackProfileGuardTest {
+    @get:Rule val hilt = HiltAndroidRule(this)
+
+    private val sent = CopyOnWriteArrayList<Request>()
+    private val server = Interceptor { chain ->
+        val request = chain.request()
+        sent += request
+        val body = if (request.url.encodedPath.startsWith("/search/")) """[{"type":"show","show":{"title":"Show","ids":{"trakt":5}}}]""" else "{}"
+        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("x")
+            .body(body.toResponseBody("application/json".toMediaType())).build()
+    }
+
+    private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+
+    @BindValue @JvmField
+    val traktApi: TraktApi = ConnectionsModule.provideTraktApi(
+        OkHttpClient.Builder().addInterceptor(server).build(), Moshi.Builder().build(), TraktStore(app, activeStub())
+    )
+
+    @BindValue @JvmField
+    val subtitlesApi: OpenSubtitlesApi = ConnectionsModule.provideOpenSubtitlesApi(OkHttpClient(), Moshi.Builder().build(), OpenSubtitlesStore(app))
+
+    @Inject lateinit var guard: PlaybackProfileGuard
+    @Inject lateinit var video: VideoSession
+    @Inject lateinit var audio: AudioPlayer
+    @Inject lateinit var active: ActiveProfile
+    @Inject lateinit var profiles: ProfileDao
+    @Inject lateinit var positions: PlaybackDao
+    @Inject lateinit var history: HistoryDao
+    @Inject lateinit var resume: AudioResume
+    @Inject lateinit var traktStore: TraktStore
+    @Inject lateinit var carLibrary: CarLibrary
+
+    /** The interceptor only reads tokens, which are stored by profile id, not by who is active. */
+    private fun activeStub(): ActiveProfile {
+        val db = androidx.room.Room.inMemoryDatabaseBuilder(app, com.abhinavxt.debforge.data.local.DebForgeDatabase::class.java)
+            .allowMainThreadQueries().build()
+        return ActiveProfile(app, db.profileDao())
+    }
+
+    @Before fun setUp() {
+        TokenCipher.testKey = SecretKeySpec(ByteArray(32) { 1 }, "AES")
+        hilt.inject()
+        runBlocking { profiles.insert(ProfileEntity(name = "kid", color = 1, locked = false, position = 1, createdAt = 1)) }
+    }
+
+    @After fun tearDown() {
+        video.close()
+        audio.clear()
+        BackgroundPlayback.player = null
+        BackgroundPlayback.openIntent = null
+        TokenCipher.testKey = null
+        repeat(20) { idle(); Thread.sleep(20) }
+    }
+
+    private fun idle() = shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+
+    private fun waitFor(done: () -> Boolean) {
+        repeat(200) { if (done()) return; idle(); Thread.sleep(20) }
+        throw AssertionError("timed out")
+    }
+
+    /** Runs a suspending call that needs the main looper, pumping it until the call returns. */
+    private fun onMain(block: suspend () -> Unit) {
+        val job = CoroutineScope(Dispatchers.Main.immediate).launch { block() }
+        waitFor { job.isCompleted }
+        assertFalse(job.isCancelled)
+    }
+
+    /** Silence, 8 kHz 8 bit mono: a file that really plays. Longer than 20 minutes is remembered. */
+    private fun wav(name: String, seconds: Int): Uri {
+        val data = ByteArray(8000 * seconds) { 128.toByte() }
+        val head = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        head.put("RIFF".toByteArray()).putInt(36 + data.size).put("WAVEfmt ".toByteArray())
+        head.putInt(16).putShort(1).putShort(1).putInt(8000).putInt(8000).putShort(1).putShort(8)
+        head.put("data".toByteArray()).putInt(data.size)
+        return Uri.fromFile(File(app.filesDir, name).also { it.writeBytes(head.array() + data) })
+    }
+
+    private fun scrobbles() = sent.filter { it.url.encodedPath.startsWith("/scrobble/") }
+        .map { it.url.pathSegments.last() to it.header("Authorization") }
+
+    private fun startVideo() {
+        val target = VideoTarget(
+            wav("v.wav", 100), "Show", VideoIdentity("v1", ProviderId.TORBOX, "ref", "Show.S01E02.1080p.mkv", null)
+        )
+        val token = video.open(target)
+        video.hostStarted(token)
+        waitFor { (video.player?.duration ?: 0) > 0 }
+    }
+
+    @Test fun aSwitchSavesAndScrobblesForTheProfileThatWasPlaying() {
+        runBlocking {
+            traktStore.setCredentials("client")
+            for (p in listOf(1L, 2L)) traktStore.setToken(
+                p, TraktToken(accessToken = "token$p", refreshToken = "r$p", expiresIn = 100_000, createdAt = System.currentTimeMillis() / 1000)
+            )
+        }
+        startVideo()
+        waitFor { scrobbles().isNotEmpty() }
+        active.set(2)
+        video.player!!.seekTo(20_000)
+        idle()
+
+        onMain { guard.stopForProfileSwitch() }
+
+        // Read at once: all of it is done by the time the call returns.
+        assertEquals("stop" to "Bearer token1", scrobbles().last())
+        assertTrue(scrobbles().all { it.second == "Bearer token1" })
+        runBlocking {
+            assertTrue(positions.get(1, "v1")!!.positionMs >= 20_000)
+            assertTrue(history.get(1, "v1")!!.positionMs >= 20_000)
+            assertNull(positions.get(2, "v1"))
+            assertNull(history.get(2, "v1"))
+        }
+        assertFalse(video.isOpen)
+        assertNull(video.player)
+    }
+
+    @Test fun audioKeepsWritingToTheProfileItStartedUnder() {
+        val minutes = 21 * 60
+        val uri = wav("talk.wav", minutes)
+        runBlocking {
+            resume.save(1, "talk", 100_000, minutes * 1000L)
+            resume.save(2, "talk", 200_000, minutes * 1000L)
+        }
+        onMain { audio.play(listOf(AudioTrack("talk", uri, "Talk", null, null)), 0) }
+        waitFor { audio.state.value.durationMs > 0 }
+        assertTrue("resumed at profile 1's spot", audio.positionNow() in 100_000 until 200_000)
+
+        active.set(2)
+        audio.seekTo(300_000)
+        idle()
+        onMain { guard.stopForProfileSwitch() }
+
+        runBlocking {
+            assertTrue(resume.get(1, "talk")!!.positionMs >= 300_000)
+            assertEquals(200_000, resume.get(2, "talk")!!.positionMs)
+            assertTrue(history.get(1, "talk")!!.positionMs >= 300_000)
+            assertNull(history.get(2, "talk"))
+        }
+        assertTrue(audio.state.value.queue.isEmpty())
+        // Forgotten, not parked: the next profile is not offered it.
+        onMain { assertFalse(audio.restore()) }
+    }
+
+    @Test fun aSwitchWhileAVideoPlaysAlsoDropsTheParkedQueue() {
+        onMain { audio.play(listOf(AudioTrack("song", wav("song.wav", 60), "Song", null, null)), 0) }
+        waitFor { audio.state.value.durationMs > 0 }
+        startVideo() // parks the audio
+        active.set(2)
+        onMain { guard.stopForProfileSwitch() }
+        repeat(10) { idle(); Thread.sleep(20) }
+        assertTrue(audio.state.value.queue.isEmpty())
+        onMain { assertFalse(audio.restore()) }
+    }
+
+    @Test fun aCarIsToldToReadTheProfileListsAgain() {
+        val control = Robolectric.buildService(BackgroundPlaybackService::class.java)
+        control.create()
+        control.get().onBind(android.content.Intent("android.media.browse.MediaBrowserService"))
+        val lib = control.get().sessions.single() as MediaLibrarySession
+        val changed = CopyOnWriteArrayList<String>()
+        val future = MediaBrowser.Builder(app, lib.token).setListener(object : MediaBrowser.Listener {
+            override fun onChildrenChanged(browser: MediaBrowser, parentId: String, itemCount: Int, params: LibraryParams?) {
+                changed += parentId
+            }
+        }).buildAsync()
+        waitFor { future.isDone }
+        val browser = future.get()
+        val subscribed = listOf("root", "continue").map { browser.subscribe(it, null) }
+        waitFor { subscribed.all { it.isDone } }
+        idle()
+        changed.clear()
+
+        onMain { carLibrary.onProfileChanged() }
+
+        waitFor { changed.containsAll(listOf("root", "continue")) }
+        browser.release()
+        idle()
+        control.destroy()
+    }
+}

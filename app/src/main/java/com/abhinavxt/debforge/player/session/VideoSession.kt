@@ -157,6 +157,9 @@ class VideoSession @Inject constructor(
     }
 
     // --- the current file ---
+    /** Whose playback this is, fixed at [open]: a profile switch never moves a session's writes to another profile. */
+    internal var profileId: Long = activeProfile.current
+        private set
     /** Which file this is (null for plain links): positions are saved only when known. */
     var identity: VideoIdentity? = null
         internal set(value) {
@@ -269,6 +272,7 @@ class VideoSession @Inject constructor(
         offeredFallback: Boolean = false,
     ): Long {
         val token = lifecycle.open() // the audio queue waits, paused, in the mini player
+        profileId = activeProfile.current // after the video before has been saved under its own
         uri = target.uri
         streamQuality = null
         title = target.title
@@ -549,7 +553,7 @@ class VideoSession @Inject constructor(
     private fun restoreSavedPosition() {
         val id = identity ?: return
         scope.launch {
-            val saved = positions.get(id.itemId) ?: return@launch
+            val saved = positions.get(profileId, id.itemId) ?: return@launch
             val at = Resume.resumeAt(saved.positionMs, saved.durationMs, saved.finished)
             if (at <= 0) return@launch
             val p = player
@@ -592,7 +596,7 @@ class VideoSession @Inject constructor(
         val p = player ?: return
         val duration = durationOrNull() ?: return
         val name = identity?.filename?.takeIf { it.isNotBlank() } ?: return
-        send(activeProfile.current, name, if (ended) duration else p.currentPosition.coerceIn(0, duration), duration)
+        send(profileId, name, if (ended) duration else p.currentPosition.coerceIn(0, duration), duration)
     }
 
     /** Tells Trakt the file stopped ([ended]: played to the end). */
@@ -605,7 +609,7 @@ class VideoSession @Inject constructor(
         val position = if (ended) duration else p.currentPosition.coerceIn(0, duration)
         positions.save(
             PlaybackEntity(
-                profileId = activeProfile.current,
+                profileId = profileId,
                 itemId = id.itemId,
                 provider = id.provider,
                 sourceRef = id.sourceRef,
@@ -624,7 +628,7 @@ class VideoSession @Inject constructor(
             val yt = youtube
             history.record(
                 com.abhinavxt.debforge.data.history.HistoryEntity(
-                    profileId = activeProfile.current,
+                    profileId = profileId,
                     itemId = id.itemId,
                     kind = com.abhinavxt.debforge.data.history.HistoryKind.VIDEO,
                     origin = com.abhinavxt.debforge.data.history.historyOriginFor(yt != null, isLocalFile()),

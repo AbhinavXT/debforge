@@ -195,7 +195,7 @@ internal class VideoEpisodes(private val s: VideoSession) {
         s.episodePlayer?.queueChanged()
         s.switchFile(episode, ready.url, ready.subtitles)
         nextCancelled = false
-        val saved = s.positions.get(episode.item.id)
+        val saved = s.positions.get(s.profileId, episode.item.id)
         val at = saved?.let { Resume.resumeAt(it.positionMs, it.durationMs, it.finished) } ?: 0L
         s.player?.apply {
             setMediaItem(s.buildMediaItem(), at)

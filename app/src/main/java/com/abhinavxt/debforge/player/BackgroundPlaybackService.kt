@@ -120,6 +120,11 @@ class BackgroundPlaybackService : MediaLibraryService() {
         // "started" and a later play would skip startForegroundService. onStartCommand attaches.
     }
 
+    /** A browse list of the car's changed; nothing to do when no car ever had a session. */
+    fun childrenChanged(parentId: String, count: Int) {
+        library?.notifyChildrenChanged(parentId, count, null)
+    }
+
     /** Puts the handed-over player into its session, in place of what was there. */
     private fun attach() {
         val player = BackgroundPlayback.player

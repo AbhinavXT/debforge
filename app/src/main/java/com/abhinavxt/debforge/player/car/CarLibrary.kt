@@ -21,6 +21,7 @@ import com.abhinavxt.debforge.download.LocalFiles
 import com.abhinavxt.debforge.download.artworkContentUri
 import com.abhinavxt.debforge.download.artworkFile
 import com.abhinavxt.debforge.player.AudioPlayer
+import com.abhinavxt.debforge.player.BackgroundPlayback
 import com.abhinavxt.debforge.player.WidgetAction
 import com.abhinavxt.debforge.player.audioTrackFor
 import com.abhinavxt.debforge.player.audioTracksFor
@@ -109,6 +110,13 @@ class CarLibrary @Inject constructor(
             }
             else -> trackRows(parent)?.map { trackItem(parent, it, it.id) }
         }
+    }
+
+    /** The active profile changed: tells a connected car to read again the lists that differ per profile. */
+    suspend fun onProfileChanged() = withContext(Dispatchers.Main.immediate) {
+        val service = BackgroundPlayback.service ?: return@withContext
+        // The smart playlists under PLAYLISTS come from the play counts.
+        listOf(ROOT, CONTINUE, PLAYLISTS).forEach { service.childrenChanged(it, children(it)?.size ?: 0) }
     }
 
     /** [id] as a row; null when it is unknown. */

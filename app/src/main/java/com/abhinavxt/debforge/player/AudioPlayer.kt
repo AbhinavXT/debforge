@@ -56,6 +56,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import com.abhinavxt.debforge.data.local.DownloadEntity
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
@@ -340,6 +341,20 @@ class AudioPlayer @Inject constructor(
     private val showResolver: com.abhinavxt.debforge.data.podcast.ShowResolver
 ) {
 
+    /**
+     * Whose queue this is, fixed when the queue starts or is restored: resume spots and history go there even if the
+     * active profile changes while it plays.
+     */
+    private var owner = activeProfile.current
+    /** Resume spot writes still on their way, for [stopForProfileSwitch] to wait for. */
+    private val resumeWrites: MutableSet<Job> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    private fun writeResume(write: suspend () -> Unit) {
+        val job = scope.launch { write() }
+        resumeWrites += job
+        job.invokeOnCompletion { resumeWrites -= job }
+    }
+
     private val _state = MutableStateFlow(AudioState())
     val state: StateFlow<AudioState> = _state.asStateFlow()
 
@@ -526,7 +541,8 @@ class AudioPlayer @Inject constructor(
             val id = tracks.getOrNull(old.mediaItemIndex)?.resumeId ?: return
             when {
                 reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION -> {
-                    scope.launch { resume.forget(activeProfile.current, id) } // finished
+                    val profile = owner
+                    writeResume { resume.forget(profile, id) } // finished
                     recordHistory(p, old.mediaItemIndex, old.positionMs, ended = true)
                 }
                 reason == Player.DISCONTINUITY_REASON_SEEK && old.mediaItemIndex != new.mediaItemIndex -> {
@@ -1129,13 +1145,15 @@ class AudioPlayer @Inject constructor(
     fun play(queue: List<AudioTrack>, startIndex: Int) {
         if (queue.isEmpty()) return
         playJob?.cancel()
-        playJob = scope.launch { start(queue, startIndex, resumeFor(queue[startIndex.coerceIn(queue.indices)].resumeId)) }
+        val profile = activeProfile.current
+        playJob = scope.launch { start(queue, startIndex, resumeFor(queue[startIndex.coerceIn(queue.indices)].resumeId, profile), profile) }
     }
 
     /** Plays [track] alone, resuming where it was left (see [audioResumeStart]). */
     fun playResuming(track: AudioTrack, historyMs: Long, durationMs: Long) {
         playJob?.cancel()
-        playJob = scope.launch { start(listOf(track), 0, audioResumeStart(resumeFor(track.resumeId), historyMs, durationMs)) }
+        val profile = activeProfile.current
+        playJob = scope.launch { start(listOf(track), 0, audioResumeStart(resumeFor(track.resumeId, profile), historyMs, durationMs), profile) }
     }
 
     /**
@@ -1146,11 +1164,12 @@ class AudioPlayer @Inject constructor(
         if (queue.isEmpty()) return
         val tappedId = queue.getOrNull(index)?.id
         playJob?.cancel()
+        val profile = activeProfile.current
         playJob = scope.launch {
             val tracks = withContext(Dispatchers.IO) { audioTracksFor(context, queue) }
             if (tracks.isEmpty()) return@launch
             val start = startIndexOf(tracks, tappedId)
-            start(tracks, start, resumeFor(tracks[start].resumeId))
+            start(tracks, start, resumeFor(tracks[start].resumeId, profile), profile)
         }
     }
 
@@ -1165,11 +1184,12 @@ class AudioPlayer @Inject constructor(
 
     private fun resumeKeyOf(mediaId: String): String = tracks.firstOrNull { it.id == mediaId }?.resumeId ?: mediaId
 
-    private suspend fun resumeFor(id: String): Long =
-        resume.get(activeProfile.current, id)?.let { resumePositionMs(it.positionMs, it.durationMs) } ?: 0L
+    private suspend fun resumeFor(id: String, profile: Long = owner): Long =
+        resume.get(profile, id)?.let { resumePositionMs(it.positionMs, it.durationMs) } ?: 0L
 
-    private fun start(queue: List<AudioTrack>, startIndex: Int, startMs: Long) {
+    private fun start(queue: List<AudioTrack>, startIndex: Int, startMs: Long, profile: Long = activeProfile.current) {
         saveCurrent() // the queue being replaced
+        owner = profile
         val p = exo()
         cancelSleep() // "End of track" was for a track of the old queue
         recoverJob?.cancel()
@@ -1334,6 +1354,7 @@ class AudioPlayer @Inject constructor(
         }
         if (restored.size != plan.tracks.size) return@withLock false
         val p = exo()
+        owner = activeProfile.current
         tracks = restored
         // Before setMediaItems: its transition saves the position, which must already know the duration.
         restoredPending = true
@@ -1638,7 +1659,8 @@ class AudioPlayer @Inject constructor(
     /** The user went back to the start of this track on purpose, so a pause within the first seconds must not bring the old spot back. */
     private fun forgetCurrentSpot() {
         val id = player?.let { tracks.getOrNull(it.currentMediaItemIndex)?.resumeId } ?: return
-        scope.launch { resume.forget(activeProfile.current, id) }
+        val profile = owner
+        writeResume { resume.forget(profile, id) }
     }
     fun setShuffle(on: Boolean) { player?.shuffleModeEnabled = on; queueChanged.value++; resolveAhead() }
     fun cycleRepeat() { player?.let { it.repeatMode = repeatFromPlayerMode(it.repeatMode).next().toPlayerMode(); queueChanged.value++; resolveAhead(); maybeAutoplay() } }
@@ -1698,8 +1720,9 @@ class AudioPlayer @Inject constructor(
 
     /** Files were deleted: take them out of the queue, moving on if the current one went, and forget where they were left. */
     fun removeTracks(ids: Set<String>) {
+        val profile = if (player != null) owner else activeProfile.current
         removeFromQueue(ids)
-        scope.launch { resume.forgetAll(activeProfile.current, ids) } // after any save the removal itself triggered
+        writeResume { resume.forgetAll(profile, ids) } // after any save the removal itself triggered
     }
 
     private fun removeFromQueue(ids: Set<String>) = removeIndices(tracks.indices.filter { tracks[it].id in ids })
@@ -1783,7 +1806,7 @@ class AudioPlayer @Inject constructor(
         val windowMs = if (index < timeline.windowCount) timeline.getWindow(index, Timeline.Window()).durationMs else C.TIME_UNSET
         val duration = if (windowMs != C.TIME_UNSET) windowMs
             else if (index == p.currentMediaItemIndex) currentDurationMs(p) else 0L
-        audioHistoryEntry(activeProfile.current, track, positionMs, duration, ended, System.currentTimeMillis())?.let {
+        audioHistoryEntry(owner, track, positionMs, duration, ended, System.currentTimeMillis())?.let {
             val count = pendingCountId == track.id
             if (count) pendingCountId = null
             history.record(it, count)
@@ -1796,9 +1819,10 @@ class AudioPlayer @Inject constructor(
         val id = tracks.getOrNull(index)?.resumeId ?: return
         val duration = if (index < p.currentTimeline.windowCount) p.currentTimeline.getWindow(index, Timeline.Window()).durationMs else C.TIME_UNSET
         if (duration == C.TIME_UNSET || !shouldRemember(duration)) return
+        val profile = owner
         when (resumeActionFor(positionMs, duration)) {
-            ResumeAction.SAVE -> scope.launch { resume.save(activeProfile.current, id, positionMs, duration) }
-            ResumeAction.FORGET -> scope.launch { resume.forget(activeProfile.current, id) }
+            ResumeAction.SAVE -> writeResume { resume.save(profile, id, positionMs, duration) }
+            ResumeAction.FORGET -> writeResume { resume.forget(profile, id) }
             ResumeAction.KEEP -> Unit
         }
     }
@@ -1808,6 +1832,23 @@ class AudioPlayer @Inject constructor(
         saveCurrent()
         scope.launch { queueStore.forget(); queueForgotten.tryEmit(Unit) } // closing the queue forgets it (a video only parks it, see parkForVideo)
         release()
+    }
+
+    /**
+     * Before the active profile changes: saves where the queue's owner is, then stops and forgets the queue (the next
+     * profile must not be offered it). Returns once those writes are done.
+     */
+    suspend fun stopForProfileSwitch() = withContext(Dispatchers.Main.immediate) {
+        playJob?.cancel()
+        activateJob?.cancel()
+        parkRestoreJob?.join() // a queue parked for a video is still coming back: it must not return after this
+        restoreLock.withLock {
+            saveCurrent()
+            release()
+            queueStore.forget()
+        }
+        queueForgotten.tryEmit(Unit)
+        resumeWrites.toList().joinAll()
     }
 
     /** Lets go of the player, the service and the queue in memory; what is saved on disk stays as it is. */

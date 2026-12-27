@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.profile.ActiveProfile
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -158,19 +159,34 @@ class PlayHistory internal constructor(
         this(dao, settings::historyPausedFlow, CoroutineScope(SupervisorJob() + Dispatchers.IO), active.id)
 
     /** Writes go through one queue, so two records of the same item land in the order they were made. */
-    private val pending = Channel<Pair<HistoryEntity, Boolean>>(Channel.UNLIMITED)
+    private val pending = Channel<Write>(Channel.UNLIMITED)
+
+    private sealed interface Write {
+        class Record(val entry: HistoryEntity, val countPlay: Boolean) : Write
+        class Barrier(val reached: CompletableDeferred<Unit>) : Write
+    }
 
     init {
         scope.launch {
-            for ((entry, countPlay) in pending) {
-                runCatching { if (!paused(entry.profileId).first()) dao.record(entry, countPlay) }
+            for (write in pending) {
+                when (write) {
+                    is Write.Record -> runCatching { if (!paused(write.entry.profileId).first()) dao.record(write.entry, write.countPlay) }
+                    is Write.Barrier -> write.reached.complete(Unit)
+                }
             }
         }
     }
 
     /** [countPlay]: this write is the first of a new play, so the play count goes up by one. */
     fun record(entry: HistoryEntity, countPlay: Boolean = false) {
-        pending.trySend(entry to countPlay)
+        pending.trySend(Write.Record(entry, countPlay))
+    }
+
+    /** Returns once the records made so far are written. */
+    suspend fun awaitWrites() {
+        val reached = CompletableDeferred<Unit>()
+        pending.trySend(Write.Barrier(reached))
+        reached.await()
     }
 
     /** The active profile's; follows a switch. */

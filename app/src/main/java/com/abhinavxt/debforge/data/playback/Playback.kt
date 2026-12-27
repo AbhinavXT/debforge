@@ -88,6 +88,8 @@ class PlaybackPositions @Inject constructor(private val dao: PlaybackDao, privat
     /** The active profile's. */
     suspend fun get(itemId: String): PlaybackEntity? = dao.get(active.current, itemId)
 
+    suspend fun get(profileId: Long, itemId: String): PlaybackEntity? = dao.get(profileId, itemId)
+
     fun save(entity: PlaybackEntity) {
         scope.launch { runCatching { dao.upsert(entity) } }
     }

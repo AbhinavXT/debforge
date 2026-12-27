@@ -5,6 +5,8 @@ import com.abhinavxt.debforge.domain.MediaKind
 import com.abhinavxt.debforge.domain.ReleaseNameParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -34,6 +36,11 @@ class TraktScrobbler @Inject constructor(private val trakt: TraktRepository) {
 
     fun stopped(profileId: Long, filename: String, positionMs: Long, durationMs: Long) =
         send(profileId, TraktRepository.Action.STOP, filename, positionMs, durationMs)
+
+    /** Returns once the calls queued so far have been made. */
+    suspend fun awaitSends() {
+        scope.coroutineContext[Job]?.children?.toList()?.joinAll()
+    }
 
     private fun send(profileId: Long, action: TraktRepository.Action, filename: String, positionMs: Long, durationMs: Long) {
         if (filename.isBlank() || durationMs <= 0) return
