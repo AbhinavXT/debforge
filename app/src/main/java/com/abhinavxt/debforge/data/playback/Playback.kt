@@ -10,6 +10,12 @@ import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.Resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -75,6 +81,20 @@ class PlaybackPositions @Inject constructor(private val dao: PlaybackDao) {
 
     fun save(entity: PlaybackEntity) {
         scope.launch { runCatching { dao.upsert(entity) } }
+    }
+
+    private val _sessionEnds = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** A playback session closed, or a file played to its end. */
+    val sessionEnds: SharedFlow<Unit> = _sessionEnds.asSharedFlow()
+
+    fun sessionEnded() {
+        _sessionEnds.tryEmit(Unit)
+    }
+
+    /** Returns once the saves started so far have finished. */
+    suspend fun awaitWrites() {
+        scope.coroutineContext[Job]?.children?.toList()?.joinAll()
     }
 
     val all: Flow<List<PlaybackEntity>> = dao.observeAll()

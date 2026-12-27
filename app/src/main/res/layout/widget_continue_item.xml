@@ -25,7 +25,7 @@
             android:id="@+id/widget_item_tile"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/widget_art_bg"
+            android:background="@drawable/widget_tile_bg"
             android:ellipsize="end"
             android:gravity="center"
             android:maxLines="4"

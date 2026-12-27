@@ -1565,4 +1565,5 @@
     <string name="widget_continue_label">DebForge 继续观看</string>
     <string name="widget_continue_description">未看完内容的海报；点按即可续播</string>
     <string name="widget_continue_empty">没有可续播的内容</string>
+    <string name="widget_continue_locked">解锁 DebForge 查看您之前观看的内容</string>
 </resources>

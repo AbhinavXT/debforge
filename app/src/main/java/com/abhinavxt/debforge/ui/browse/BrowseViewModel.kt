@@ -832,7 +832,13 @@ class BrowseViewModel @Inject constructor(
 
     /** [playSaved] for a Continue watching widget tap; nothing if the position was removed meanwhile. */
     fun playSavedById(itemId: String) {
-        viewModelScope.launch { playbackPositions.get(itemId)?.let(::playSaved) }
+        viewModelScope.launch {
+            val entry = playbackPositions.get(itemId) ?: return@launch
+            // A tap can cold-start the app, before [useInternalPlayer] has left its default: wait for the setting.
+            val internal = settingsStore.internalPlayerFlow.first()
+            useInternalPlayer.first { it == internal }
+            playSaved(entry)
+        }
     }
 
     /**

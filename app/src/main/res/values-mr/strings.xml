@@ -1636,4 +1636,5 @@
     <string name="widget_continue_label">DebForge पाहणे सुरू ठेवा</string>
     <string name="widget_continue_description">पूर्ण न पाहिलेल्या गोष्टींची पोस्टर्स; पुन्हा सुरू करण्यासाठी टॅप करा</string>
     <string name="widget_continue_empty">पुन्हा सुरू करण्यासारखे काही नाही</string>
+    <string name="widget_continue_locked">तुम्ही काय पाहत होता ते पाहण्यासाठी DebForge अनलॉक करा</string>
 </resources>

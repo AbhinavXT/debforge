@@ -1565,4 +1565,5 @@
     <string name="widget_continue_label">DebForge lanjutkan menonton</string>
     <string name="widget_continue_description">Poster tontonan yang belum selesai; ketuk untuk melanjutkan</string>
     <string name="widget_continue_empty">Tidak ada yang bisa dilanjutkan</string>
+    <string name="widget_continue_locked">Buka kunci DebForge untuk melihat tontonan Anda</string>
 </resources>

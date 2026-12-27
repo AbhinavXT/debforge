@@ -1638,4 +1638,5 @@
     <string name="widget_continue_label">DebForge continue watching</string>
     <string name="widget_continue_description">Posters of what you haven\'t finished; tap to resume</string>
     <string name="widget_continue_empty">Nothing to resume</string>
+    <string name="widget_continue_locked">Unlock DebForge to see what you were watching</string>
 </resources>

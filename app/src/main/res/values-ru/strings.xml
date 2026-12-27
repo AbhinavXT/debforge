@@ -1780,4 +1780,5 @@
     <string name="widget_continue_label">DebForge: продолжить просмотр</string>
     <string name="widget_continue_description">Постеры недосмотренного; нажмите, чтобы продолжить</string>
     <string name="widget_continue_empty">Нечего продолжать</string>
+    <string name="widget_continue_locked">Разблокируйте DebForge, чтобы увидеть, что вы смотрели</string>
 </resources>

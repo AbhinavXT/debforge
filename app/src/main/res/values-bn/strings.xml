@@ -1636,4 +1636,5 @@
     <string name="widget_continue_label">DebForge দেখা চালিয়ে যান</string>
     <string name="widget_continue_description">যা শেষ করেননি তার পোস্টার; আবার চালাতে ট্যাপ করুন</string>
     <string name="widget_continue_empty">আবার চালানোর মতো কিছু নেই</string>
+    <string name="widget_continue_locked">কী দেখছিলেন তা দেখতে DebForge আনলক করুন</string>
 </resources>

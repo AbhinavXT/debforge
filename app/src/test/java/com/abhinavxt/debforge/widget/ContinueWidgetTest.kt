@@ -24,9 +24,9 @@ class ContinueWidgetTest {
     private fun saved(id: String, at: Long, position: Long = 600_000, duration: Long = 3_600_000, finished: Boolean = false) =
         PlaybackEntity(id, ProviderId.entries.first(), "ref", "$id.mkv", "Title $id", null, position, duration, finished, at)
 
-    private fun inflate(tiles: List<ContinueTile>, slots: Int): View {
+    private fun inflate(tiles: List<ContinueTile>, slots: Int, locked: Boolean = false): View {
         val context = RuntimeEnvironment.getApplication()
-        return ContinueWidgetRenderer.render(context, tiles, emptyMap<String, Bitmap>(), slots)
+        return ContinueWidgetRenderer.render(context, ContinueState(locked, tiles), emptyMap<String, Bitmap>(), slots)
             .apply(context, FrameLayout(context))
     }
 
@@ -71,5 +71,24 @@ class ContinueWidgetTest {
         assertEquals(3, row.childCount)
         assertEquals("Title a", row.getChildAt(0).findViewById<TextView>(R.id.widget_item_tile).text.toString())
         assertEquals(View.INVISIBLE, row.getChildAt(1).visibility)
+    }
+
+    @Test fun appLockHidesEveryTitle() {
+        val tiles = continueTiles(listOf(saved("a", 1)))
+        assertTrue(continueState(true, tiles).tiles.isEmpty())
+        val v = inflate(tiles, 3, locked = true)
+        assertEquals(View.GONE, v.findViewById<View>(R.id.widget_tiles).visibility)
+        assertEquals(0, v.findViewById<ViewGroup>(R.id.widget_tiles).childCount)
+        assertEquals(
+            RuntimeEnvironment.getApplication().getString(R.string.widget_continue_locked),
+            v.findViewById<TextView>(R.id.widget_empty).text.toString()
+        )
+    }
+
+    @Test fun lockingAndAPosterArrivingAreChanges() {
+        val tiles = continueTiles(listOf(saved("a", 1)))
+        assertFalse(sameOnWidget(continueState(false, tiles), continueState(true, tiles)))
+        assertFalse(sameOnWidget(tiles, tiles.map { it.copy(poster = "https://example.org/p.jpg") }))
+        assertTrue(sameOnWidget(continueState(true, tiles), continueState(true, emptyList())))
     }
 }

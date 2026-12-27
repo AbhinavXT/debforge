@@ -1636,4 +1636,5 @@
     <string name="widget_continue_label">DebForge izlemeye devam et</string>
     <string name="widget_continue_description">Bitirmediklerinizin posterleri; devam etmek için dokunun</string>
     <string name="widget_continue_empty">Devam edilecek bir şey yok</string>
+    <string name="widget_continue_locked">Ne izlediğinizi görmek için DebForge kilidini açın</string>
 </resources>

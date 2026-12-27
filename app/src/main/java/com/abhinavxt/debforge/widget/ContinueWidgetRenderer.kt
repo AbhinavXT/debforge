@@ -17,17 +17,22 @@ object ContinueWidgetRenderer {
             .getAppWidgetIds(ComponentName(context, ContinueWidget::class.java))
 
     /** Updates every placed widget, each with as many posters as its width holds. */
-    fun push(context: Context, tiles: List<ContinueTile>, art: Map<String, Bitmap>) {
+    fun push(context: Context, state: ContinueState, art: Map<String, Bitmap>) {
         val manager = AppWidgetManager.getInstance(context)
         widgetIds(context).forEach { id ->
             val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-            manager.updateAppWidget(id, render(context, tiles, art, continueSlots(width)))
+            manager.updateAppWidget(id, render(context, state, art, continueSlots(width)))
         }
     }
 
-    fun render(context: Context, tiles: List<ContinueTile>, art: Map<String, Bitmap>, slots: Int): RemoteViews {
+    fun render(context: Context, state: ContinueState, art: Map<String, Bitmap>, slots: Int): RemoteViews {
+        val tiles = if (state.locked) emptyList() else state.tiles
         val v = RemoteViews(context.packageName, R.layout.widget_continue)
         v.setViewVisibility(R.id.widget_empty, if (tiles.isEmpty()) View.VISIBLE else View.GONE)
+        v.setTextViewText(
+            R.id.widget_empty,
+            context.getString(if (state.locked) R.string.widget_continue_locked else R.string.widget_continue_empty)
+        )
         v.setViewVisibility(R.id.widget_tiles, if (tiles.isEmpty()) View.GONE else View.VISIBLE)
         v.removeAllViews(R.id.widget_tiles)
         for (slot in 0 until if (tiles.isEmpty()) 0 else slots) {

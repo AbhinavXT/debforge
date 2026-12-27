@@ -10,10 +10,20 @@ import coil.size.Scale
 import coil.transform.RoundedCornersTransformation
 import com.abhinavxt.debforge.data.metadata.MediaMetaDao
 import com.abhinavxt.debforge.data.playback.PlaybackPositions
-import com.abhinavxt.debforge.domain.ReleaseNameParser
+import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.player.ContinueThumbnails
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -29,46 +39,74 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Keeps the Continue watching widget in step with the saved positions while the process is alive (only
- * the app writes them). Updates when the titles or their progress change, at most once every
- * [MIN_INTERVAL_MS].
+ * Keeps the Continue watching widget in step with the saved positions, their posters and app lock while
+ * the process is alive. Changes during playback are drawn at most once every [MIN_INTERVAL_MS]; [flush],
+ * the end of a playback session and turning app lock on or off draw at once.
  */
 @Singleton
 class ContinueWidgetSync @Inject constructor(
     @ApplicationContext private val context: Context,
     private val positions: PlaybackPositions,
-    private val metaDao: MediaMetaDao
+    private val metaDao: MediaMetaDao,
+    private val settings: SettingsStore
 ) {
+    private val flushes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** One draw at a time, each reading the latest state, so an older one never lands on top. */
+    private val drawing = Mutex()
+
     fun start(scope: CoroutineScope) {
         scope.launch {
-            positions.all
-                .map { continueTiles(it) }
-                .distinctUntilChanged(::sameOnWidget)
-                .conflate()
-                .collect { tiles ->
-                    runCatching { push(tiles) }
-                    delay(MIN_INTERVAL_MS)
+            states().distinctUntilChanged(::sameOnWidget).conflate().collect {
+                refresh()
+                delay(MIN_INTERVAL_MS)
+            }
+        }
+        scope.launch {
+            merge(flushes, positions.sessionEnds, settings.appLockFlow.distinctUntilChanged().drop(1).map { })
+                .collect {
+                    positions.awaitWrites()
+                    refresh()
                 }
         }
     }
 
-    /** Renders the saved positions as they are now. */
-    suspend fun refresh() {
-        runCatching { push(continueTiles(positions.all.first())) }
+    /** The app is leaving the screen and may be frozen soon: don't wait out the throttle. */
+    fun flush() {
+        flushes.tryEmit(Unit)
     }
 
-    private suspend fun push(tiles: List<ContinueTile>) {
-        if (ContinueWidgetRenderer.widgetIds(context).isEmpty()) return
+    /** Renders things as they are now. */
+    suspend fun refresh() {
+        drawing.withLock {
+            runCatching {
+                if (ContinueWidgetRenderer.widgetIds(context).isNotEmpty()) push(states().first())
+            }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun states(): Flow<ContinueState> {
+        val tiles = positions.all.map { continueTiles(it) }.flatMapLatest { tiles ->
+            metaDao.observe(tiles.map { it.groupKey }).map { cached ->
+                val posters = cached.associate { it.cacheKey to it.posterPath }
+                tiles.map { it.copy(poster = posters[it.groupKey]) }
+            }
+        }
+        return combine(settings.appLockFlow, tiles, ::continueState)
+    }
+
+    private suspend fun push(state: ContinueState) {
         val art = coroutineScope {
-            tiles.map { t -> async { withTimeoutOrNull(ART_TIMEOUT_MS) { loadArt(t) }?.let { t.itemId to it } } }
+            state.tiles.map { t -> async { withTimeoutOrNull(ART_TIMEOUT_MS) { loadArt(t) }?.let { t.itemId to it } } }
                 .awaitAll().filterNotNull().toMap()
         }
-        ContinueWidgetRenderer.push(context, tiles, art)
+        ContinueWidgetRenderer.push(context, state, art)
     }
 
     /** The poster already looked up for this title, else a frame of the downloaded file, else none. */
     private suspend fun loadArt(tile: ContinueTile): Bitmap? = try {
-        val data: Any? = metaDao.get(ReleaseNameParser.parse(tile.filename).groupKey)?.posterPath
+        val data: Any? = tile.poster
             ?: ContinueThumbnails.load(context, tile.itemId, tile.positionMs, tile.durationMs)
         data?.let {
             val request = ImageRequest.Builder(context).data(it)

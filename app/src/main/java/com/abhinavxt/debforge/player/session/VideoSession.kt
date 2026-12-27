@@ -353,7 +353,10 @@ class VideoSession @Inject constructor(
     fun hostDestroyed(token: Long, finishing: Boolean) = lifecycle.hostDestroyed(token, finishing)
 
     /** Ends the video: saves it, tells the parked audio where it stopped, releases the player. */
-    fun close() = lifecycle.close()
+    fun close() {
+        lifecycle.close()
+        positions.sessionEnded()
+    }
 
     /** The player was handed to the background service. */
     val inBackground get() = lifecycle.inBackground
@@ -614,6 +617,7 @@ class VideoSession @Inject constructor(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        if (ended) positions.sessionEnded()
         if (com.abhinavxt.debforge.data.history.shouldRecord(position, ended)) {
             val yt = youtube
             history.record(

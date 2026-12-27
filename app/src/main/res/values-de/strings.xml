@@ -1636,4 +1636,5 @@
     <string name="widget_continue_label">DebForge weiterschauen</string>
     <string name="widget_continue_description">Poster der noch nicht beendeten Videos; zum Fortsetzen antippen</string>
     <string name="widget_continue_empty">Nichts zum Fortsetzen</string>
+    <string name="widget_continue_locked">Entsperre DebForge, um zu sehen, was du geschaut hast</string>
 </resources>

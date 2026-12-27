@@ -42,6 +42,7 @@ class DebForgeApp : Application() {
         playerWidgetSync.start(appScope)
         // Continue watching widget follows the saved positions.
         continueWidgetSync.start(appScope)
+        flushContinueWidgetOnStop()
         com.abhinavxt.debforge.download.ExpiryJobService.schedule(this)
         // Follows restored from a backup (or after "clear data" of the job
         // store): make sure the episode check is scheduled exactly when needed.
@@ -53,5 +54,23 @@ class DebForgeApp : Application() {
                 com.abhinavxt.debforge.download.follow.FollowJobService.sync(this@DebForgeApp, followStore.all().isNotEmpty())
             }
         }
+    }
+
+    /** A screen going away may be the app going to the background: draw the widget before the process is frozen. */
+    private fun flushContinueWidgetOnStop() {
+        val main = android.os.Handler(mainLooper)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            // Posted: the screen saves its position later in the same onStop.
+            override fun onActivityStopped(activity: android.app.Activity) {
+                main.post { continueWidgetSync.flush() }
+            }
+
+            override fun onActivityCreated(activity: android.app.Activity, state: android.os.Bundle?) = Unit
+            override fun onActivityStarted(activity: android.app.Activity) = Unit
+            override fun onActivityResumed(activity: android.app.Activity) = Unit
+            override fun onActivityPaused(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, state: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
     }
 }

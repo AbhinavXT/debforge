@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Cached TMDB lookup for one title group (see ReleaseInfo.groupKey). Misses
@@ -28,6 +29,9 @@ data class MediaMetaEntity(
 interface MediaMetaDao {
     @Query("SELECT * FROM media_meta WHERE cacheKey = :key")
     suspend fun get(key: String): MediaMetaEntity?
+
+    @Query("SELECT * FROM media_meta WHERE cacheKey IN (:keys)")
+    fun observe(keys: List<String>): Flow<List<MediaMetaEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun put(entity: MediaMetaEntity)

@@ -1636,4 +1636,5 @@
     <string name="widget_continue_label">DebForge தொடர்ந்து பார்க்க</string>
     <string name="widget_continue_description">முடிக்காதவற்றின் போஸ்டர்கள்; தொடர தட்டவும்</string>
     <string name="widget_continue_empty">தொடர எதுவும் இல்லை</string>
+    <string name="widget_continue_locked">நீங்கள் பார்த்துக்கொண்டிருந்ததைக் காண DebForge-ஐத் திறக்கவும்</string>
 </resources>
