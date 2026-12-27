@@ -19,9 +19,11 @@ import com.abhinavxt.debforge.data.trakt.TraktToken
 import com.abhinavxt.debforge.data.trakt.traktDataStore
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.ui.AppLockState
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -217,6 +219,36 @@ class ProfileSwitchingTest {
         stopFails = true
         assertEquals(SwitchResult.Failed, switcher.switchTo(kid, activity))
         assertEquals(DEFAULT_PROFILE_ID, active.current)
+    }
+
+    @Test
+    fun aProfileSwitchedToDuringItsDeleteKeepsItsTraktSignIn() = runBlocking {
+        val kid = repo.create("kid", 1)!!
+        fillKeys(kid)
+        events.clear()
+        repo.changes.lock() // as a switch holds it
+        val delete = async(start = CoroutineStart.UNDISPATCHED) { repo.delete(kid) }
+        delay(200)
+        active.set(kid) // the switch gets there first
+        repo.changes.unlock()
+
+        assertFalse(delete.await())
+        assertEquals(emptyList<String>(), events) // nothing was revoked
+        assertEquals("a", traktStore.session(kid)?.accessToken)
+    }
+
+    @Test
+    fun aLockSetWhileASwitchWaitsIsAskedFor() = runBlocking {
+        val kid = repo.create("kid", 1)!!
+        repo.changes.lock()
+        val switch = async(start = CoroutineStart.UNDISPATCHED) { switcher.switchTo(kid, activity) }
+        delay(200) // past reading the profile as unlocked, waiting for the lock
+        db.profileDao().setLock(kid, true, "h", "s")
+        repo.changes.unlock()
+
+        assertEquals(SwitchResult.PinRequired(0), switch.await())
+        assertEquals(DEFAULT_PROFILE_ID, active.current)
+        assertFalse(repo.isUnlockedThisSession(kid))
     }
 
     @Test

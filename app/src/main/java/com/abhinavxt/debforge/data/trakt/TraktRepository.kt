@@ -37,6 +37,8 @@ class TraktRepository @Inject constructor(
     /** One per profile, so a slow refresh for one never holds up another. */
     private val refreshLocks = ConcurrentHashMap<Long, Mutex>()
     private val syncLock = Mutex()
+    /** Profiles deleted since the start: nothing is written under them again. Ids are not reused. */
+    private val removed = ConcurrentHashMap.newKeySet<Long>()
 
     /** The active profile's; follow a switch. */
     val userFlow: Flow<String?> = store.userFlow
@@ -44,7 +46,8 @@ class TraktRepository @Inject constructor(
 
     // --- sign-in ---------------------------------------------------------------
 
-    enum class Poll { PENDING, APPROVED, EXPIRED, DENIED, FAILED }
+    /** [GONE]: the profile that asked was deleted. */
+    enum class Poll { PENDING, APPROVED, EXPIRED, DENIED, FAILED, GONE }
 
     /** Saves the Client ID and asks Trakt for a code to show the user. */
     suspend fun startLogin(clientId: String): DeviceCode {
@@ -61,6 +64,7 @@ class TraktRepository @Inject constructor(
     }
 
     suspend fun poll(profileId: Long, code: DeviceCode): Poll {
+        if (profileId in removed) return Poll.GONE
         val creds = store.credentials() ?: return Poll.FAILED
         val r = try {
             api.deviceToken(TraktDeviceTokenRequest(code.handle, creds.clientId))
@@ -72,10 +76,12 @@ class TraktRepository @Inject constructor(
         return when (r.code()) {
             200 -> {
                 val token = r.body() ?: return Poll.FAILED
-                store.setToken(profileId, token)
-                runCatching { api.userSettings(TraktProfile(profileId)).user }.getOrNull()?.let { u ->
-                    store.setUser(profileId, u.username ?: u.name.orEmpty())
-                } ?: store.setUser(profileId, "")
+                if (!unlessRemoved(profileId) { store.setToken(profileId, token) }) {
+                    revoke(token.accessToken, creds.clientId)
+                    return Poll.GONE
+                }
+                val user = runCatching { api.userSettings(TraktProfile(profileId)).user }.getOrNull()
+                if (!unlessRemoved(profileId) { store.setUser(profileId, user?.let { it.username ?: it.name }.orEmpty()) }) return Poll.GONE
                 runCatching { syncWatched(profileId, force = true) }
                 Poll.APPROVED
             }
@@ -93,10 +99,18 @@ class TraktRepository @Inject constructor(
 
     /** Tells Trakt to drop the token, if it can be reached in time. */
     suspend fun revoke(profileId: Long) {
-        val s = store.session(profileId) ?: return
+        signIn(profileId)?.let { revoke(it) }
+    }
+
+    /** What [revoke] needs, to be read before the sign-in is forgotten. */
+    suspend fun signIn(profileId: Long): TraktStore.Session? = store.session(profileId)
+
+    suspend fun revoke(signIn: TraktStore.Session) = revoke(signIn.accessToken, signIn.credentials.clientId)
+
+    private suspend fun revoke(accessToken: String, clientId: String) {
         withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
             try {
-                api.revoke(TraktRevokeRequest(s.accessToken, s.credentials.clientId))
+                api.revoke(TraktRevokeRequest(accessToken, clientId))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -112,18 +126,28 @@ class TraktRepository @Inject constructor(
     }
 
     /**
-     * Runs [remove], which signs out and deletes a profile, with no sync or token refresh of it under
-     * way: either could write its tokens or watched list back afterwards.
+     * Runs [remove], which signs out and deletes a profile (true if it did), with no sync or token refresh
+     * of it under way: either could write its tokens or watched list back afterwards.
      */
-    suspend fun signOutForRemoval(profileId: Long, remove: suspend () -> Unit) = syncLock.withLock {
-        refreshLocks.getOrPut(profileId) { Mutex() }.withLock { remove() }
+    suspend fun signOutForRemoval(profileId: Long, remove: suspend () -> Boolean): Boolean = syncLock.withLock {
+        refreshLock(profileId).withLock { remove().also { if (it) removed += profileId } }
     }
+
+    /** Runs [write] for a profile that is still there; false, and nothing written, once it was deleted. */
+    private suspend fun unlessRemoved(profileId: Long, write: suspend () -> Unit): Boolean =
+        refreshLock(profileId).withLock {
+            if (profileId in removed) return@withLock false
+            write()
+            true
+        }
+
+    private fun refreshLock(profileId: Long) = refreshLocks.getOrPut(profileId) { Mutex() }
 
     /** Signed in, with a token that's good for a while (refreshed first if it's about to run out). */
     private suspend fun session(profileId: Long): TraktStore.Session? {
         val s = store.session(profileId) ?: return null
         if (s.expiresAt - System.currentTimeMillis() > REFRESH_BEFORE_MS) return s
-        return refreshLocks.getOrPut(profileId) { Mutex() }.withLock {
+        return refreshLock(profileId).withLock {
             val current = store.session(profileId) ?: return@withLock null
             if (current.expiresAt - System.currentTimeMillis() > REFRESH_BEFORE_MS) return@withLock current
             val refresh = current.refreshToken ?: return@withLock current

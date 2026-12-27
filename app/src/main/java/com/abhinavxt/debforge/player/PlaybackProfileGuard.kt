@@ -31,7 +31,12 @@ class PlaybackProfileGuard @Inject constructor(
         positions.awaitWrites()
         history.awaitWrites()
         withTimeoutOrNull(SCROBBLE_WAIT_MS) { scrobbler.awaitSends() }
-        Unit
+        // Anything started during the waits above (a car, a media key) started under the old profile. Nothing
+        // suspends from here to the change of id, so this leaves nothing playing across it.
+        val late = video.session.host
+        video.close()
+        late?.close()
+        audio.stopLateStart()
     }
 
     private companion object {

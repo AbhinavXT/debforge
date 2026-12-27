@@ -76,9 +76,12 @@ class PlaybackProfileGuardTest {
     @get:Rule val hilt = HiltAndroidRule(this)
 
     private val sent = CopyOnWriteArrayList<Request>()
+    /** When set, Trakt answers a scrobble stop only once it is counted down. */
+    @Volatile private var holdStop: java.util.concurrent.CountDownLatch? = null
     private val server = Interceptor { chain ->
         val request = chain.request()
         sent += request
+        if (request.url.encodedPath == "/scrobble/stop") holdStop?.await(10, java.util.concurrent.TimeUnit.SECONDS)
         val body = if (request.url.encodedPath.startsWith("/search/")) """[{"type":"show","show":{"title":"Show","ids":{"trakt":5}}}]""" else "{}"
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("x")
             .body(body.toResponseBody("application/json".toMediaType())).build()
@@ -106,6 +109,7 @@ class PlaybackProfileGuardTest {
     @Inject lateinit var carLibrary: CarLibrary
     @Inject lateinit var queue: AudioQueueStore
     @Inject lateinit var downloads: DownloadDao
+    @Inject lateinit var repository: com.abhinavxt.debforge.data.profile.ProfileRepository
 
     /** The interceptor only reads tokens, which are stored by profile id, not by who is active. */
     private fun activeStub(): ActiveProfile {
@@ -331,5 +335,45 @@ class PlaybackProfileGuardTest {
         browser.release()
         idle()
         control.destroy()
+    }
+
+    @Test fun playbackStartedWhileTheSwitchIsStillStoppingDoesNotOutliveIt() {
+        runBlocking {
+            traktStore.setCredentials("client")
+            traktStore.setToken(1, TraktToken(accessToken = "token1", refreshToken = "r1", expiresIn = 100_000, createdAt = System.currentTimeMillis() / 1000))
+        }
+        startVideo()
+        waitFor { scrobbles().isNotEmpty() }
+        val release = java.util.concurrent.CountDownLatch(1)
+        holdStop = release
+        val job = CoroutineScope(Dispatchers.Main.immediate).launch { guard.stopForProfileSwitch() }
+        waitFor { scrobbles().last().first == "stop" }
+        assertFalse(job.isCompleted)
+
+        val song = wav("late.wav", 60)
+        audio.play(listOf(AudioTrack("late", song, "Late", null, null)), 0)
+        waitFor { audio.state.value.queue.isNotEmpty() }
+        release.countDown()
+        waitFor { job.isCompleted }
+
+        assertFalse(audio.isActive)
+        assertFalse(video.isOpen)
+    }
+
+    @Test fun aQueueStartedWhileLockedIsRecordedOnceTheProfileIsPassed() {
+        runBlocking { profiles.setLock(2, true, "h", "s") }
+        active.set(2)
+        val song = wav("guest.wav", 60)
+        onMain { audio.play(listOf(AudioTrack("guest", song, "Guest", null, null)), 0) }
+        waitFor { audio.state.value.durationMs > 0 }
+        audio.seekTo(20_000)
+        audio.toggle() // pause: would record, were the profile passed
+        idle()
+        runBlocking { assertNull(history.get(2, "guest")) }
+
+        repository.unlocked(2)
+
+        waitFor { runBlocking { history.get(2, "guest") } != null }
+        runBlocking { assertTrue(history.get(2, "guest")!!.positionMs >= 20_000) }
     }
 }

@@ -132,7 +132,7 @@ class TraktViewModel @Inject constructor(
                 delay(code.intervalSeconds * 1000L)
                 when (trakt.poll(profileId, code)) {
                     TraktRepository.Poll.PENDING -> continue
-                    TraktRepository.Poll.APPROVED -> { _login.value = TraktLogin.Idle; return@launch }
+                    TraktRepository.Poll.APPROVED, TraktRepository.Poll.GONE -> { _login.value = TraktLogin.Idle; return@launch }
                     TraktRepository.Poll.DENIED -> { _login.value = TraktLogin.Failed(R.string.trakt_denied); return@launch }
                     TraktRepository.Poll.EXPIRED -> break
                     TraktRepository.Poll.FAILED -> { _login.value = TraktLogin.Failed(R.string.trakt_failed); return@launch }

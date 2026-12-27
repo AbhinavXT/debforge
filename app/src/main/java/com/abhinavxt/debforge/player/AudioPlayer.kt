@@ -930,6 +930,7 @@ class AudioPlayer @Inject constructor(
         scope.launch { settings.evenOutVolumeFlow.collect { evenOut = it; applyEvenOut() } }
         scope.launch { settings.voiceBoostFlow.collect { voiceBoost = it; applyEvenOut() } }
         scope.launch { settings.showPrefsFlow.collect { showPrefs = it } }
+        scope.launch { profileAccess.state.collect { if (it.passed && it.id == activeProfile.current) adoptGuest() } }
         scope.launch { playing.collectLatest { if (it) while (true) { delay(500); outroTick() } } }
         scope.launch { settings.eqFlow.collect { EqState.live.value = null; applyEq(it) } }
         scope.launch { EqState.live.collect { it?.let { s -> applyEq(s) } } }
@@ -1209,7 +1210,8 @@ class AudioPlayer @Inject constructor(
 
     private fun start(queue: List<AudioTrack>, startIndex: Int, startMs: Long, profile: Long) {
         saveCurrent() // the queue being replaced
-        owner = profile
+        // Passed while the queue was being looked up: it is that profile's after all.
+        owner = if (profile == GUEST && profileAccess.passedNow()) activeProfile.current else profile
         val p = exo()
         cancelSleep() // "End of track" was for a track of the old queue
         recoverJob?.cancel()
@@ -1352,6 +1354,7 @@ class AudioPlayer @Inject constructor(
      */
     suspend fun restore(): Boolean = restoreLock.withLock {
         if (player != null) return@withLock false
+        val profile = activeProfile.current
         // Widget, tile, media key and car all come through here: a locked profile has to be passed first.
         if (!profileAccess.passed()) return@withLock false
         val snap = queueStore.load() ?: return@withLock false
@@ -1377,10 +1380,9 @@ class AudioPlayer @Inject constructor(
             }
         }
         if (restored.size != plan.tracks.size) return@withLock false
-        val profile = activeProfile.current
         // No second saved (a profile switch drops it): this profile's own resume spot, if it has one.
         val startMs = if (plan.posMs > 0) plan.posMs else resumeFor(restored[plan.index].resumeId, profile)
-        if (player != null) return@withLock false
+        if (player != null || activeProfile.current != profile) return@withLock false
         val p = exo()
         owner = profile
         tracks = restored
@@ -1882,6 +1884,29 @@ class AudioPlayer @Inject constructor(
             else queueStore.load()?.position?.let { queueStore.savePosition(it.curId, 0, it.durationMs) }
         }
         resumeWrites.toList().joinAll()
+    }
+
+    /**
+     * For a queue started while [stopForProfileSwitch]'s caller was still waiting: the same, without suspending,
+     * so that nothing can start between this and the change of profile.
+     */
+    fun stopLateStart() {
+        playJob?.cancel()
+        activateJob?.cancel()
+        parkRestoreJob?.cancel()
+        val p = player ?: return
+        saveCurrent()
+        val snap = currentSnapshot(p)
+        release()
+        if (snap != null) scope.launch { queueStore.saveQueue(snap.copy(position = snap.position.copy(positionMs = 0))) }
+    }
+
+    /** The locked profile a [GUEST] queue played under was passed: from here on it is that profile's. */
+    private fun adoptGuest() {
+        if (owner != GUEST) return
+        owner = activeProfile.current
+        recordCurrent()
+        savePositionNow()
     }
 
     /** Lets go of the player, the service and the queue in memory; what is saved on disk stays as it is. */

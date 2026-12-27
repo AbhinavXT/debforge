@@ -76,7 +76,9 @@ class ProfileSwitcher @Inject constructor(
             // The default profile opens even so: it is the way back in, as nothing can remove it.
         }
         return profiles.changes.withLock {
-            if (dao.get(id) == null) return@withLock SwitchResult.NotFound
+            val now = dao.get(id) ?: return@withLock SwitchResult.NotFound
+            // Locked, or given another PIN, since it was checked above: ask for what is there now.
+            if (now.locked && (!profile.locked || now.pinHash != profile.pinHash)) return@withLock null
             val previous = active.current
             if (id == previous) {
                 profiles.unlocked(id)
@@ -99,6 +101,6 @@ class ProfileSwitcher @Inject constructor(
                 surroundings.changedTo(id)
                 SwitchResult.Switched
             }
-        }
+        } ?: switchTo(id, activity, pin) // outside the lock: asking can take long
     }
 }

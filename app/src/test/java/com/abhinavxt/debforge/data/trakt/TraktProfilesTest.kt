@@ -129,6 +129,30 @@ class TraktProfilesTest {
         assertEquals("Bearer fresh", auth())
     }
 
+    @Test
+    fun aSignInStillPollingWhenItsProfileIsDeletedStoresNothing() = runBlocking {
+        lateinit var repo: TraktRepository
+        val revoked = mutableListOf<String>()
+        val approving = java.lang.reflect.Proxy.newProxyInstance(TraktApi::class.java.classLoader, arrayOf(TraktApi::class.java)) { _, m, args ->
+            when (m.name) {
+                "deviceToken" -> {
+                    // The delete finishes while this request is out.
+                    runBlocking { repo.signOutForRemoval(2) { true } }
+                    retrofit2.Response.success(TraktToken(accessToken = "late", refreshToken = "r", expiresIn = 100_000, createdAt = 1))
+                }
+                "revoke" -> { revoked += (args!![0] as TraktRevokeRequest).token; retrofit2.Response.success(Unit) }
+                else -> error(m.name)
+            }
+        } as TraktApi
+        repo = TraktRepository(approving, store)
+        val code = com.abhinavxt.debforge.data.provider.DeviceCode("u", "v", null, 5, Long.MAX_VALUE, "h")
+
+        assertEquals(TraktRepository.Poll.GONE, repo.poll(2, code))
+        assertNull(store.session(2))
+        assertEquals(listOf("late"), revoked)
+        assertEquals(TraktRepository.Poll.GONE, repo.poll(2, code))
+    }
+
     private fun scrobbles() = sent.filter { it.url.encodedPath.startsWith("/scrobble/") }
         .map { it.url.pathSegments.last() to it.header("Authorization") }
 

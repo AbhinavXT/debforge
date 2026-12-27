@@ -2,6 +2,7 @@ package com.abhinavxt.debforge.data.profile
 
 import android.content.Context
 import com.abhinavxt.debforge.data.trakt.TraktRepository
+import com.abhinavxt.debforge.data.trakt.TraktStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -131,28 +132,31 @@ class ProfileRepository @Inject constructor(
      */
     suspend fun delete(id: Long): Boolean {
         if (!removable(id)) return false
+        var signIn: TraktStore.Session? = null
         return try {
-            // The network first, with no lock held: an unreachable Trakt must not hold up a switch.
-            trakt.revoke(id)
-            var removed = false
             trakt.signOutForRemoval(id) {
                 changes.withLock {
                     // It may have been switched to in the meantime.
-                    if (!removable(id)) return@withLock
+                    if (!removable(id)) return@withLock false
                     withContext(NonCancellable) {
+                        val had = trakt.signIn(id)
                         trakt.forgetSignIn(id)
+                        signIn = had
                         keys.clear(id)
                         dao.deleteProfileData(id)
                         left(id)
-                        removed = true
+                        true
                     }
                 }
             }
-            removed
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             false
+        } finally {
+            // The network last, with no lock held: an unreachable Trakt must not hold up a switch. And only
+            // for a sign-in that was dropped here, so a profile that stays keeps a working one.
+            signIn?.let { withContext(NonCancellable) { trakt.revoke(it) } }
         }
     }
 
