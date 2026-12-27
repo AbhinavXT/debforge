@@ -230,5 +230,8 @@ class VideoLifecycleTest {
         life.close()
         assertEquals(1, steps.count("takeBack(leaving)"))
         assertEquals(0, steps.count("takeBack"))
+        // The service lets go of the player before it is released.
+        assertTrue(steps.log.indexOf("takeBack(leaving)") < steps.log.indexOf("release"))
+        assertEquals(0, steps.count("videoClosed"))
     }
 }

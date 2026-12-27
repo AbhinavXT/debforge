@@ -471,7 +471,7 @@ class AudioPlayer @Inject constructor(
                 delay(200); waited += 200
                 if (gen != showGen || player !== p) return@launch
             }
-            if (resumeFor(track.resumeId) > 0) return@launch // resuming: applyResume decides the position
+            if (resumeFor(track.resumeId, owner) > 0) return@launch // resuming: applyResume decides the position
             val at = introSeekMs(prefs, p.currentPosition, p.duration.takeIf { it != C.TIME_UNSET } ?: 0L) ?: return@launch
             p.seekTo(at)
         }
@@ -1176,7 +1176,7 @@ class AudioPlayer @Inject constructor(
     /** Seeks the current item to where it was left, unless playback has already moved on or past the start. */
     private fun applyResume(id: String) {
         scope.launch {
-            val at = resumeFor(resumeKeyOf(id))
+            val at = resumeFor(resumeKeyOf(id), owner)
             val p = player ?: return@launch
             if (at > 0 && p.currentMediaItem?.mediaId == id && p.currentPosition < AUDIO_RESUME_EDGE_MS) p.seekTo(at)
         }
@@ -1184,7 +1184,7 @@ class AudioPlayer @Inject constructor(
 
     private fun resumeKeyOf(mediaId: String): String = tracks.firstOrNull { it.id == mediaId }?.resumeId ?: mediaId
 
-    private suspend fun resumeFor(id: String, profile: Long = owner): Long =
+    private suspend fun resumeFor(id: String, profile: Long): Long =
         resume.get(profile, id)?.let { resumePositionMs(it.positionMs, it.durationMs) } ?: 0L
 
     private fun start(queue: List<AudioTrack>, startIndex: Int, startMs: Long, profile: Long = activeProfile.current) {
@@ -1225,6 +1225,7 @@ class AudioPlayer @Inject constructor(
     fun playMixed(entries: List<MixedEntry>, startIndex: Int) {
         if (entries.isEmpty()) return
         playJob?.cancel()
+        val profile = activeProfile.current
         playJob = scope.launch {
             val local = localDownloadsFor(entries)
             var queue = entries.map { buildTrack(it, local) }.distinctBy { it.id }
@@ -1244,7 +1245,7 @@ class AudioPlayer @Inject constructor(
                     }
                 }
             }
-            start(queue, at, resumeFor(queue[at].resumeId))
+            start(queue, at, resumeFor(queue[at].resumeId, profile), profile)
         }
     }
 
@@ -1353,15 +1354,19 @@ class AudioPlayer @Inject constructor(
             }
         }
         if (restored.size != plan.tracks.size) return@withLock false
+        val profile = activeProfile.current
+        // No second saved (a profile switch drops it): this profile's own resume spot, if it has one.
+        val startMs = if (plan.posMs > 0) plan.posMs else resumeFor(restored[plan.index].resumeId, profile)
+        if (player != null) return@withLock false
         val p = exo()
-        owner = activeProfile.current
+        owner = profile
         tracks = restored
         // Before setMediaItems: its transition saves the position, which must already know the duration.
         restoredPending = true
         restoredDurationId = null
         restoredDurationMs = 0L
         if (restored[plan.index].id == snap.position.curId) { restoredDurationId = snap.position.curId; restoredDurationMs = snap.position.durationMs }
-        p.setMediaItems(restored.map { it.toMediaItem() }, plan.index, plan.posMs)
+        p.setMediaItems(restored.map { it.toMediaItem() }, plan.index, startMs)
         if (snap.queue.shuffle) {
             // Same order as before the restart; unusable when tracks were dropped (the saved indices no longer line up).
             validShuffleOrder(snap.queue.shuffleOrder, snap.queue.tracks.size)?.takeIf { plan.tracks.size == snap.queue.tracks.size }
@@ -1835,19 +1840,20 @@ class AudioPlayer @Inject constructor(
     }
 
     /**
-     * Before the active profile changes: saves where the queue's owner is, then stops and forgets the queue (the next
-     * profile must not be offered it). Returns once those writes are done.
+     * Before the active profile changes: saves where the queue's owner is, then stops. The queue is shared, so it is
+     * kept for [restore], but without the second it was at: that is the owner's. Returns once the writes are done.
      */
     suspend fun stopForProfileSwitch() = withContext(Dispatchers.Main.immediate) {
         playJob?.cancel()
         activateJob?.cancel()
         parkRestoreJob?.join() // a queue parked for a video is still coming back: it must not return after this
         restoreLock.withLock {
-            saveCurrent()
-            release()
-            queueStore.forget()
+            val snap = player?.let { saveCurrent(); currentSnapshot(it) }
+            release() // first: the player must not save its second again after the writes below
+            if (snap != null) queueStore.saveQueue(snap.copy(position = snap.position.copy(positionMs = 0)))
+            // Saved but not restored in this process: the same, on disk.
+            else queueStore.load()?.position?.let { queueStore.savePosition(it.curId, 0, it.durationMs) }
         }
-        queueForgotten.tryEmit(Unit)
         resumeWrites.toList().joinAll()
     }
 
@@ -1865,6 +1871,7 @@ class AudioPlayer @Inject constructor(
         BackgroundPlayback.openIntent = null // only audio sets it; a later video must open itself
         sponsorJob?.cancel(); sponsorId = null; sponsorList = emptyList(); sponsorDone.clear()
         sponsorFailedAt = null; sponsorRetried = false
+        owner = activeProfile.current
         val p = player ?: return
         cancelSleep()
         player = null

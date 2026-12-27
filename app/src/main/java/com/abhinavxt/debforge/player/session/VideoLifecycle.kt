@@ -135,6 +135,13 @@ internal class VideoLifecycle(
     /** Ends the video from outside a host's lifecycle: as if its host finished. */
     fun close() {
         if (!isOpen) return
+        // The service lets go before the player is released, or it keeps a dead one. Audio is not told where a
+        // video that was in the background got to, as before.
+        if (inBackground) {
+            steps.savePosition()
+            takeBack(leaving = true)
+            closedReported = true
+        }
         hostStopped(token, finishing = true)
         hostDestroyed(token, finishing = true)
     }

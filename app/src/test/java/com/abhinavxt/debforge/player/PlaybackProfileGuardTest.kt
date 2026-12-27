@@ -6,7 +6,14 @@ import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.test.core.app.ApplicationProvider
 import com.abhinavxt.debforge.data.history.HistoryDao
+import com.abhinavxt.debforge.data.local.DownloadDao
+import com.abhinavxt.debforge.data.local.DownloadEntity
+import com.abhinavxt.debforge.data.playback.AudioQueueStore
 import com.abhinavxt.debforge.data.playback.AudioResume
+import com.abhinavxt.debforge.data.playback.QueueSnapshot
+import com.abhinavxt.debforge.data.playback.SavedPosition
+import com.abhinavxt.debforge.data.playback.SavedTrack
+import com.abhinavxt.debforge.data.playback.Snapshot
 import com.abhinavxt.debforge.data.playback.PlaybackDao
 import com.abhinavxt.debforge.data.prefs.TokenCipher
 import com.abhinavxt.debforge.data.profile.ActiveProfile
@@ -18,6 +25,7 @@ import com.abhinavxt.debforge.data.trakt.TraktApi
 import com.abhinavxt.debforge.data.trakt.TraktStore
 import com.abhinavxt.debforge.data.trakt.TraktToken
 import com.abhinavxt.debforge.di.ConnectionsModule
+import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.player.car.CarLibrary
 import com.abhinavxt.debforge.player.session.VideoIdentity
@@ -96,6 +104,8 @@ class PlaybackProfileGuardTest {
     @Inject lateinit var resume: AudioResume
     @Inject lateinit var traktStore: TraktStore
     @Inject lateinit var carLibrary: CarLibrary
+    @Inject lateinit var queue: AudioQueueStore
+    @Inject lateinit var downloads: DownloadDao
 
     /** The interceptor only reads tokens, which are stored by profile id, not by who is active. */
     private fun activeStub(): ActiveProfile {
@@ -117,6 +127,9 @@ class PlaybackProfileGuardTest {
         BackgroundPlayback.openIntent = null
         TokenCipher.testKey = null
         repeat(20) { idle(); Thread.sleep(20) }
+        // FileProvider remembers its roots for the whole process, and every test here has its own storage.
+        val cache = androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }
+        (cache.get(null) as MutableMap<*, *>).clear()
     }
 
     private fun idle() = shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
@@ -140,7 +153,17 @@ class PlaybackProfileGuardTest {
         head.put("RIFF".toByteArray()).putInt(36 + data.size).put("WAVEfmt ".toByteArray())
         head.putInt(16).putShort(1).putShort(1).putInt(8000).putInt(8000).putShort(1).putShort(8)
         head.put("data".toByteArray()).putInt(data.size)
-        return Uri.fromFile(File(app.filesDir, name).also { it.writeBytes(head.array() + data) })
+        return Uri.fromFile(File(android.os.Environment.getExternalStorageDirectory(), name).also { it.writeBytes(head.array() + data) })
+    }
+
+    /** A finished download of [uri]: what a restored queue needs to find a local track again. */
+    private fun downloaded(id: String, uri: Uri) = runBlocking {
+        downloads.upsert(
+            DownloadEntity(
+                id = id, provider = ProviderId.TORBOX, filename = "$id.wav", sourceRef = "s", downloadUrl = "", host = "",
+                filesize = 64, chunksAllowed = 1, state = DownloadState.COMPLETED, finalFilePath = uri.path, updatedAt = 1
+            )
+        )
     }
 
     private fun scrobbles() = sent.filter { it.url.encodedPath.startsWith("/scrobble/") }
@@ -190,6 +213,7 @@ class PlaybackProfileGuardTest {
             resume.save(1, "talk", 100_000, minutes * 1000L)
             resume.save(2, "talk", 200_000, minutes * 1000L)
         }
+        downloaded("talk", uri)
         onMain { audio.play(listOf(AudioTrack("talk", uri, "Talk", null, null)), 0) }
         waitFor { audio.state.value.durationMs > 0 }
         assertTrue("resumed at profile 1's spot", audio.positionNow() in 100_000 until 200_000)
@@ -206,19 +230,81 @@ class PlaybackProfileGuardTest {
             assertNull(history.get(2, "talk"))
         }
         assertTrue(audio.state.value.queue.isEmpty())
-        // Forgotten, not parked: the next profile is not offered it.
-        onMain { assertFalse(audio.restore()) }
+        // The queue is shared: the next profile is offered it, at its own spot.
+        onMain { assertTrue(audio.restore()) }
+        assertEquals(listOf("talk"), audio.state.value.queue.map { it.id })
+        assertEquals(200_000, audio.positionNow())
     }
 
-    @Test fun aSwitchWhileAVideoPlaysAlsoDropsTheParkedQueue() {
-        onMain { audio.play(listOf(AudioTrack("song", wav("song.wav", 60), "Song", null, null)), 0) }
+    /** Profile 1 plays a long talk, then the app switches to profile 2, which left it at 200 s. */
+    private fun talkThenSwitch(): AudioTrack {
+        val minutes = 21 * 60
+        val talk = AudioTrack("talk2", wav("talk2.wav", minutes), "Talk", null, null)
+        runBlocking {
+            resume.save(1, talk.id, 100_000, minutes * 1000L)
+            resume.save(2, talk.id, 200_000, minutes * 1000L)
+        }
+        downloaded(talk.id, talk.uri)
+        onMain { audio.play(listOf(talk), 0) }
+        waitFor { audio.state.value.durationMs > 0 }
+        onMain { guard.stopForProfileSwitch() }
+        active.set(2)
+        return talk
+    }
+
+    private fun assertPlaysForProfile2(talk: AudioTrack) {
+        waitFor { audio.state.value.durationMs > 0 }
+        assertTrue("resumed at profile 2's spot", audio.positionNow() >= 200_000)
+        audio.seekTo(300_000)
+        idle()
+        onMain { guard.stopForProfileSwitch() }
+        runBlocking {
+            assertTrue(resume.get(2, talk.id)!!.positionMs >= 300_000)
+            assertTrue(resume.get(1, talk.id)!!.positionMs in 100_000 until 200_000)
+            assertTrue(history.get(2, talk.id)!!.positionMs >= 300_000)
+        }
+    }
+
+    @Test fun aPlaylistStartedAfterASwitchBelongsToTheNewProfile() {
+        val talk = talkThenSwitch()
+        onMain { audio.playMixed(listOf(MixedEntry.Local(talk)), 0) }
+        assertPlaysForProfile2(talk)
+    }
+
+    @Test fun aNewSessionAfterASwitchBelongsToTheNewProfile() {
+        val talk = talkThenSwitch()
+        onMain { audio.play(listOf(talk), 0) }
+        assertPlaysForProfile2(talk)
+    }
+
+    @Test fun aSavedQueueNotYetRestoredIsKeptWithoutTheOldSecond() {
+        runBlocking {
+            queue.saveQueue(
+                Snapshot(
+                    QueueSnapshot(listOf(SavedTrack("s", "S", null, false, null, null, "http://127.0.0.1:9/s", null)), false, AudioRepeat.OFF, 1f),
+                    SavedPosition("s", 50_000, 100_000)
+                )
+            )
+        }
+        onMain { guard.stopForProfileSwitch() }
+        val kept = runBlocking { queue.load() }!!
+        assertEquals(1, kept.queue.tracks.size)
+        assertEquals(0, kept.position.positionMs)
+    }
+
+    @Test fun aSwitchWhileAVideoPlaysAlsoStopsTheParkedQueue() {
+        val song = wav("song.wav", 60)
+        downloaded("song", song)
+        onMain { audio.play(listOf(AudioTrack("song", song, "Song", null, null)), 0) }
         waitFor { audio.state.value.durationMs > 0 }
         startVideo() // parks the audio
         active.set(2)
         onMain { guard.stopForProfileSwitch() }
         repeat(10) { idle(); Thread.sleep(20) }
         assertTrue(audio.state.value.queue.isEmpty())
-        onMain { assertFalse(audio.restore()) }
+        onMain { assertTrue(audio.restore()) }
+        assertEquals(listOf("song"), audio.state.value.queue.map { it.id })
+        assertEquals(0, audio.positionNow())
     }
 
     @Test fun aCarIsToldToReadTheProfileListsAgain() {
