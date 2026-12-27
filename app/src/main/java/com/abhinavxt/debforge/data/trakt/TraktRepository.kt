@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Interceptor
 import okhttp3.Response
 import java.util.concurrent.ConcurrentHashMap
@@ -86,22 +87,36 @@ class TraktRepository @Inject constructor(
     }
 
     suspend fun signOut(profileId: Long) {
-        store.session(profileId)?.let { s ->
-            runCatching { api.revoke(TraktRevokeRequest(s.accessToken, s.credentials.clientId)) }
+        revoke(profileId)
+        forgetSignIn(profileId)
+    }
+
+    /** Tells Trakt to drop the token, if it can be reached in time. */
+    suspend fun revoke(profileId: Long) {
+        val s = store.session(profileId) ?: return
+        withTimeoutOrNull(REVOKE_TIMEOUT_MS) {
+            try {
+                api.revoke(TraktRevokeRequest(s.accessToken, s.credentials.clientId))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Offline: the token is forgotten here all the same.
+            }
         }
+    }
+
+    /** Signs out on this device only. */
+    suspend fun forgetSignIn(profileId: Long) {
         store.signOut(profileId)
         ids.clear()
     }
 
     /**
-     * Signs out a profile that is being removed and then runs [clear], with no sync or token refresh
-     * of it under way: either could write its tokens or watched list back afterwards.
+     * Runs [remove], which signs out and deletes a profile, with no sync or token refresh of it under
+     * way: either could write its tokens or watched list back afterwards.
      */
-    suspend fun signOutForRemoval(profileId: Long, clear: suspend () -> Unit) = syncLock.withLock {
-        refreshLocks.getOrPut(profileId) { Mutex() }.withLock {
-            signOut(profileId)
-            clear()
-        }
+    suspend fun signOutForRemoval(profileId: Long, remove: suspend () -> Unit) = syncLock.withLock {
+        refreshLocks.getOrPut(profileId) { Mutex() }.withLock { remove() }
     }
 
     /** Signed in, with a token that's good for a while (refreshed first if it's about to run out). */
@@ -277,6 +292,7 @@ class TraktRepository @Inject constructor(
 
     companion object {
         private const val REFRESH_BEFORE_MS = 60L * 60 * 1000
+        private const val REVOKE_TIMEOUT_MS = 10_000L
         private const val SYNC_EVERY_MS = 15L * 60 * 1000
         /** Trakt counts a stop at 80 % or more as a watch. */
         const val WATCHED_AT_PERCENT = 80.0

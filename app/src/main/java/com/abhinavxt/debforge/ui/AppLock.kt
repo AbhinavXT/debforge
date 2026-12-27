@@ -55,9 +55,10 @@ object AppLockState {
     /** The owner just got through the app lock's own prompt. */
     fun passed() { passedAtMs = android.os.SystemClock.elapsedRealtime() }
 
-    /** App lock is on, still open, and was unlocked less than [withinMs] ago. */
-    fun passedRecently(withinMs: Long): Boolean {
+    /** App lock is on, still open, and was unlocked less than [withinMs] ago. Each unlock answers true once. */
+    fun takeRecentPass(withinMs: Long): Boolean {
         val at = passedAtMs ?: return false
+        passedAtMs = null
         return enabled == true && isUnlocked() && android.os.SystemClock.elapsedRealtime() - at < withinMs
     }
 

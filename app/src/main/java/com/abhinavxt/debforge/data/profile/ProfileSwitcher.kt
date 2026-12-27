@@ -24,6 +24,12 @@ sealed interface SwitchResult {
 
     data object NotFound : SwitchResult
 
+    /**
+     * The profile is locked and has no PIN, and the device has no screen lock to ask for: it stays shut
+     * until there is one again. It can still be removed from another profile.
+     */
+    data object LockUnavailable : SwitchResult
+
     /** Playback could not be stopped, so the profile was not changed. */
     data object Failed : SwitchResult
 }
@@ -38,7 +44,7 @@ class ProfileSwitcher @Inject constructor(
     private val unlocker: ProfileUnlocker,
     private val surroundings: SwitchSurroundings
 ) {
-    /** True when switching to [id] means asking for its PIN. */
+    /** True when switching to [id] means asking for its PIN; false too when it can't be opened at all. */
     suspend fun requiresPin(id: Long): Boolean {
         val profile = dao.get(id) ?: return false
         return profile.locked && profile.pinHash != null && profiles.lockNeedsPin()
@@ -55,7 +61,7 @@ class ProfileSwitcher @Inject constructor(
         val profile = dao.get(id) ?: return SwitchResult.NotFound
         if (profile.locked) {
             if (unlocker.available(activity)) {
-                if (!unlocker.recentlyPassed() && !unlocker.authenticate(activity)) return SwitchResult.Cancelled
+                if (!unlocker.takeRecentPass() && !unlocker.authenticate(activity)) return SwitchResult.Cancelled
             } else if (profile.pinHash != null) {
                 if (pin == null) return SwitchResult.PinRequired(lock.waitMs(id))
                 when (val checked = lock.verify(id, pin)) {
@@ -63,12 +69,18 @@ class ProfileSwitcher @Inject constructor(
                     is PinResult.Wrong -> return SwitchResult.WrongPin(checked.waitMs)
                     is PinResult.Wait -> return SwitchResult.WrongPin(checked.waitMs)
                 }
+            } else if (id != DEFAULT_PROFILE_ID) {
+                return SwitchResult.LockUnavailable
             }
-            // Neither: the screen lock was removed. As with app lock, never shut a device out.
+            // The default profile opens even so: it is the way back in, as nothing can remove it.
         }
         return profiles.changes.withLock {
             if (dao.get(id) == null) return@withLock SwitchResult.NotFound
-            if (id == active.current) return@withLock SwitchResult.Switched
+            val previous = active.current
+            if (id == previous) {
+                profiles.unlocked(id)
+                return@withLock SwitchResult.Switched
+            }
             // Not cancellable: a screen going away must not leave playback stopped and the switch undone.
             // Main.immediate: nothing on Main runs between the end of the stop and the new id.
             withContext(NonCancellable + Dispatchers.Main.immediate) {
@@ -80,6 +92,8 @@ class ProfileSwitcher @Inject constructor(
                     return@withContext SwitchResult.Failed
                 }
                 active.set(id)
+                profiles.unlocked(id)
+                profiles.left(previous)
                 surroundings.changedTo(id)
                 SwitchResult.Switched
             }

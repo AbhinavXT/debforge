@@ -20,8 +20,8 @@ interface ProfileUnlocker {
     /** False when the device has none, as most TVs: a PIN is used there. */
     fun available(context: Context): Boolean
 
-    /** App lock was passed a moment ago, so a locked profile needs no second prompt. */
-    fun recentlyPassed(): Boolean
+    /** True once for an app lock passed a moment ago: the locked profile opened next needs no second prompt. */
+    fun takeRecentPass(): Boolean
 
     /** Shows the system prompt; true only if it was passed. */
     suspend fun authenticate(activity: Activity): Boolean
@@ -30,7 +30,7 @@ interface ProfileUnlocker {
 class ScreenLockUnlocker @Inject constructor() : ProfileUnlocker {
     override fun available(context: Context) = appLockAvailable(context)
 
-    override fun recentlyPassed() = AppLockState.passedRecently(GRACE_MS)
+    override fun takeRecentPass() = AppLockState.takeRecentPass(GRACE_MS)
 
     override suspend fun authenticate(activity: Activity): Boolean = withContext(Dispatchers.Main.immediate) {
         if (AppLockState.prompting) return@withContext false

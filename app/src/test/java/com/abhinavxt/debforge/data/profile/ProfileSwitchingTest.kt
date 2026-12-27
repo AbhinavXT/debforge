@@ -18,6 +18,10 @@ import com.abhinavxt.debforge.data.trakt.TraktStore
 import com.abhinavxt.debforge.data.trakt.TraktToken
 import com.abhinavxt.debforge.data.trakt.traktDataStore
 import com.abhinavxt.debforge.domain.ProviderId
+import com.abhinavxt.debforge.ui.AppLockState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -58,10 +62,11 @@ class ProfileSwitchingTest {
     private var passes = true
     private var recently = false
     private var stopFails = false
+    private var lockedAtRevoke: Boolean? = null
 
     private val unlocker = object : ProfileUnlocker {
         override fun available(context: Context) = screenLock
-        override fun recentlyPassed() = recently
+        override fun takeRecentPass() = recently.also { recently = false }
         override suspend fun authenticate(activity: Activity): Boolean {
             events += "prompt"
             return passes
@@ -103,6 +108,7 @@ class ProfileSwitchingTest {
         // Trakt is offline: every call throws, and signing out has to work anyway.
         val offline = Proxy.newProxyInstance(TraktApi::class.java.classLoader, arrayOf(TraktApi::class.java)) { _, m, _ ->
             events += "trakt.${m.name}"
+            if (m.name == "revoke") lockedAtRevoke = repo.changes.isLocked
             throw java.io.IOException("offline")
         } as TraktApi
         lock = ProfileLock(context, db.profileDao()) { now }
@@ -170,6 +176,7 @@ class ProfileSwitchingTest {
 
         assertTrue(repo.delete(kid))
         assertEquals(listOf("trakt.revoke"), events) // the token was still there to revoke
+        assertEquals(false, lockedAtRevoke) // switching is not held up by the network
         assertNoKeys(kid)
         assertNull(db.profileDao().get(kid))
         assertNull(db.playbackDao().get(kid, "a"))
@@ -299,6 +306,81 @@ class ProfileSwitchingTest {
         assertTrue(repo.removeLock(kid))
         assertFalse(repo.get(kid)!!.locked)
         assertNull(db.profileDao().get(kid)!!.pinHash)
+    }
+
+    @Test
+    fun aLockWithNothingToAskForStaysShutExceptOnTheDefaultProfile() = runBlocking {
+        screenLock = true
+        val kid = repo.create("kid", 1)!!
+        repo.setLock(kid)
+        repo.setLock(DEFAULT_PROFILE_ID)
+        screenLock = false // removed from the device
+        build()
+
+        assertFalse(switcher.requiresPin(kid))
+        assertEquals(SwitchResult.LockUnavailable, switcher.switchTo(kid, activity))
+        assertEquals(SwitchResult.LockUnavailable, switcher.switchTo(kid, activity, "1234"))
+        assertEquals(DEFAULT_PROFILE_ID, active.current)
+        assertFalse(repo.isUnlockedThisSession(kid))
+        assertFalse(repo.removeLock(kid))
+        assertFalse(repo.setLock(kid, "1234"))
+        assertEquals(emptyList<String>(), events)
+
+        assertEquals(SwitchResult.Switched, switcher.switchTo(DEFAULT_PROFILE_ID, activity))
+        assertTrue(repo.isUnlockedThisSession(DEFAULT_PROFILE_ID))
+        assertTrue(repo.delete(kid))
+    }
+
+    @Test
+    fun aLockedLastActiveProfileIsNotUnlockedAfterARestart() = runBlocking {
+        val kid = repo.create("kid", 1)!!
+        assertTrue(repo.isUnlockedThisSession(kid))
+        switcher.switchTo(kid, activity)
+        assertTrue(repo.setLock(kid, "1234"))
+        assertTrue(repo.isUnlockedThisSession(kid)) // locking your own profile does not throw you out
+
+        build()
+        assertEquals(kid, active.current)
+        assertFalse(repo.isUnlockedThisSession(kid))
+        assertFalse(repo.removeLock(kid))
+        assertFalse(repo.setLock(kid, "0000"))
+
+        assertEquals(SwitchResult.Switched, switcher.switchTo(kid, activity, "1234"))
+        assertTrue(repo.isUnlockedThisSession(kid))
+        assertTrue(repo.setLock(kid, "0000"))
+    }
+
+    @Test
+    fun leavingALockedProfileShutsItAgain() = runBlocking {
+        val kid = repo.create("kid", 1)!!
+        repo.setLock(kid, "1234")
+        assertFalse(repo.isUnlockedThisSession(kid)) // locked from outside
+        switcher.switchTo(kid, activity, "1234")
+        switcher.switchTo(DEFAULT_PROFILE_ID, activity)
+        assertFalse(repo.isUnlockedThisSession(kid))
+        assertFalse(repo.removeLock(kid))
+    }
+
+    @Test
+    fun anAppLockPassCountsOnce() {
+        fun set(name: String, value: Any) = AppLockState::class.java.getDeclaredField(name)
+            .apply { isAccessible = true }.set(AppLockState, value)
+        set("enabled", true)
+        set("unlocked", true)
+        AppLockState.passed()
+        assertTrue(AppLockState.takeRecentPass(30_000))
+        assertFalse(AppLockState.takeRecentPass(30_000))
+        set("enabled", false)
+    }
+
+    @Test
+    fun creationsAtTheSameTimeStopAtTheLimit() = runBlocking {
+        repeat(MAX_PROFILES - 3) { repo.create("p$it", 0) }
+        // As a restore does it, next to the settings screen: without the repository's lock.
+        val creation = ProfileCreation(db.profileDao()) {}
+        val made = (1..10).map { async(Dispatchers.Default) { creation.create("r$it", 0, 100) } }.awaitAll()
+        assertEquals(2, made.filterNotNull().size)
+        assertEquals(MAX_PROFILES, db.profileDao().all().size)
     }
 
     @Test

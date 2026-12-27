@@ -46,6 +46,13 @@ abstract class ProfileDao {
     @Insert
     abstract suspend fun insert(profile: ProfileEntity): Long
 
+    @Query("SELECT COUNT(*) FROM profiles")
+    protected abstract suspend fun count(): Int
+
+    /** Null at [MAX_PROFILES]. Counted and added in one transaction, so two at once can't both take the last place. */
+    @Transaction
+    open suspend fun insertIfRoom(profile: ProfileEntity): Long? = if (count() >= MAX_PROFILES) null else insert(profile)
+
     @Query("SELECT * FROM profiles WHERE id = :id")
     abstract suspend fun get(id: Long): ProfileEntity?
 

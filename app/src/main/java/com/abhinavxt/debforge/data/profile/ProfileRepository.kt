@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -42,6 +43,27 @@ class ProfileRepository @Inject constructor(
 ) {
     /** Held while the list or the active profile changes, so a profile being removed can't be switched to. */
     internal val changes = Mutex()
+
+    /** The profiles this process has been let into and not left since. Not saved: a restart asks again. */
+    private val passed = ConcurrentHashMap.newKeySet<Long>()
+
+    internal fun unlocked(id: Long) {
+        passed += id
+    }
+
+    internal fun left(id: Long) {
+        passed -= id
+    }
+
+    /**
+     * Whether [id]'s content may be shown without asking: it has no lock, or it was passed with
+     * [ProfileSwitcher.switchTo]. The active profile can be locked and not passed after a restart, so
+     * check this before showing anything on a cold start, a widget tap, a share or a link.
+     */
+    suspend fun isUnlockedThisSession(id: Long): Boolean {
+        val profile = dao.get(id) ?: return false
+        return !profile.locked || id in passed
+    }
 
     val profiles: Flow<List<Profile>> = dao.observeAll()
         .onStart { dao.ensureDefault() }
@@ -74,23 +96,25 @@ class ProfileRepository @Inject constructor(
 
     /**
      * Locks [id], with [pin] on a device without a screen lock (ignored otherwise). Changing a lock that
-     * is there takes being in that profile, which means having passed it. False if refused.
+     * is there takes [isUnlockedThisSession]. False if refused.
      */
     suspend fun setLock(id: Long, pin: String? = null): Boolean = changes.withLock {
         val profile = dao.get(id) ?: return@withLock false
-        if (profile.locked && id != active.current) return@withLock false
+        if (!isUnlockedThisSession(id)) return@withLock false
         val stored = if (lockNeedsPin()) {
             if (id == DEFAULT_PROFILE_ID || pin == null || !lock.isValid(pin)) return@withLock false
             lock.hash(pin)
         } else null
         dao.setLock(id, true, stored?.hash, stored?.salt)
         lock.forget(id)
+        // Whoever locks the profile they are in stays in it.
+        if (id == active.current) unlocked(id)
         true
     }
 
-    /** Only for the active profile: any other keeps its lock, and can only be removed. */
+    /** Takes [isUnlockedThisSession]: a profile that was not passed keeps its lock, and can only be removed. */
     suspend fun removeLock(id: Long): Boolean = changes.withLock {
-        if (id != active.current) return@withLock false
+        if (!isUnlockedThisSession(id)) return@withLock false
         dao.setLock(id, false, null, null)
         lock.forget(id)
         true
@@ -101,18 +125,32 @@ class ProfileRepository @Inject constructor(
      * default or the active profile, and if it could not be done. A locked profile can be removed: that
      * is the way out of a forgotten PIN.
      */
-    suspend fun delete(id: Long): Boolean = changes.withLock {
-        if (id == DEFAULT_PROFILE_ID || id == active.current || dao.get(id) == null) return@withLock false
-        withContext(NonCancellable) {
-            try {
-                trakt.signOutForRemoval(id) { keys.clear(id) }
-                dao.deleteProfileData(id)
-                true
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                false
+    suspend fun delete(id: Long): Boolean {
+        if (!removable(id)) return false
+        return try {
+            // The network first, with no lock held: an unreachable Trakt must not hold up a switch.
+            trakt.revoke(id)
+            var removed = false
+            trakt.signOutForRemoval(id) {
+                changes.withLock {
+                    // It may have been switched to in the meantime.
+                    if (!removable(id)) return@withLock
+                    withContext(NonCancellable) {
+                        trakt.forgetSignIn(id)
+                        keys.clear(id)
+                        dao.deleteProfileData(id)
+                        left(id)
+                        removed = true
+                    }
+                }
             }
+            removed
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            false
         }
     }
+
+    private suspend fun removable(id: Long) = id != DEFAULT_PROFILE_ID && id != active.current && dao.get(id) != null
 }
