@@ -1034,6 +1034,8 @@
     <string name="search_remove_recent">%1$s काढा</string>
     <string name="search_follow_body">नवीन भाग आपोआप शोधून %1$s मध्ये जोडले जातील, नंतर डाउनलोड होतील.</string>
     <string name="search_following_body">फॉलो करत आहात. नवीन भाग आपोआप शोधून %1$s मध्ये जोडले जातात.</string>
+    <!-- search browse -->
+    <string name="search_tmdb_hint">चित्रपट व शो ब्राउझ करण्यासाठी मोफत TMDB की जोडा</string>
     <plurals name="search_seeders">
         <item quantity="one">%1$d सीडर</item>
         <item quantity="other">%1$d सीडर</item>
@@ -1654,8 +1656,6 @@
     </plurals>
 
     <!-- watchlist ui -->
-    <string name="discover_titles">चित्रपट व टीव्ही</string>
-    <string name="titles_search_hint">चित्रपट आणि शो शोधा</string>
     <string name="titles_want_row">पाहायचे आहे</string>
     <string name="titles_see_all">सर्व पहा</string>
     <string name="titles_trending_movies">ट्रेंडिंग चित्रपट</string>
@@ -1664,17 +1664,13 @@
     <string name="titles_popular_shows">लोकप्रिय शो</string>
     <string name="titles_upcoming">आगामी चित्रपट</string>
     <string name="titles_on_air">सध्या प्रसारित</string>
-    <string name="titles_needs_key">चित्रपट व टीव्हीसाठी तुमची मोफत TMDB की हवी</string>
     <string name="titles_setup_key">की सेट करा</string>
-    <string name="titles_get_key">TMDB वरून की मिळवा</string>
     <string name="titles_err_key">TMDB ने तुमची की नाकारली</string>
     <string name="titles_err_busy">TMDB सध्या व्यस्त आहे. थोड्या वेळाने पुन्हा प्रयत्न करा.</string>
     <string name="titles_err_offline">TMDB शी संपर्क झाला नाही</string>
     <string name="titles_err_other">ही यादी लोड करता आली नाही</string>
     <string name="title_wanted">तुमच्या वॉचलिस्टमध्ये आहे</string>
     <string name="title_search_now">आता शोधा</string>
-    <string name="title_follow">नवीन भाग फॉलो करा</string>
-    <string name="title_unfollow">फॉलो करणे थांबवा</string>
     <string name="watchlist_title">वॉचलिस्ट</string>
     <string name="watchlist_filter_found">सापडले</string>
     <string name="watchlist_filter_waiting">प्रतीक्षेत</string>
@@ -1688,7 +1684,7 @@
     <string name="watchlist_add">जोडा</string>
     <string name="watchlist_remove">काढा</string>
     <string name="watchlist_empty_title">तुमची वॉचलिस्ट रिकामी आहे</string>
-    <string name="watchlist_empty_body">Discover मध्ये एखादा चित्रपट किंवा शो उघडा आणि “पाहायचे आहे” वर टॅप करा.</string>
+    <string name="watchlist_empty_body">“शोधा” मध्ये एखादा चित्रपट किंवा शो उघडा आणि “पाहायचे आहे” वर टॅप करा.</string>
     <string name="watchlist_browse">चित्रपट व टीव्ही पहा</string>
 
     <!-- watchlist settings -->

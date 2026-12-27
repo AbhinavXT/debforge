@@ -20,10 +20,7 @@ import com.abhinavxt.debforge.data.metadata.TmdbApi
 import com.abhinavxt.debforge.data.metadata.TmdbBrowseRepository
 import com.abhinavxt.debforge.data.metadata.TmdbListItem
 import com.abhinavxt.debforge.data.metadata.TmdbSearchResponse
-import com.abhinavxt.debforge.data.metadata.TmdbTitle
 import com.abhinavxt.debforge.data.search.SearchRepository
-import com.abhinavxt.debforge.ui.discover.ShowFollow
-import com.abhinavxt.debforge.ui.discover.ShowFollows
 import com.abhinavxt.debforge.ui.discover.TitlesViewModel
 import com.abhinavxt.debforge.ui.home.NowPlayingRequest
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,11 +49,6 @@ class SearchBrowseScreenTest {
     private val api = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(TmdbApi::class.java), InvocationHandler { _, _, _ ->
         TmdbSearchResponse(listOf(TmdbListItem(id = 1, mediaType = "movie", title = "Heat")), 1)
     }) as TmdbApi
-
-    private val follows = object : ShowFollows {
-        override fun offer(show: TmdbTitle) = flowOf(null)
-        override suspend fun toggle(follow: ShowFollow) = Unit
-    }
 
     private val models = ViewModelStore()
 
@@ -94,7 +86,7 @@ class SearchBrowseScreenTest {
         val key = MutableStateFlow(hasKey)
         val titles = TitlesViewModel(
             TmdbBrowseRepository(api, key, { Locale.US }, { 0L }), key, MutableStateFlow(1L),
-            { flowOf(emptyList()) }, { _, _ -> }, follows, { it.title }
+            { flowOf(emptyList()) }, { _, _ -> }
         )
         models.put("search", search)
         models.put("titles", titles)

@@ -3,8 +3,6 @@ package com.abhinavxt.debforge.ui.discover
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.metadata.MetadataRepository
-import com.abhinavxt.debforge.data.metadata.TmdbApi
-import com.abhinavxt.debforge.data.metadata.englishTitle
 import com.abhinavxt.debforge.data.metadata.TmdbBrowseRepository
 import com.abhinavxt.debforge.data.metadata.TmdbList
 import com.abhinavxt.debforge.data.metadata.TmdbPage
@@ -17,7 +15,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -25,7 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -79,13 +75,10 @@ internal fun WatchlistEntity.asTitle() = TmdbTitle(tmdbId, kind, title, original
 data class TitlesState(
     /** Null until known. */
     val hasKey: Boolean? = null,
-    val rows: Map<TmdbList, TitleRow> = emptyMap(),
-    val query: String = "",
-    /** Search results, while there is a query. */
-    val results: TitleRow = TitleRow()
+    val rows: Map<TmdbList, TitleRow> = emptyMap()
 )
 
-/** Discover's Movies & TV: TMDB's lists and search, and the title sheet with "Want to watch". */
+/** The Search page's movie and show rows: TMDB's lists and "Want to watch". */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TitlesViewModel internal constructor(
@@ -93,9 +86,7 @@ class TitlesViewModel internal constructor(
     enabled: Flow<Boolean>,
     private val activeId: StateFlow<Long>,
     watchlistOf: (Long) -> Flow<List<WatchlistEntity>>,
-    private val toggle: suspend (Long, TmdbTitle) -> Unit,
-    private val follows: ShowFollows,
-    private val englishName: suspend (TmdbTitle) -> String
+    private val toggle: suspend (Long, TmdbTitle) -> Unit
 ) : ViewModel() {
 
     @Inject
@@ -103,17 +94,13 @@ class TitlesViewModel internal constructor(
         browse: TmdbBrowseRepository,
         metadata: MetadataRepository,
         repository: WatchlistRepository,
-        follows: SearchShowFollows,
-        api: TmdbApi,
         active: ActiveProfile
     ) : this(
         browse,
         metadata.enabled,
         active.id,
         repository::observe,
-        { profile, title -> repository.toggle(profile, title) },
-        follows,
-        api::englishTitle
+        { profile, title -> repository.toggle(profile, title) }
     )
 
     private val _state = MutableStateFlow(TitlesState())
@@ -122,25 +109,9 @@ class TitlesViewModel internal constructor(
     val wanted: StateFlow<List<WatchlistEntity>> = activeId.flatMapLatest { watchlistOf(it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _selected = MutableStateFlow<TmdbTitle?>(null)
-    /** The title whose sheet is open. */
-    @Deprecated("M45 T2")
-    val selected: StateFlow<TmdbTitle?> = _selected.asStateFlow()
-
     /** Titles being put on or taken off the watchlist: further taps wait. */
     private val _busy = MutableStateFlow(emptySet<String>())
     val busy: StateFlow<Set<String>> = _busy.asStateFlow()
-
-    /** A "Search now" ready to run; the pane takes it. */
-    private val _searchNow = MutableStateFlow<Pair<String, MediaKind>?>(null)
-    @Deprecated("M45 T2")
-    val searchNow: StateFlow<Pair<String, MediaKind>?> = _searchNow.asStateFlow()
-    private var searchNowJob: Job? = null
-
-    @Deprecated("M45 T2")
-    val follow: StateFlow<ShowFollow?> = _selected
-        .flatMapLatest { t -> if (t?.kind == MediaKind.SHOW) follows.offer(t) else flowOf(null) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** First visible card of each row (by [TmdbList] name, or the screen's own key), kept across tab switches. */
     val rowScroll: MutableMap<String, Int> = mutableMapOf()
@@ -149,7 +120,6 @@ class TitlesViewModel internal constructor(
     var lastOpenedKey: String? = null
 
     private var rowsJob = mutableListOf<Job>()
-    private var searchJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -163,15 +133,13 @@ class TitlesViewModel internal constructor(
     private fun clear() {
         rowsJob.forEach { it.cancel() }
         rowsJob.clear()
-        searchJob?.cancel()
-        _state.update { it.copy(rows = emptyMap(), results = TitleRow()) }
+        _state.update { it.copy(rows = emptyMap()) }
     }
 
     /** Every list from the start (also after a new key is saved). */
     fun reload() {
         clear()
         TmdbList.entries.forEach(::load)
-        if (_state.value.query.isNotBlank()) search(debounce = false)
     }
 
     private fun row(list: TmdbList) = _state.value.rows[list] ?: TitleRow()
@@ -205,70 +173,6 @@ class TitlesViewModel internal constructor(
         if (!row(list).loading) load(list)
     }
 
-    @Deprecated("M45 T2")
-    fun onQuery(query: String) {
-        _state.update { it.copy(query = query, results = TitleRow(loading = query.isNotBlank())) }
-        search(debounce = true)
-    }
-
-    private fun search(debounce: Boolean) {
-        searchJob?.cancel()
-        val query = _state.value.query
-        if (query.isBlank() || _state.value.hasKey != true) return
-        val page = _state.value.results.page + 1
-        _state.update { it.copy(results = it.results.copy(loading = true, error = null)) }
-        searchJob = viewModelScope.launch {
-            if (debounce) delay(SEARCH_DEBOUNCE_MS)
-            try {
-                val next = browse.search(query, page)
-                _state.update { it.copy(results = it.results.plus(next)) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(results = it.results.copy(loading = false, error = titlesError(e))) }
-            }
-        }
-    }
-
-    @Deprecated("M45 T2")
-    fun onResultShown(index: Int) {
-        val r = _state.value.results
-        if (r.loading || r.error != null || !r.hasMore || index < r.items.size - TitleRow.PREFETCH) return
-        search(debounce = false)
-    }
-
-    @Deprecated("M45 T2")
-    fun retrySearch() = search(debounce = false)
-
-    /** Opens the sheet. A watchlist card carries no overview: the loaded lists' copy of it does. */
-    @Deprecated("M45 T2")
-    fun open(title: TmdbTitle) {
-        val s = _state.value
-        _selected.value = if (title.overview != null) title else
-            (s.rows.values.flatMap { it.items } + s.results.items).firstOrNull { it.key == title.key } ?: title
-    }
-
-    @Deprecated("M45 T2")
-    fun closeSheet() {
-        searchNowJob?.cancel()
-        _selected.value = null
-    }
-
-    /** Releases are named in English: searches for [title] by that name, then closes the sheet. */
-    @Deprecated("M45 T2")
-    fun onSearchNow(title: TmdbTitle) {
-        if (searchNowJob?.isActive == true) return
-        searchNowJob = viewModelScope.launch {
-            // A watchlist row already holds the English name.
-            val name = wanted.value.firstOrNull { it.key == title.key }?.title ?: englishName(title)
-            _selected.value = null
-            _searchNow.value = name to title.kind
-        }
-    }
-
-    @Deprecated("M45 T2")
-    fun searchNowTaken() { _searchNow.value = null }
-
     fun toggleWanted(title: TmdbTitle) {
         if (title.key in _busy.value) return
         _busy.update { it + title.key }
@@ -279,12 +183,5 @@ class TitlesViewModel internal constructor(
                 _busy.update { it - title.key }
             }
         }
-    }
-
-    @Deprecated("M45 T2")
-    fun toggleFollow(offer: ShowFollow) { viewModelScope.launch { follows.toggle(offer) } }
-
-    private companion object {
-        const val SEARCH_DEBOUNCE_MS = 400L
     }
 }

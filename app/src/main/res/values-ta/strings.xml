@@ -1034,6 +1034,8 @@
     <string name="search_remove_recent">%1$s-ஐ நீக்கு</string>
     <string name="search_follow_body">புதிய எபிசோடுகள் தானாகக் கண்டறியப்பட்டு %1$s-இல் சேர்க்கப்பட்டு, பின்னர் பதிவிறக்கப்படும்.</string>
     <string name="search_following_body">பின்தொடர்கிறீர்கள். புதிய எபிசோடுகள் தானாகக் கண்டறியப்பட்டு %1$s-இல் சேர்க்கப்படும்.</string>
+    <!-- search browse -->
+    <string name="search_tmdb_hint">படங்களையும் தொடர்களையும் உலாவ இலவச TMDB விசையைச் சேர்க்கவும்</string>
     <plurals name="search_seeders">
         <item quantity="one">%1$d சீடர்</item>
         <item quantity="other">%1$d சீடர்கள்</item>
@@ -1654,8 +1656,6 @@
     </plurals>
 
     <!-- watchlist ui -->
-    <string name="discover_titles">படம் &amp; டிவி</string>
-    <string name="titles_search_hint">படங்கள், தொடர்களைத் தேடு</string>
     <string name="titles_want_row">பார்க்க வேண்டும்</string>
     <string name="titles_see_all">அனைத்தும் காண்</string>
     <string name="titles_trending_movies">பிரபலமாகும் படங்கள்</string>
@@ -1664,17 +1664,13 @@
     <string name="titles_popular_shows">பிரபல தொடர்கள்</string>
     <string name="titles_upcoming">வரவிருக்கும் படங்கள்</string>
     <string name="titles_on_air">இப்போது ஒளிபரப்பில்</string>
-    <string name="titles_needs_key">படம் &amp; டிவிக்கு உங்கள் இலவச TMDB விசை தேவை</string>
     <string name="titles_setup_key">விசையை அமை</string>
-    <string name="titles_get_key">TMDB-யில் விசை பெறு</string>
     <string name="titles_err_key">TMDB உங்கள் விசையை நிராகரித்தது</string>
     <string name="titles_err_busy">TMDB பரபரப்பாக உள்ளது. சிறிது நேரத்தில் மீண்டும் முயலவும்.</string>
     <string name="titles_err_offline">TMDB-ஐ அணுக முடியவில்லை</string>
     <string name="titles_err_other">இந்தப் பட்டியலை ஏற்ற முடியவில்லை</string>
     <string name="title_wanted">உங்கள் பார்வைப் பட்டியலில் உள்ளது</string>
     <string name="title_search_now">இப்போது தேடு</string>
-    <string name="title_follow">புதிய அத்தியாயங்களைப் பின்தொடர்</string>
-    <string name="title_unfollow">பின்தொடர்வதை நிறுத்து</string>
     <string name="watchlist_title">பார்வைப் பட்டியல்</string>
     <string name="watchlist_filter_found">கிடைத்தவை</string>
     <string name="watchlist_filter_waiting">காத்திருப்பவை</string>
@@ -1688,7 +1684,7 @@
     <string name="watchlist_add">சேர்</string>
     <string name="watchlist_remove">நீக்கு</string>
     <string name="watchlist_empty_title">உங்கள் பார்வைப் பட்டியல் காலியாக உள்ளது</string>
-    <string name="watchlist_empty_body">Discover-இல் ஒரு படம் அல்லது தொடரைத் திறந்து “பார்க்க வேண்டும்” என்பதைத் தட்டவும்.</string>
+    <string name="watchlist_empty_body">“தேடு” பகுதியில் ஒரு படம் அல்லது தொடரைத் திறந்து “பார்க்க வேண்டும்” என்பதைத் தட்டவும்.</string>
     <string name="watchlist_browse">படம் &amp; டிவியைப் பார்</string>
 
     <!-- watchlist settings -->

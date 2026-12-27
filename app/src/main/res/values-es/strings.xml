@@ -1079,6 +1079,8 @@
     <string name="search_remove_recent">Quitar %1$s</string>
     <string name="search_follow_body">Los episodios nuevos se buscan y se añaden a %1$s solos, y luego se descargan.</string>
     <string name="search_following_body">Siguiendo. Los episodios nuevos se buscan y se añaden a %1$s solos.</string>
+    <!-- search browse -->
+    <string name="search_tmdb_hint">Añade una clave gratuita de TMDB para explorar películas y series</string>
     <plurals name="search_seeders">
         <item quantity="one">%1$d seeder</item>
         <item quantity="many">%1$d seeders</item>
@@ -1727,8 +1729,6 @@
     </plurals>
 
     <!-- watchlist ui -->
-    <string name="discover_titles">Cine y TV</string>
-    <string name="titles_search_hint">Buscar películas y series</string>
     <string name="titles_want_row">Quiero verlo</string>
     <string name="titles_see_all">Ver todo</string>
     <string name="titles_trending_movies">Películas en tendencia</string>
@@ -1737,17 +1737,13 @@
     <string name="titles_popular_shows">Series populares</string>
     <string name="titles_upcoming">Próximos estrenos</string>
     <string name="titles_on_air">En emisión</string>
-    <string name="titles_needs_key">Cine y TV necesita tu clave gratuita de TMDB</string>
     <string name="titles_setup_key">Configurar clave</string>
-    <string name="titles_get_key">Obtener una clave en TMDB</string>
     <string name="titles_err_key">TMDB ha rechazado tu clave</string>
     <string name="titles_err_busy">TMDB está saturado. Vuelve a intentarlo en un momento.</string>
     <string name="titles_err_offline">No se pudo conectar con TMDB</string>
     <string name="titles_err_other">No se pudo cargar esta lista</string>
     <string name="title_wanted">En tu lista</string>
     <string name="title_search_now">Buscar ahora</string>
-    <string name="title_follow">Seguir nuevos episodios</string>
-    <string name="title_unfollow">Dejar de seguir</string>
     <string name="watchlist_title">Mi lista</string>
     <string name="watchlist_filter_found">Encontrados</string>
     <string name="watchlist_filter_waiting">En espera</string>
@@ -1761,7 +1757,7 @@
     <string name="watchlist_add">Añadir</string>
     <string name="watchlist_remove">Quitar</string>
     <string name="watchlist_empty_title">Tu lista está vacía</string>
-    <string name="watchlist_empty_body">Abre una película o serie en Descubrir y toca Quiero verlo.</string>
+    <string name="watchlist_empty_body">Abre una película o serie en Buscar y toca Quiero verlo.</string>
     <string name="watchlist_browse">Explorar Cine y TV</string>
 
     <!-- watchlist settings -->

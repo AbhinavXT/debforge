@@ -60,11 +60,6 @@ class TitlesViewModelTest {
         TmdbSearchResponse(items, totalPages)
     }) as TmdbApi
 
-    private val follows = object : ShowFollows {
-        override fun offer(show: TmdbTitle) = flowOf(null)
-        override suspend fun toggle(follow: ShowFollow) = Unit
-    }
-
     private fun idle(ms: Long = 0) {
         if (ms > 0) shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
         repeat(5) { shadowOf(Looper.getMainLooper()).idle() }
@@ -77,8 +72,7 @@ class TitlesViewModelTest {
         watchlist: (Long) -> Flow<List<WatchlistEntity>> = { flowOf(emptyList()) },
         toggleFor: (suspend (Long, TmdbTitle) -> Unit)? = null
     ) = TitlesViewModel(
-        TmdbBrowseRepository(api, hasKey, { Locale.US }, { 0L }), hasKey, profile, watchlist, toggleFor ?: { _, t -> toggle(t) }, follows,
-        { "English ${it.title}" }
+        TmdbBrowseRepository(api, hasKey, { Locale.US }, { 0L }), hasKey, profile, watchlist, toggleFor ?: { _, t -> toggle(t) }
     ).also { idle() }
 
     private val TitlesViewModel.movies get() = state.value.rows.getValue(TmdbList.POPULAR_MOVIES)

@@ -1034,6 +1034,8 @@
     <string name="search_remove_recent">%1$sను తీసివేయి</string>
     <string name="search_follow_body">కొత్త ఎపిసోడ్‌లు వాటంతట అవే కనుగొని %1$sకి జోడించబడతాయి, ఆపై డౌన్‌లోడ్ అవుతాయి.</string>
     <string name="search_following_body">ఫాలో చేస్తున్నారు. కొత్త ఎపిసోడ్‌లు వాటంతట అవే కనుగొని %1$sకి జోడించబడతాయి.</string>
+    <!-- search browse -->
+    <string name="search_tmdb_hint">సినిమాలు, షోలను బ్రౌజ్ చేయడానికి ఉచిత TMDB కీని జోడించండి</string>
     <plurals name="search_seeders">
         <item quantity="one">%1$d సీడర్</item>
         <item quantity="other">%1$d సీడర్‌లు</item>
@@ -1654,8 +1656,6 @@
     </plurals>
 
     <!-- watchlist ui -->
-    <string name="discover_titles">సినిమాలు &amp; టీవీ</string>
-    <string name="titles_search_hint">సినిమాలు, షోలు వెతకండి</string>
     <string name="titles_want_row">చూడాలనుకుంటున్నా</string>
     <string name="titles_see_all">అన్నీ చూడండి</string>
     <string name="titles_trending_movies">ట్రెండింగ్ సినిమాలు</string>
@@ -1664,17 +1664,13 @@
     <string name="titles_popular_shows">ప్రజాదరణ పొందిన షోలు</string>
     <string name="titles_upcoming">రాబోయే సినిమాలు</string>
     <string name="titles_on_air">ప్రస్తుతం ప్రసారంలో</string>
-    <string name="titles_needs_key">సినిమాలు &amp; టీవీకి మీ ఉచిత TMDB కీ కావాలి</string>
     <string name="titles_setup_key">కీ సెటప్ చేయండి</string>
-    <string name="titles_get_key">TMDB నుండి కీ పొందండి</string>
     <string name="titles_err_key">TMDB మీ కీని తిరస్కరించింది</string>
     <string name="titles_err_busy">TMDB బిజీగా ఉంది. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.</string>
     <string name="titles_err_offline">TMDBని చేరుకోలేకపోయాం</string>
     <string name="titles_err_other">ఈ జాబితాను లోడ్ చేయలేకపోయాం</string>
     <string name="title_wanted">మీ వాచ్‌లిస్ట్‌లో ఉంది</string>
     <string name="title_search_now">ఇప్పుడే వెతకండి</string>
-    <string name="title_follow">కొత్త ఎపిసోడ్‌లను అనుసరించండి</string>
-    <string name="title_unfollow">అనుసరించడం ఆపండి</string>
     <string name="watchlist_title">వాచ్‌లిస్ట్</string>
     <string name="watchlist_filter_found">దొరికినవి</string>
     <string name="watchlist_filter_waiting">వేచి ఉన్నవి</string>
@@ -1688,7 +1684,7 @@
     <string name="watchlist_add">జోడించండి</string>
     <string name="watchlist_remove">తీసివేయండి</string>
     <string name="watchlist_empty_title">మీ వాచ్‌లిస్ట్ ఖాళీగా ఉంది</string>
-    <string name="watchlist_empty_body">Discoverలో ఒక సినిమా లేదా షో తెరిచి “చూడాలనుకుంటున్నా” నొక్కండి.</string>
+    <string name="watchlist_empty_body">“వెతుకు”లో ఒక సినిమా లేదా షో తెరిచి “చూడాలనుకుంటున్నా” నొక్కండి.</string>
     <string name="watchlist_browse">సినిమాలు &amp; టీవీ చూడండి</string>
 
     <!-- watchlist settings -->

@@ -989,6 +989,8 @@
     <string name="search_remove_recent">移除 %1$s</string>
     <string name="search_follow_body">新剧集会被自动找到并添加到 %1$s，然后下载。</string>
     <string name="search_following_body">正在关注。新剧集会被自动找到并添加到 %1$s。</string>
+    <!-- search browse -->
+    <string name="search_tmdb_hint">添加免费的 TMDB 密钥即可浏览电影和剧集</string>
     <plurals name="search_seeders">
         <item quantity="other">%1$d 个做种</item>
     </plurals>
@@ -1582,8 +1584,6 @@
     </plurals>
 
     <!-- watchlist ui -->
-    <string name="discover_titles">影视</string>
-    <string name="titles_search_hint">搜索电影和剧集</string>
     <string name="titles_want_row">想看</string>
     <string name="titles_see_all">查看全部</string>
     <string name="titles_trending_movies">热门趋势电影</string>
@@ -1592,17 +1592,13 @@
     <string name="titles_popular_shows">热门剧集</string>
     <string name="titles_upcoming">即将上映</string>
     <string name="titles_on_air">正在播出</string>
-    <string name="titles_needs_key">“影视”需要你的免费 TMDB 密钥</string>
     <string name="titles_setup_key">设置密钥</string>
-    <string name="titles_get_key">从 TMDB 获取密钥</string>
     <string name="titles_err_key">TMDB 拒绝了你的密钥</string>
     <string name="titles_err_busy">TMDB 繁忙，请稍后再试。</string>
     <string name="titles_err_offline">无法连接 TMDB</string>
     <string name="titles_err_other">无法加载此列表</string>
     <string name="title_wanted">已在想看清单</string>
     <string name="title_search_now">立即搜索</string>
-    <string name="title_follow">追更新剧集</string>
-    <string name="title_unfollow">取消追更</string>
     <string name="watchlist_title">想看清单</string>
     <string name="watchlist_filter_found">已找到</string>
     <string name="watchlist_filter_waiting">等待中</string>
@@ -1616,7 +1612,7 @@
     <string name="watchlist_add">添加</string>
     <string name="watchlist_remove">移除</string>
     <string name="watchlist_empty_title">你的想看清单是空的</string>
-    <string name="watchlist_empty_body">在“发现”中打开电影或剧集，然后点按“想看”。</string>
+    <string name="watchlist_empty_body">在“搜索”中打开电影或剧集，然后点按“想看”。</string>
     <string name="watchlist_browse">浏览影视</string>
 
     <!-- watchlist settings -->

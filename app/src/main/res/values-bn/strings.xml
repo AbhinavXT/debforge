@@ -1034,6 +1034,8 @@
     <string name="search_remove_recent">%1$s সরান</string>
     <string name="search_follow_body">নতুন পর্ব নিজে থেকেই খুঁজে %1$s-এ যোগ করা হবে, তারপর ডাউনলোড হবে।</string>
     <string name="search_following_body">ফলো করছেন। নতুন পর্ব নিজে থেকেই খুঁজে %1$s-এ যোগ করা হয়।</string>
+    <!-- search browse -->
+    <string name="search_tmdb_hint">সিনেমা ও শো ব্রাউজ করতে বিনামূল্যের TMDB কী যোগ করুন</string>
     <plurals name="search_seeders">
         <item quantity="one">%1$d জন সিডার</item>
         <item quantity="other">%1$d জন সিডার</item>
@@ -1654,8 +1656,6 @@
     </plurals>
 
     <!-- watchlist ui -->
-    <string name="discover_titles">সিনেমা ও টিভি</string>
-    <string name="titles_search_hint">সিনেমা ও শো খুঁজুন</string>
     <string name="titles_want_row">দেখতে চাই</string>
     <string name="titles_see_all">সব দেখুন</string>
     <string name="titles_trending_movies">ট্রেন্ডিং সিনেমা</string>
@@ -1664,17 +1664,13 @@
     <string name="titles_popular_shows">জনপ্রিয় শো</string>
     <string name="titles_upcoming">আসন্ন সিনেমা</string>
     <string name="titles_on_air">এখন সম্প্রচারিত</string>
-    <string name="titles_needs_key">সিনেমা ও টিভির জন্য আপনার বিনামূল্যের TMDB কী লাগবে</string>
     <string name="titles_setup_key">কী সেট আপ করুন</string>
-    <string name="titles_get_key">TMDB থেকে কী নিন</string>
     <string name="titles_err_key">TMDB আপনার কী গ্রহণ করেনি</string>
     <string name="titles_err_busy">TMDB এখন ব্যস্ত। একটু পরে আবার চেষ্টা করুন।</string>
     <string name="titles_err_offline">TMDB-তে পৌঁছানো গেল না</string>
     <string name="titles_err_other">এই তালিকা লোড করা গেল না</string>
     <string name="title_wanted">আপনার ওয়াচলিস্টে আছে</string>
     <string name="title_search_now">এখনই খুঁজুন</string>
-    <string name="title_follow">নতুন পর্ব অনুসরণ করুন</string>
-    <string name="title_unfollow">অনুসরণ বন্ধ করুন</string>
     <string name="watchlist_title">ওয়াচলিস্ট</string>
     <string name="watchlist_filter_found">পাওয়া গেছে</string>
     <string name="watchlist_filter_waiting">অপেক্ষায়</string>
@@ -1688,7 +1684,7 @@
     <string name="watchlist_add">যোগ করুন</string>
     <string name="watchlist_remove">সরান</string>
     <string name="watchlist_empty_title">আপনার ওয়াচলিস্ট খালি</string>
-    <string name="watchlist_empty_body">Discover-এ কোনো সিনেমা বা শো খুলে “দেখতে চাই” ট্যাপ করুন।</string>
+    <string name="watchlist_empty_body">“খুঁজুন”-এ কোনো সিনেমা বা শো খুলে “দেখতে চাই” ট্যাপ করুন।</string>
     <string name="watchlist_browse">সিনেমা ও টিভি দেখুন</string>
 
     <!-- watchlist settings -->
