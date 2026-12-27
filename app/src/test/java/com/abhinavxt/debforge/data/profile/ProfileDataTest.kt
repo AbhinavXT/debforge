@@ -10,8 +10,6 @@ import com.abhinavxt.debforge.data.playback.PlaybackPositions
 import com.abhinavxt.debforge.data.watchlist.WatchlistEntity
 import com.abhinavxt.debforge.domain.MediaKind
 import com.abhinavxt.debforge.domain.ProviderId
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -39,7 +37,7 @@ class ProfileDataTest {
     @After
     fun close() = db.close()
 
-    private fun active() = ActiveProfile(context, db.profileDao(), CoroutineScope(Dispatchers.Unconfined))
+    private fun active() = ActiveProfile(context, db.profileDao())
 
     private fun position(profile: Long, ms: Long) =
         PlaybackEntity(profile, "a", ProviderId.TORBOX, "ref", "a.mkv", "A", null, ms, 100_000, false, 1)
@@ -103,9 +101,9 @@ class ProfileDataTest {
         assertEquals(other, active().current)
 
         db.profileDao().deleteProfileData(other)
-        val after = active()
-        // The check runs off the constructor's thread (Room's own executor).
-        kotlinx.coroutines.withTimeout(5_000) { after.id.first { it == DEFAULT_PROFILE_ID } }
+        // Already the default when the constructor returns.
+        assertEquals(DEFAULT_PROFILE_ID, active().current)
+        add("new") // the stale id is not written back
         assertEquals(DEFAULT_PROFILE_ID, active().current)
     }
 }
