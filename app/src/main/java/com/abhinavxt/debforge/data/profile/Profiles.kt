@@ -55,6 +55,31 @@ abstract class ProfileDao {
     @Query("SELECT * FROM profiles ORDER BY position, id")
     abstract suspend fun all(): List<ProfileEntity>
 
+    /** Makes sure the default profile is there. */
+    @Query(
+        "INSERT OR IGNORE INTO profiles (id, name, color, locked, position, createdAt) " +
+            "VALUES (1, '', 0, 0, 0, :now)"
+    )
+    abstract suspend fun ensureDefault(now: Long = System.currentTimeMillis())
+
+    @Query("UPDATE profiles SET name = :name WHERE id = :id")
+    abstract suspend fun rename(id: Long, name: String): Int
+
+    @Query("UPDATE profiles SET color = :color WHERE id = :id")
+    abstract suspend fun recolor(id: Long, color: Int): Int
+
+    @Query("UPDATE profiles SET position = :position WHERE id = :id")
+    protected abstract suspend fun setPosition(id: Long, position: Int)
+
+    /** [ids] in their new order. */
+    @Transaction
+    open suspend fun reorder(ids: List<Long>) {
+        ids.forEachIndexed { position, id -> setPosition(id, position) }
+    }
+
+    @Query("UPDATE profiles SET locked = :locked, pinHash = :pinHash, pinSalt = :pinSalt WHERE id = :id")
+    abstract suspend fun setLock(id: Long, locked: Boolean, pinHash: String?, pinSalt: String?)
+
     @Query("DELETE FROM playback_positions WHERE profileId = :id")
     protected abstract suspend fun deletePositions(id: Long)
 

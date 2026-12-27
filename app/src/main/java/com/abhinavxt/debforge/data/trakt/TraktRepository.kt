@@ -93,6 +93,17 @@ class TraktRepository @Inject constructor(
         ids.clear()
     }
 
+    /**
+     * Signs out a profile that is being removed and then runs [clear], with no sync or token refresh
+     * of it under way: either could write its tokens or watched list back afterwards.
+     */
+    suspend fun signOutForRemoval(profileId: Long, clear: suspend () -> Unit) = syncLock.withLock {
+        refreshLocks.getOrPut(profileId) { Mutex() }.withLock {
+            signOut(profileId)
+            clear()
+        }
+    }
+
     /** Signed in, with a token that's good for a while (refreshed first if it's about to run out). */
     private suspend fun session(profileId: Long): TraktStore.Session? {
         val s = store.session(profileId) ?: return null

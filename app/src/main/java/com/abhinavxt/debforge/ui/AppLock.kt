@@ -50,6 +50,17 @@ object AppLockState {
         }
     }
 
+    private var passedAtMs: Long? = null
+
+    /** The owner just got through the app lock's own prompt. */
+    fun passed() { passedAtMs = android.os.SystemClock.elapsedRealtime() }
+
+    /** App lock is on, still open, and was unlocked less than [withinMs] ago. */
+    fun passedRecently(withinMs: Long): Boolean {
+        val at = passedAtMs ?: return false
+        return enabled == true && isUnlocked() && android.os.SystemClock.elapsedRealtime() - at < withinMs
+    }
+
     /** Also finishes the lock screen if it is up (the setting went off, or the screen lock was removed). */
     fun unlock() {
         unlocked = true

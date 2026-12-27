@@ -66,6 +66,7 @@ class LockActivity : ComponentActivity() {
         if (AppLockState.prompting) return
         signal = authenticateAppLock(this) { ok ->
             if (ok || !appLockAvailable(this)) { // e.g. "no credentials" errors: never leave the user stuck here
+                if (ok) AppLockState.passed()
                 AppLockState.unlock()
                 finish()
             }

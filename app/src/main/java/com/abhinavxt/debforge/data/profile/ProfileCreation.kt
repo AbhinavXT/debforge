@@ -1,5 +1,8 @@
 package com.abhinavxt.debforge.data.profile
 
+import com.abhinavxt.debforge.data.playback.AudioResume
+import com.abhinavxt.debforge.data.prefs.SettingsStore
+import com.abhinavxt.debforge.data.trakt.TraktStore
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -14,16 +17,26 @@ fun interface ProfileKeysCleaner {
     suspend fun clear(profileId: Long)
 }
 
-/** Nothing to forget yet: replace the binding below with the one that clears the `@pN` keys. */
-class NoProfileKeysCleaner @Inject constructor() : ProfileKeysCleaner {
-    override suspend fun clear(profileId: Long) = Unit
+/** The `@pN` keys of every DataStore that has some, and the PIN's wrong-try count. */
+class StoredProfileKeys @Inject constructor(
+    private val trakt: TraktStore,
+    private val audio: AudioResume,
+    private val settings: SettingsStore,
+    private val pins: ProfileLock
+) : ProfileKeysCleaner {
+    override suspend fun clear(profileId: Long) {
+        trakt.clearProfileKeys(profileId)
+        audio.clearProfileKeys(profileId)
+        settings.clearProfileKeys(profileId)
+        pins.forget(profileId)
+    }
 }
 
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class ProfileKeysModule {
     @Binds
-    abstract fun cleaner(impl: NoProfileKeysCleaner): ProfileKeysCleaner
+    abstract fun cleaner(impl: StoredProfileKeys): ProfileKeysCleaner
 }
 
 /** The one way to make a profile. */
