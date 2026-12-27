@@ -29,15 +29,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -63,14 +57,7 @@ fun TmdbTitleSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
-        val first = remember { FocusRequester() }
-        LaunchedEffect(Unit) {
-            if (keys) {
-                androidx.compose.runtime.withFrameNanos { }
-                runCatching { first.requestFocus() }
-            }
-        }
+        val first = firstFocus(true)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp).navigationBarsPadding()) {
             TmdbApi.posterUrl(title.backdropPath, "w780")?.let {
                 AsyncImage(
@@ -95,7 +82,7 @@ fun TmdbTitleSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // Never disabled while busy: a disabled button would drop the D-pad's focus.
-                Button(onClick = { if (!busy) onToggleWanted() }, modifier = Modifier.focusRequester(first)) {
+                Button(onClick = { if (!busy) onToggleWanted() }, modifier = first) {
                     Icon(if (wanted) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(if (wanted) R.string.title_wanted else R.string.titles_want_row))

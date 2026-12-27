@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Movie
@@ -43,8 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -102,15 +102,27 @@ fun TitlesPane(
     val keyboard = LocalSoftwareKeyboardController.current
 
     // D-pad: the first card takes focus once it is there.
-    val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
-    val first = remember { FocusRequester() }
-    val firstList = if (wanted.isEmpty()) state.rows[TmdbList.TRENDING_MOVIES]?.items.orEmpty().map { it.key } else wanted.map { it.key }
-    var focusDone by remember { mutableStateOf(false) }
-    LaunchedEffect(firstList.isEmpty()) {
-        if (keys && !focusDone && firstList.isNotEmpty() && state.query.isEmpty()) {
-            androidx.compose.runtime.withFrameNanos { }
-            focusDone = runCatching { first.requestFocus() }.isSuccess
+    val hasCards = wanted.isNotEmpty() || state.rows[TmdbList.TRENDING_MOVIES]?.items.orEmpty().isNotEmpty()
+    // A Want to watch card taken off the list from its own sheet leaves focus nowhere: the first card takes it.
+    var openedWanted by remember { mutableStateOf<String?>(null) }
+    var lost by remember { mutableStateOf(0) }
+    LaunchedEffect(selected == null) {
+        val key = openedWanted
+        if (selected == null && key != null) {
+            if (wanted.none { it.key == key }) lost++
+            openedWanted = null
         }
+    }
+    val first = firstFocus(hasCards && state.query.isEmpty(), lost)
+
+    // The Want to watch row arrives above what is on screen: a list still at its top shows it. Not while a
+    // card holds D-pad focus, which scrolling would carry off screen.
+    val scroll = rememberLazyListState()
+    val touch = LocalInputModeManager.current.inputMode == InputMode.Touch
+    var listFocused by remember { mutableStateOf(false) }
+    LaunchedEffect(wanted.isEmpty()) {
+        androidx.compose.runtime.withFrameNanos { }
+        if ((touch || !listFocused) && scroll.firstVisibleItemIndex <= 1 && scroll.firstVisibleItemScrollOffset == 0) scroll.scrollToItem(0)
     }
 
     BackHandler(state.query.isNotEmpty()) { viewModel.onQuery("") }
@@ -129,7 +141,7 @@ fun TitlesPane(
             Results(state.results, state.query, viewModel, onSetUpKey = { keySetup = true })
             return@Column
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        LazyColumn(Modifier.fillMaxSize().onFocusChanged { listFocused = it.hasFocus }, state = scroll, contentPadding = PaddingValues(bottom = 16.dp)) {
             if (!hasKey) item(key = "nokey") { KeyCard(onSetUp = { keySetup = true }) }
             if (wanted.isNotEmpty()) item(key = "wanted") {
                 RowHeader(stringResource(R.string.titles_want_row)) {
@@ -138,7 +150,7 @@ fun TitlesPane(
                 LazyRow(contentPadding = PaddingValues(horizontal = 12.dp)) {
                     itemsIndexed(wanted, key = { _, w -> w.key }) { i, w ->
                         val title = w.asTitle()
-                        TitleCard(title, { viewModel.open(title) }, if (i == 0) Modifier.focusRequester(first) else Modifier)
+                        TitleCard(title, { openedWanted = w.key; viewModel.open(title) }, if (i == 0) first else Modifier)
                     }
                 }
             }
@@ -155,7 +167,7 @@ fun TitlesPane(
                             itemsIndexed(row.items, key = { _, t -> t.key }) { i, title ->
                                 LaunchedEffect(i, row.items.size) { viewModel.onShown(list, i) }
                                 val holdsFirst = i == 0 && wanted.isEmpty() && list == TmdbList.TRENDING_MOVIES
-                                TitleCard(title, { viewModel.open(title) }, if (holdsFirst) Modifier.focusRequester(first) else Modifier)
+                                TitleCard(title, { viewModel.open(title) }, if (holdsFirst) first else Modifier)
                             }
                             if (row.loading) item(key = "loading") { Loading(Modifier.width(CardWidth).height(CardWidth * 3 / 2)) }
                         }

@@ -25,15 +25,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,28 +55,20 @@ fun WatchlistScreen(
     viewModel: WatchlistViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
-    val first = remember { FocusRequester() }
     val shown = state.shown
     // D-pad: the first row holds focus on open, and after the focused row is removed.
-    LaunchedEffect(shown.firstOrNull()?.id) {
-        if (keys && shown.isNotEmpty()) {
-            androidx.compose.runtime.withFrameNanos { }
-            runCatching { first.requestFocus() }
-        }
-    }
+    val first = firstFocus(shown.isNotEmpty(), shown.firstOrNull()?.id)
 
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.watchlist_title))
         val rows = state.rows ?: return@Column
         if (rows.isEmpty()) {
-            val button = remember { FocusRequester() }
-            LaunchedEffect(Unit) { if (keys) runCatching { button.requestFocus() } }
+            val button = firstFocus(true)
             MessageState(
                 icon = Icons.Rounded.Bookmarks,
                 title = stringResource(R.string.watchlist_empty_title),
                 body = stringResource(R.string.watchlist_empty_body),
-                action = { Button(onClick = onBrowse, modifier = Modifier.focusRequester(button)) { Text(stringResource(R.string.watchlist_browse)) } }
+                action = { Button(onClick = onBrowse, modifier = button) { Text(stringResource(R.string.watchlist_browse)) } }
             )
             return@Column
         }
@@ -106,7 +92,7 @@ fun WatchlistScreen(
                     row = row,
                     line = watchLine(row, state.hasSources, LocalDate.now()),
                     serviceName = viewModel.serviceName(row.addedTo),
-                    firstButton = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                    firstButton = if (i == 0) first else Modifier,
                     onSearch = { onSearch(row.title, row.kind.searchKind) },
                     onAdd = onAdd,
                     onRemove = { viewModel.remove(row.id) }
