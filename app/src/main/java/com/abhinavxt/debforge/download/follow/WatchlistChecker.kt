@@ -113,14 +113,15 @@ class WatchlistChecker @Inject constructor(
         // Profiles wanting the same title share one search.
         val titles = dao.due(now, MAX_ROWS).groupBy { it.kind to it.tmdbId }.values.take(MAX_SEARCHES)
         val cachedOn = mutableMapOf<String, ProviderId>()
+        var answered = false
+        val failed = mutableListOf<WatchlistEntity>()
         for ((i, rows) in titles.withIndex()) {
             if (i > 0) delay(pauseMs)
-            // One title that keeps failing must not stand in the way of the others: its time is
-            // recorded too, and due() makes a row with an error wait twice as long.
-            if (!isolated { checkTitle(rows, sources, settings, now, cachedOn) }) {
-                rows.forEach { dao.setChecked(it.id, now, env.checkFailedMessage()) }
-            }
+            if (isolated { checkTitle(rows, sources, settings, now, cachedOn) }) answered = true else failed += rows
         }
+        // A title that failed while others were answered waits twice as long (due()). When nothing
+        // was answered it is the sources or the network, so the usual wait applies.
+        failed.forEach { dao.setChecked(it.id, now, if (answered) env.checkFailedMessage() else it.lastError) }
         announce(settings, cachedOn)
     }
 
@@ -212,6 +213,10 @@ class WatchlistChecker @Inject constructor(
             return@withLock
         }
         val magnet = first.foundMagnet ?: return@withLock
+        // An error here means an earlier try failed or was cut off, perhaps after the service got it.
+        // Never send it a second time by itself: the notice offers Add instead.
+        if (waiting.any { it.lastError != null }) return@withLock
+        waiting.forEach { dao.setChecked(it.id, it.lastCheckedAt, env.addTimeoutMessage()) }
         when (val result = env.add(target, magnet)) {
             is DataResult.Success -> withContext(NonCancellable) { waiting.forEach { dao.setAdded(it.id, target.name) } }
             is DataResult.Error -> waiting.forEach { dao.setChecked(it.id, it.lastCheckedAt, result.message) }

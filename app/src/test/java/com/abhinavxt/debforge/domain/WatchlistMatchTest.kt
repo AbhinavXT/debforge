@@ -69,6 +69,28 @@ class WatchlistMatchTest {
     }
 
     @Test
+    fun editionTagsBeforeTheYear() {
+        val oppenheimer = Wanted(MediaKind.MOVIE, "Oppenheimer", year = 2023)
+        listOf(
+            "IMAX", "Extended", "Extended.Cut", "Unrated", "PROPER", "REPACK", "Remastered", "Directors.Cut",
+            "Director's.Cut", "Theatrical", "Theatrical.Cut", "WEB", "WEB-DL", "WEBRip", "IMAX.REPACK", "(Extended)"
+        ).forEach { assertTrue(it, matches(oppenheimer, "Oppenheimer.$it.2023.2160p")) }
+        assertTrue(matches(Wanted(MediaKind.MOVIE, "Aliens", year = 1986), "Aliens.Extended.1986.1080p"))
+        assertTrue(matches(dune, "Dune.Part.Two.IMAX.2024.1080p"))
+        assertFalse(matches(Wanted(MediaKind.MOVIE, "Madame", year = 2024), "Madame.Web.2024.1080p"))
+        assertTrue(matches(Wanted(MediaKind.MOVIE, "Madame Web", year = 2024), "Madame.Web.IMAX.2024.1080p"))
+    }
+
+    @Test
+    fun packsWithExtras() {
+        assertTrue(matches(bear, "The.Bear.Complete+Extras.1080p"))
+        assertTrue(matches(bear, "The Bear S01 1080p (BluRay + Extras)"))
+        assertTrue(matches(bear, "The.Bear.S01.Complete.+.Extras.1080p"))
+        assertFalse(matches(bear, "The.Bear.S01.Extras.1080p"))
+        assertFalse(matches(bear, "The.Bear.Complete.Extras.Only.1080p"))
+    }
+
+    @Test
     fun samplesAndSizes() {
         assertFalse(matches(dune, "Dune.Part.Two.2024.1080p.Sample"))
         assertFalse(matches(dune, "Dune.Part.Two.2024.1080p", size = 200L * 1024 * 1024))

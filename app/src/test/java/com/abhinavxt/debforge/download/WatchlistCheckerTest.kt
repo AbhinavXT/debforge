@@ -193,7 +193,7 @@ class WatchlistCheckerTest {
     }
 
     @Test
-    fun aRunStoppedWhileAddingAddsAndTellsOnTheNextRun() = runBlocking {
+    fun aRunStoppedWhileAddingTellsOnTheNextRunWithoutAddingAgain() = runBlocking {
         env.autoAdd = true
         env.addDelayMs = 60_000
         val id = dune()
@@ -202,8 +202,9 @@ class WatchlistCheckerTest {
         assertTrue(env.notices.isEmpty())
         env.addDelayMs = 0
         checker.check()
-        assertEquals(WatchState.ADDED, dao.get(id)!!.state)
-        assertEquals("TorBox", env.notices.single().addedTo)
+        assertTrue(env.added.isEmpty())
+        assertEquals(WatchState.FOUND, dao.get(id)!!.state)
+        assertEquals("timeout", env.notices.single().error)
     }
 
     @Test
@@ -253,14 +254,15 @@ class WatchlistCheckerTest {
     }
 
     @Test
-    fun whenNoSourceAnswersTheRowsWaitLonger() = runBlocking {
+    fun whenNoSourceAnswersTheUsualWaitApplies() = runBlocking {
         val id = dune(1)
         env.results = emptyList()
         env.failures = listOf("down")
         val now = System.currentTimeMillis()
         checker.check(now)
-        assertEquals("failed", dao.get(id)!!.lastError)
+        assertNull(dao.get(id)!!.lastError)
         assertEquals(now, dao.get(id)!!.lastCheckedAt)
+        assertEquals(1, dao.due(now + 25 * 3_600_000L, 10).size)
     }
 
     @Test
