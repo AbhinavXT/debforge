@@ -11,7 +11,11 @@ import com.abhinavxt.debforge.di.ConnectionsModule
 import com.abhinavxt.debforge.domain.ReleaseNameParser
 import com.abhinavxt.debforge.player.TraktScrobbler
 import com.squareup.moshi.Moshi
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -151,6 +155,62 @@ class TraktProfilesTest {
         assertNull(store.session(2))
         assertEquals(listOf("late"), revoked)
         assertEquals(TraktRepository.Poll.GONE, repo.poll(2, code))
+    }
+
+    private val code = com.abhinavxt.debforge.data.provider.DeviceCode("u", "v", null, 5, Long.MAX_VALUE, "h")
+
+    private val noCalls = java.lang.reflect.Proxy.newProxyInstance(
+        TraktApi::class.java.classLoader, arrayOf(TraktApi::class.java)
+    ) { _, m, _ -> error(m.name) } as TraktApi
+
+    private val lateToken = TraktToken(accessToken = "late", refreshToken = "r", expiresIn = 100_000, createdAt = 1)
+
+    @Test
+    fun closingTheSignInScreenDoesNotCutOffTheLateTokensRevoke() = runBlocking {
+        lateinit var repo: TraktRepository
+        val revoking = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        val revoked = mutableListOf<String>()
+        repo = TraktRepository(object : TraktApi by noCalls {
+            override suspend fun deviceToken(body: TraktDeviceTokenRequest): retrofit2.Response<TraktToken> {
+                repo.signOutForRemoval(2) { true }
+                return retrofit2.Response.success(lateToken)
+            }
+
+            override suspend fun revoke(body: TraktRevokeRequest): retrofit2.Response<Unit> {
+                revoking.complete(Unit)
+                answer.await()
+                revoked += body.token
+                return retrofit2.Response.success(Unit)
+            }
+        }, store)
+
+        val poll = launch { repo.poll(2, code) }
+        revoking.await()
+        poll.cancel()
+        yield()
+        answer.complete(Unit)
+        poll.join()
+
+        assertEquals(listOf("late"), revoked)
+        assertNull(store.session(2))
+    }
+
+    @Test
+    fun aProfileDeletedWhileItsNameIsFetchedIsNotWrittenBack() = runBlocking {
+        lateinit var repo: TraktRepository
+        repo = TraktRepository(object : TraktApi by noCalls {
+            override suspend fun deviceToken(body: TraktDeviceTokenRequest) = retrofit2.Response.success(lateToken)
+
+            override suspend fun userSettings(profile: TraktProfile): TraktUserSettings {
+                repo.signOutForRemoval(2) { store.signOut(2); true }
+                return TraktUserSettings(TraktUser(username = "u", name = null))
+            }
+        }, store)
+
+        assertEquals(TraktRepository.Poll.GONE, repo.poll(2, code))
+        assertNull(store.session(2))
+        assertEquals(false, context.traktDataStore.data.first().asMap().keys.any { it.name.endsWith("@p2") })
     }
 
     private fun scrobbles() = sent.filter { it.url.encodedPath.startsWith("/scrobble/") }

@@ -376,4 +376,22 @@ class PlaybackProfileGuardTest {
         waitFor { runBlocking { history.get(2, "guest") } != null }
         runBlocking { assertTrue(history.get(2, "guest")!!.positionMs >= 20_000) }
     }
+
+    @Test fun aProfilePassedWhileTheQueueWasLookedUpOwnsIt() {
+        runBlocking { profiles.setLock(2, true, "h", "s") }
+        active.set(2)
+        audio.state // the player and its watch on the locks exist before the pass
+        repository.unlocked(2)
+        repeat(10) { idle(); Thread.sleep(20) }
+
+        // What a start gets when its owner was read before the pass: nobody (-1).
+        val start = AudioPlayer::class.java.getDeclaredMethod(
+            "start", List::class.java, Int::class.javaPrimitiveType, Long::class.javaPrimitiveType, Long::class.javaPrimitiveType
+        ).apply { isAccessible = true }
+        start.invoke(audio, listOf(AudioTrack("raced", wav("raced.wav", 60), "Raced", null, null)), 0, 0L, -1L)
+        waitFor { audio.state.value.run { isPlaying && durationMs > 0 } }
+        audio.seekTo(20_000)
+        // Still playing: the history is written every few seconds, but never for nobody.
+        waitFor { runBlocking { history.get(2, "raced") } != null }
+    }
 }
