@@ -241,6 +241,9 @@ class MainActivity : ComponentActivity() {
                 com.abhinavxt.debforge.ui.home.NowPlayingRequest.openSettings.value = true
             }
             AppActions.SEARCH -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) com.abhinavxt.debforge.ui.home.NowPlayingRequest.openSearch.value = true
+            AppActions.PLAY_SAVED -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+                com.abhinavxt.debforge.ui.home.NowPlayingRequest.playSaved.value = intent.getStringExtra(AppActions.EXTRA_ITEM_ID)
+            }
             // A launcher tap, so the app is in front and may start playback: resume the saved queue and show it.
             AppActions.CONTINUE_LISTENING -> if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) lifecycleScope.launch {
                 audioPlayer.restore()

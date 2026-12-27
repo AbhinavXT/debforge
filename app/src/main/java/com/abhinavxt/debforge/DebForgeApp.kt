@@ -16,6 +16,7 @@ class DebForgeApp : Application() {
     @Inject lateinit var tokenStore: TokenStore
     @Inject lateinit var settingsStore: com.abhinavxt.debforge.data.prefs.SettingsStore
     @Inject lateinit var widgetSync: com.abhinavxt.debforge.widget.WidgetSync
+    @Inject lateinit var continueWidgetSync: com.abhinavxt.debforge.widget.ContinueWidgetSync
     @Inject lateinit var playerWidgetSync: com.abhinavxt.debforge.widget.PlayerWidgetSync
     @Inject lateinit var followStore: com.abhinavxt.debforge.data.follow.FollowStore
     @Inject lateinit var syncFolder: com.abhinavxt.debforge.data.backup.SyncFolder
@@ -39,6 +40,8 @@ class DebForgeApp : Application() {
         widgetSync.start(appScope)
         // Player widget: restores the saved queue for it and follows the player.
         playerWidgetSync.start(appScope)
+        // Continue watching widget follows the saved positions.
+        continueWidgetSync.start(appScope)
         com.abhinavxt.debforge.download.ExpiryJobService.schedule(this)
         // Follows restored from a backup (or after "clear data" of the job
         // store): make sure the episode check is scheduled exactly when needed.

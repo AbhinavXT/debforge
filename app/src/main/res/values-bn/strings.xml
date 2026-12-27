@@ -1633,4 +1633,7 @@
         <item quantity="one">বর্তমান %dটি ভিডিওও ডাউনলোড করবেন?</item>
         <item quantity="other">বর্তমান %dটি ভিডিওও ডাউনলোড করবেন?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge দেখা চালিয়ে যান</string>
+    <string name="widget_continue_description">যা শেষ করেননি তার পোস্টার; আবার চালাতে ট্যাপ করুন</string>
+    <string name="widget_continue_empty">আবার চালানোর মতো কিছু নেই</string>
 </resources>

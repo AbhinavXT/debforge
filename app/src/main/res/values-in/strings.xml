@@ -1562,4 +1562,7 @@
     <plurals name="yt_observe_also_title">
         <item quantity="other">Unduh juga %d video saat ini?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge lanjutkan menonton</string>
+    <string name="widget_continue_description">Poster tontonan yang belum selesai; ketuk untuk melanjutkan</string>
+    <string name="widget_continue_empty">Tidak ada yang bisa dilanjutkan</string>
 </resources>

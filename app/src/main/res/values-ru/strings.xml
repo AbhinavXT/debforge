@@ -1777,4 +1777,7 @@
         <item quantity="many">Скачать также текущие видео (%d)?</item>
         <item quantity="other">Скачать также текущие видео (%d)?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge: продолжить просмотр</string>
+    <string name="widget_continue_description">Постеры недосмотренного; нажмите, чтобы продолжить</string>
+    <string name="widget_continue_empty">Нечего продолжать</string>
 </resources>

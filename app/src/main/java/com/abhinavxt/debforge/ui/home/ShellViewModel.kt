@@ -41,6 +41,9 @@ object NowPlayingRequest {
 
     /** Open Settings (at [com.abhinavxt.debforge.ui.settings.SettingsTarget]). */
     val openSettings = MutableStateFlow(false)
+
+    /** A Continue watching widget tap (item id): Home plays it and clears it. */
+    val playSaved = MutableStateFlow<String?>(null)
 }
 
 /** The outcome of "Watch video" in the audio player. */

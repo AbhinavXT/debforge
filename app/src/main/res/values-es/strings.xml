@@ -1705,4 +1705,7 @@
         <item quantity="many">¿Descargar también los %d videos actuales?</item>
         <item quantity="other">¿Descargar también los %d videos actuales?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge: seguir viendo</string>
+    <string name="widget_continue_description">Pósteres de lo que no has terminado; toca para reanudar</string>
+    <string name="widget_continue_empty">Nada que reanudar</string>
 </resources>

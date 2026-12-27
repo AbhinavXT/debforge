@@ -1633,4 +1633,7 @@
         <item quantity="one">Mevcut %d video da indirilsin mi?</item>
         <item quantity="other">Mevcut %d video da indirilsin mi?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge izlemeye devam et</string>
+    <string name="widget_continue_description">Bitirmediklerinizin posterleri; devam etmek için dokunun</string>
+    <string name="widget_continue_empty">Devam edilecek bir şey yok</string>
 </resources>

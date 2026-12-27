@@ -1633,4 +1633,7 @@
         <item quantity="one">Auch das aktuelle Video (%d) laden?</item>
         <item quantity="other">Auch die aktuellen %d Videos laden?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge weiterschauen</string>
+    <string name="widget_continue_description">Poster der noch nicht beendeten Videos; zum Fortsetzen antippen</string>
+    <string name="widget_continue_empty">Nichts zum Fortsetzen</string>
 </resources>

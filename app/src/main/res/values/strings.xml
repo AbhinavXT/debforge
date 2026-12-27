@@ -1635,4 +1635,7 @@
         <item quantity="one">Also download the current %d video?</item>
         <item quantity="other">Also download the current %d videos?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge continue watching</string>
+    <string name="widget_continue_description">Posters of what you haven\'t finished; tap to resume</string>
+    <string name="widget_continue_empty">Nothing to resume</string>
 </resources>

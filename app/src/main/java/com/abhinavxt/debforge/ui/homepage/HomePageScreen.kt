@@ -164,6 +164,15 @@ fun HomePageScreen(
             else if (!context.playExternally(req)) snackbar.showSnackbar(msgNoPlayer)
         }
     }
+    // After the collector above, so the request it produces has someone to take it.
+    LaunchedEffect(Unit) {
+        com.abhinavxt.debforge.ui.home.NowPlayingRequest.playSaved.collect { id ->
+            if (id != null) {
+                com.abhinavxt.debforge.ui.home.NowPlayingRequest.playSaved.value = null
+                browse.playSavedById(id)
+            }
+        }
+    }
     LaunchedEffect(Unit) { browse.events.collect { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(it) } }
     LaunchedEffect(Unit) {
         history.events.collect { ev ->

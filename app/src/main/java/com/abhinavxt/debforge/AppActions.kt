@@ -24,6 +24,10 @@ object AppActions {
     /** The storage-limit notification: Settings > Downloads, where the limit and auto-delete are. */
     const val FREE_SPACE = "com.abhinavxt.debforge.action.FREE_SPACE"
 
+    /** A poster of the Continue watching widget: resume the video [EXTRA_ITEM_ID]. */
+    const val PLAY_SAVED = "com.abhinavxt.debforge.action.PLAY_SAVED"
+    const val EXTRA_ITEM_ID = "com.abhinavxt.debforge.extra.ITEM_ID"
+
     fun intent(context: Context, action: String? = null): Intent =
         Intent(context, MainActivity::class.java)
             .setAction(action ?: Intent.ACTION_MAIN)
@@ -35,6 +39,15 @@ object AppActions {
             context,
             when (action) { ADD -> 1; RESUME_ALL -> 2; RESUME_IDS -> 3; CONTINUE_LISTENING -> 4; SEARCH -> 5; FREE_SPACE -> 6; else -> 0 },
             intent(context, action),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+    /** [slot] is the poster's place in the widget: each place keeps its own PendingIntent. */
+    fun playSaved(context: Context, itemId: String, slot: Int): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            100 + slot,
+            intent(context, PLAY_SAVED).putExtra(EXTRA_ITEM_ID, itemId),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 }

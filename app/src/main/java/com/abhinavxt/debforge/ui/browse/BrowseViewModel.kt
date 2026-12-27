@@ -830,6 +830,11 @@ class BrowseViewModel @Inject constructor(
             .map { com.abhinavxt.debforge.domain.Upcoming.sort(it) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** [playSaved] for a Continue watching widget tap; nothing if the position was removed meanwhile. */
+    fun playSavedById(itemId: String) {
+        viewModelScope.launch { playbackPositions.get(itemId)?.let(::playSaved) }
+    }
+
     /**
      * Plays a "Continue watching" entry: gets a fresh link (the old one has
      * likely expired) from the service it came from, even if that isn't the

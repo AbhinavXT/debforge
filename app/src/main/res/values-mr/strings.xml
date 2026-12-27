@@ -1633,4 +1633,7 @@
         <item quantity="one">सध्याचा %d व्हिडिओही डाउनलोड करायचा?</item>
         <item quantity="other">सध्याचे %d व्हिडिओही डाउनलोड करायचे?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge पाहणे सुरू ठेवा</string>
+    <string name="widget_continue_description">पूर्ण न पाहिलेल्या गोष्टींची पोस्टर्स; पुन्हा सुरू करण्यासाठी टॅप करा</string>
+    <string name="widget_continue_empty">पुन्हा सुरू करण्यासारखे काही नाही</string>
 </resources>

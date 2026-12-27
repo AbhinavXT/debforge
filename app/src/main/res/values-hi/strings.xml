@@ -1633,4 +1633,7 @@
         <item quantity="one">मौजूदा %d वीडियो भी डाउनलोड करें?</item>
         <item quantity="other">मौजूदा %d वीडियो भी डाउनलोड करें?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge देखना जारी रखें</string>
+    <string name="widget_continue_description">जो पूरा नहीं देखा उसके पोस्टर; फिर से चलाने के लिए टैप करें</string>
+    <string name="widget_continue_empty">फिर से चलाने को कुछ नहीं</string>
 </resources>

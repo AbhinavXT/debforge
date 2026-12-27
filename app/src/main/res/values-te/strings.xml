@@ -1633,4 +1633,7 @@
         <item quantity="one">ప్రస్తుత %d వీడియోను కూడా డౌన్‌లోడ్ చేయాలా?</item>
         <item quantity="other">ప్రస్తుత %d వీడియోలను కూడా డౌన్‌లోడ్ చేయాలా?</item>
     </plurals>
+    <string name="widget_continue_label">DebForge చూడటం కొనసాగించండి</string>
+    <string name="widget_continue_description">పూర్తి చేయని వాటి పోస్టర్లు; కొనసాగించడానికి నొక్కండి</string>
+    <string name="widget_continue_empty">కొనసాగించడానికి ఏమీ లేదు</string>
 </resources>

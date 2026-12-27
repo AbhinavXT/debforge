@@ -369,6 +369,15 @@ private fun HomeShell(signedIn: Boolean, prefs: NavPrefs) {
         }
     }
 
+    // Home does the playing (it takes the Library's play requests), so go there first.
+    val playSavedRequested by NowPlayingRequest.playSaved.collectAsStateWithLifecycle()
+    LaunchedEffect(playSavedRequested) {
+        if (playSavedRequested != null) {
+            nowPlaying = false
+            go(HomeTab.Home)
+        }
+    }
+
     // A YouTube link shared into the app (cold start or already open).
     val pendingYouTube by shell.pending.youtube.collectAsStateWithLifecycle()
     LaunchedEffect(pendingYouTube) {
