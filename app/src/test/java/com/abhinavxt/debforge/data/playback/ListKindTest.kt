@@ -57,6 +57,18 @@ class ListKindTest {
         assertEquals(ListKind.VIDEO, s.typedPlaylists().first { it.id == "n" }.kind)
     }
 
+    @Test fun moveByPickSeesTheCurrentTokens() {
+        val s = base.add("v", listOf("x", "y", "z"))
+        fun toEnd(token: String, target: String): (List<String>) -> Pair<Int, Int>? = { t ->
+            (t.indexOf(token) to t.indexOf(target)).takeIf { it.first >= 0 && it.second >= 0 }
+        }
+        assertEquals(listOf("y", "z", "x"), s.move("v", toEnd("x", "z")).list("v").trackIds)
+        // An entry removed before the move shifts the others; they are still found by token.
+        assertEquals(listOf("z", "y"), s.remove("v", "x").move("v", toEnd("z", "y")).list("v").trackIds)
+        assertEquals(s.remove("v", "x"), s.remove("v", "x").move("v", toEnd("x", "z")))
+        assertEquals(s, s.move("nope", toEnd("x", "z")))
+    }
+
     @Test fun moveReorders() {
         val s = base.add("v", listOf("1", "2", "3"))
         assertEquals(listOf("2", "3", "1"), s.move("v", 0, 2).list("v").trackIds)

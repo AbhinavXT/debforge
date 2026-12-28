@@ -85,6 +85,10 @@ class MediaViewModelTest {
     private val dir by lazy { File(android.os.Environment.getExternalStorageDirectory(), "media-vm").apply { mkdirs() } }
 
     @Before fun setUp() {
+        // FileProvider remembers its roots for the whole process, and every test here has its own storage: an
+        // earlier class would leave it unable to hand any of this one's files to the player.
+        val cache = androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }
+        (cache.get(null) as MutableMap<*, *>).clear()
         hilt.inject()
         onMain {
             settings.setMediaSortAudio(SortOrder.DATE_DESC)
@@ -244,10 +248,7 @@ class MediaViewModelTest {
         until { playlist(id).trackIds == listOf("gone", "b", "c", "a") }
     }
 
-    /**
-     * Runs the real [VideoPlaylist]: what it was started with shows in the queue it sets and the request opened.
-     * One test for both: FileProvider remembers the first test's storage directory for the whole run.
-     */
+    /** Runs the real [VideoPlaylist]: what it was started with shows in the queue it sets and the request opened. */
     @Test fun playingAVideoListQueuesItFromTheTappedRowInOrderOrShuffled() {
         add("a", "a.mp4", 1); add("b", "b.mp4", 2); add("c", "c.mp4", 3)
         val id = onMain {

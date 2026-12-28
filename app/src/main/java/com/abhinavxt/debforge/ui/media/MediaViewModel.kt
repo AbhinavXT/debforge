@@ -458,8 +458,6 @@ class MediaViewModel @Inject constructor(
         }
     }
 
-    private val moveLock = Mutex()
-
     /**
      * Moves the row at [from] to where the row at [to] is. Both index [rows], the rows on screen; entries hidden
      * there (file missing, or filtered by a search) keep their place relative to the rest.
@@ -467,13 +465,7 @@ class MediaViewModel @Inject constructor(
     fun moveInPlaylist(listId: String, rows: List<PlaylistRow>, from: Int, to: Int) {
         val moving = rows.getOrNull(from)?.token ?: return
         val target = rows.getOrNull(to)?.token ?: return
-        viewModelScope.launch {
-            moveLock.withLock {
-                val tokens = audioLists.snapshot().playlists.firstOrNull { it.id == listId }?.trackIds ?: return@withLock
-                val (i, j) = moveIndices(tokens, moving, target) ?: return@withLock
-                audioLists.move(listId, i, j)
-            }
-        }
+        viewModelScope.launch { audioLists.move(listId) { moveIndices(it, moving, target) } }
     }
     fun removeFromPlaylist(listId: String, id: String) { viewModelScope.launch { audioLists.remove(listId, id) } }
 

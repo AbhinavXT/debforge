@@ -127,6 +127,12 @@ internal fun AudioListsState.move(listId: String, from: Int, to: Int) = mapList(
     else l.copy(trackIds = l.trackIds.toMutableList().apply { add(to, removeAt(from)) })
 }
 
+/** [move] with the indices [pick] finds in the list's current [Playlist.trackIds]; null, or no such list, changes nothing. */
+internal fun AudioListsState.move(listId: String, pick: (List<String>) -> Pair<Int, Int>?): AudioListsState {
+    val (from, to) = playlists.firstOrNull { it.id == listId }?.let { pick(it.trackIds) } ?: return this
+    return move(listId, from, to)
+}
+
 internal fun AudioListsState.remove(listId: String, id: String) =
     mapList(listId) { it.copy(trackIds = it.trackIds - id) }.pruneMeta()
 
@@ -243,6 +249,9 @@ class AudioLists @Inject constructor(@ApplicationContext private val context: Co
     suspend fun add(listId: String, ids: Collection<String>) = update { it.add(listId, ids) }
     suspend fun remove(listId: String, id: String) = update { it.remove(listId, id) }
     suspend fun move(listId: String, from: Int, to: Int) = update { it.move(listId, from, to) }
+
+    /** [pick] sees the tokens inside the write itself, so a removal or prune cannot shift them in between. */
+    suspend fun move(listId: String, pick: (List<String>) -> Pair<Int, Int>?) = update { it.move(listId, pick) }
 
     /** Adds a YouTube item with its metadata; a duplicate token is not added twice, and at [MAX_YOUTUBE_ITEMS] adds are refused. */
     suspend fun addYouTube(listId: String, videoId: String, mode: YouTubeMode, meta: YouTubeMeta): YouTubeAddResult {
