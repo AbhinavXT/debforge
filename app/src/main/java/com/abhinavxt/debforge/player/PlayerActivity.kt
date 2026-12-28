@@ -318,8 +318,9 @@ class PlayerActivity : ComponentActivity() {
         // Media keys (remote, headset, keyboard): next / previous episode.
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
             when (event.keyCode) {
-                android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> if (session.hasNext) { session.playNext(); return true }
-                android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (session.hasPrevious) { session.playPrevious(); return true }
+                // A held key repeats: only the first press moves, so holding Next can't skip several items.
+                android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> if (session.hasNext) { if (event.repeatCount == 0) session.playNext(); return true }
+                android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> if (session.hasPrevious) { if (event.repeatCount == 0) session.playPrevious(); return true }
                 android.view.KeyEvent.KEYCODE_INFO -> { session.setStats(!controls.stats); return true }
                 android.view.KeyEvent.KEYCODE_MENU -> if (isTv && showTvOptions()) return true
             }
