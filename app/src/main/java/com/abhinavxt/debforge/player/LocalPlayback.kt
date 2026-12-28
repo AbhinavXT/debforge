@@ -37,13 +37,17 @@ class LocalPlayback @Inject constructor(
     private val subtitleResolver: SubtitleResolver,
     private val upNext: UpNext
 ) {
-    /** A play request for [itemId]'s downloaded copy, or null if there is none (or the file is gone). */
-    suspend fun requestFor(itemId: String): PlayRequest? {
+    /**
+     * A play request for [itemId]'s downloaded copy, or null if there is none (or the file is gone). With [setUpNext]
+     * (the default) the show's other episodes become its [UpNext] queue; a video playlist's queue looks items up
+     * without it, so a lookup ahead of time never replaces the queue that is playing.
+     */
+    suspend fun requestFor(itemId: String, setUpNext: Boolean = true): PlayRequest? {
         val entity = downloadDao.getById(itemId)?.takeIf { it.state == DownloadState.COMPLETED } ?: return null
-        return requestFor(entity)
+        return requestFor(entity, setUpNext)
     }
 
-    suspend fun requestFor(entity: DownloadEntity): PlayRequest? = withContext(Dispatchers.IO) {
+    suspend fun requestFor(entity: DownloadEntity, setUpNext: Boolean = true): PlayRequest? = withContext(Dispatchers.IO) {
         val path = entity.finalFilePath ?: return@withContext null
         if (!LocalFiles.exists(path)) return@withContext null
         val uri = LocalFiles.uriFor(context, path) ?: return@withContext null
@@ -79,7 +83,7 @@ class LocalPlayback @Inject constructor(
             showKey = c.info.groupKey.takeIf { c.info.kind == MediaKind.SHOW },
             subtitles = Subtitles.forVideo(c.item, pool, anyProvider = true, folderFileNames = folderFiles)
         )
-        upNext.set(
+        if (setUpNext) upNext.set(
             video.id,
             UpNext.Queue(
                 current = queued(NextEpisode.Candidate(video, info)),

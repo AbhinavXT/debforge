@@ -46,16 +46,20 @@ class VideoPlaylist @Inject constructor(
      */
     suspend fun start(items: List<QueueSource>, startIndex: Int, shuffle: Boolean): Started? {
         val built = buildPlaylist(items, startIndex, shuffle, Random.Default) { resolve(it) } ?: return null
-        upNext.set(built.key, built.queue) // after resolving: a download's own lookup sets its episodes first
+        upNext.set(built.key, built.queue)
         return built.started
     }
 
-    /** [source] as something to play now, a download preferred over a stream; null when it can't be played. */
+    /**
+     * [source] as something to play now, a download preferred over a stream; null when it can't be played. Free of
+     * side effects (no [UpNext] queue set, the subtitle carried over from audio left in place), so it is safe for
+     * lookups ahead of time and for switches that may be called off.
+     */
     suspend fun resolve(source: LazySource): ResolvedItem? = resolveLazy(
         source,
-        local = { localPlayback.requestFor(it) },
-        localVideo = { handoff.localVideoRequest(it) },
-        stream = { handoff.youTubeVideo(it) }
+        local = { localPlayback.requestFor(it, setUpNext = false) },
+        localVideo = { handoff.localVideoRequest(it, setUpNext = false) },
+        stream = { handoff.youTubeVideo(it, useCarried = false) }
     )
 
     companion object {

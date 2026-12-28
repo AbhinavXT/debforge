@@ -51,7 +51,12 @@ class VideoHandoff @Inject constructor(
     /** The subtitle on in the video of [videoId] when it went to audio (null: none), for "Watch video" to bring back. */
     @Synchronized fun carrySubtitle(videoId: String, choice: SubtitleChoice?) { carried = choice?.let { videoId to it } }
 
-    @Synchronized private fun takeCarried(videoId: String): SubtitleChoice? = carried?.takeIf { it.first == videoId }?.second.also { carried = null }
+    /**
+     * The subtitle carried over for [videoId]. [use]: it is used up (and one carried for another video dropped);
+     * without, it is only read, so a queue's lookups ahead of time leave it for the "Watch video" it was meant for.
+     */
+    @Synchronized internal fun carriedSubtitle(videoId: String, use: Boolean): SubtitleChoice? =
+        carried?.takeIf { it.first == videoId }?.second.also { if (use) carried = null }
 
     /**
      * The audio track for the video being watched: a local download by [itemId] (its download id), or a streamed YouTube
@@ -93,27 +98,34 @@ class VideoHandoff @Inject constructor(
         return youTubeVideoRequest(yt.videoId)?.let { WatchResult.Ready(it) } ?: WatchResult.StreamFailed
     }
 
-    /** A completed local video download of the YouTube video [videoId] whose file is still there (M16: local first); null when none. */
-    suspend fun localVideoRequest(videoId: String): PlayRequest? {
+    /**
+     * A completed local video download of the YouTube video [videoId] whose file is still there (M16: local first); null when none.
+     * [setUpNext]: as in [LocalPlayback.requestFor].
+     */
+    suspend fun localVideoRequest(videoId: String, setUpNext: Boolean = true): PlayRequest? {
         val rows = withContext(Dispatchers.IO) {
             downloadDao.completed().filter { row ->
                 YouTubeLinks.parseSourceRef(row.sourceRef)?.videoId == videoId && row.finalFilePath?.let { LocalFiles.exists(it) } == true
             }
         }
         return preferredVideoDownload(rows.map { YouTubeDownloadRow(it.id, it.sourceRef) }, videoId)
-            ?.let { localPlayback.requestFor(it) }
+            ?.let { localPlayback.requestFor(it, setUpNext) }
     }
 
     /** The streamed video of [videoId] at the user's default video quality; null when it cannot be resolved. */
     suspend fun youTubeVideoRequest(videoId: String): PlayRequest? = youTubeVideo(videoId)?.request
 
-    /** Like [youTubeVideoRequest], with the looked-up video too (title, channel, description, related). */
-    suspend fun youTubeVideo(videoId: String): YouTubeOpen? = try {
+    /**
+     * Like [youTubeVideoRequest], with the looked-up video too (title, channel, description, related). [useCarried]
+     * (the default) uses up the subtitle carried over from audio; without it the carried one is only read, so a
+     * queue's lookups leave it for the "Watch video" it was meant for.
+     */
+    suspend fun youTubeVideo(videoId: String, useCarried: Boolean = true): YouTubeOpen? = try {
         // The resolver takes a link, not a bare id: a bare id is "not a video link" and always failed.
         val video = resolver.resolve(YouTubeLinks.watchUrl(videoId))
         val choices = YouTubeFormats.choices(video.streams, android.os.Build.VERSION.SDK_INT, video.durationSec)
         choiceForMode(choices, EnqueueMode.VIDEO, settings.youTubeQualityFlow.first())
-            ?.let { youTubePlayRequest(video, it, listOfNotNull(pickSubtitle(video.subtitles, takeCarried(videoId)))) }
+            ?.let { youTubePlayRequest(video, it, listOfNotNull(pickSubtitle(video.subtitles, carriedSubtitle(videoId, use = useCarried)))) }
             ?.let { YouTubeOpen(it, video) }
     } catch (e: CancellationException) {
         throw e
