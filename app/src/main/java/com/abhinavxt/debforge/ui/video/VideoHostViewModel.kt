@@ -241,7 +241,7 @@ class VideoHostViewModel @Inject constructor(
 
     fun addToNewPlaylist(req: AddToPlaylistRequest, name: String, mode: com.abhinavxt.debforge.data.playback.YouTubeMode) {
         viewModelScope.launch {
-            val id = audioLists.create(name)
+            val id = audioLists.create(name, com.abhinavxt.debforge.ui.youtube.playlistKindFor(mode))
             if (id.isEmpty()) toast(R.string.yt_pl_failed) else addToPlaylist(req, id, mode)
         }
     }

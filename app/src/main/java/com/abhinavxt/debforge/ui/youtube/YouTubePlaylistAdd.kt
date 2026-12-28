@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.abhinavxt.debforge.R
+import com.abhinavxt.debforge.data.playback.ListKind
 import com.abhinavxt.debforge.data.playback.Playlist
 import com.abhinavxt.debforge.data.playback.YouTubeAddResult
 import com.abhinavxt.debforge.data.playback.YouTubeMeta
@@ -49,6 +50,13 @@ internal fun YouTubeVideo.toAddRequest(previewAudio: Boolean): AddToPlaylistRequ
 
 internal fun playlistAddMode(audio: Boolean) = if (audio) YouTubeMode.AUDIO else YouTubeMode.VIDEO
 
+/** The kind of list an add in [mode] goes to: audio playlists for audio, video playlists for video. */
+internal fun playlistKindFor(mode: YouTubeMode) = if (mode == YouTubeMode.AUDIO) ListKind.AUDIO else ListKind.VIDEO
+
+/** The existing lists the dialog offers in [mode]. */
+internal fun playlistsFor(playlists: List<Playlist>, mode: YouTubeMode): List<Playlist> =
+    playlists.filter { it.kind == playlistKindFor(mode) }
+
 /** The snackbar text for an add result; the `%1$s` ones take the playlist name. */
 @StringRes
 internal fun playlistAddMessage(r: YouTubeAddResult, mode: YouTubeMode = YouTubeMode.AUDIO): Int = when (r) {
@@ -62,7 +70,7 @@ internal fun playlistAddMessage(r: YouTubeAddResult, mode: YouTubeMode = YouTube
 /** Opens the add-to-playlist dialog; null (previews) hides the buttons. */
 internal val LocalAddToPlaylist = compositionLocalOf<((AddToPlaylistRequest) -> Unit)?> { null }
 
-/** Audio / Video choice, then an existing playlist or a new one. */
+/** Audio / Video choice, then an existing playlist of that kind or a new one. */
 @Composable
 internal fun YouTubeAddToPlaylistFlow(
     request: AddToPlaylistRequest,
@@ -91,7 +99,7 @@ internal fun YouTubeAddToPlaylistFlow(
                     FilterChip(audio, { audio = true }, label = { Text(stringResource(R.string.yt_mode_audio)) })
                     FilterChip(!audio, { audio = false }, label = { Text(stringResource(R.string.yt_mode_video)) })
                 }
-                playlists.forEach { p ->
+                playlistsFor(playlists, playlistAddMode(audio)).forEach { p ->
                     TextButton(onClick = { onAdd(p.id, playlistAddMode(audio)) }, Modifier.fillMaxWidth()) {
                         Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

@@ -1109,7 +1109,7 @@ class YouTubeViewModel @Inject constructor(
 
     fun addToNewPlaylist(req: AddToPlaylistRequest, name: String, mode: YouTubeMode) {
         viewModelScope.launch {
-            val id = audioLists.create(name)
+            val id = audioLists.create(name, playlistKindFor(mode))
             if (id.isEmpty()) _events.send(YouTubeEvent.PlaylistAdd(YouTubeAddResult.NO_SUCH_LIST, name))
             else addToPlaylist(req, id, mode)
         }

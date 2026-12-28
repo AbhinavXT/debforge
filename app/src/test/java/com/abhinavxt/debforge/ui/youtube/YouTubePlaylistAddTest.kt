@@ -1,8 +1,12 @@
 package com.abhinavxt.debforge.ui.youtube
 
 import com.abhinavxt.debforge.R
+import com.abhinavxt.debforge.data.playback.AudioListsState
+import com.abhinavxt.debforge.data.playback.ListKind
+import com.abhinavxt.debforge.data.playback.Playlist
 import com.abhinavxt.debforge.data.playback.YouTubeAddResult
 import com.abhinavxt.debforge.data.playback.YouTubeMode
+import com.abhinavxt.debforge.data.playback.create
 import com.abhinavxt.debforge.domain.YouTubeSearchResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -39,5 +43,22 @@ class YouTubePlaylistAddTest {
         assertEquals(R.string.yt_pl_limit, playlistAddMessage(YouTubeAddResult.LIMIT_REACHED))
         assertEquals(R.string.yt_pl_failed, playlistAddMessage(YouTubeAddResult.NO_SUCH_LIST))
         assertEquals(R.string.yt_pl_failed, playlistAddMessage(YouTubeAddResult.INVALID_ID))
+    }
+
+    private val lists = listOf(
+        Playlist("a", "Mix", emptyList()), Playlist("v", "Mix", emptyList(), ListKind.VIDEO)
+    )
+
+    @Test fun addingAsVideoOffersOnlyVideoLists() =
+        assertEquals(listOf("v"), playlistsFor(lists, playlistAddMode(false)).map { it.id })
+
+    @Test fun addingAsAudioOffersOnlyAudioLists() =
+        assertEquals(listOf("a"), playlistsFor(lists, playlistAddMode(true)).map { it.id })
+
+    @Test fun newListTakesTheKindOfTheMode() {
+        for ((mode, kind) in listOf(YouTubeMode.VIDEO to ListKind.VIDEO, YouTubeMode.AUDIO to ListKind.AUDIO)) {
+            val state = AudioListsState().create("n", "New", playlistKindFor(mode))
+            assertEquals(kind, state.playlists.single().kind)
+        }
     }
 }
