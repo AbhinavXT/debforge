@@ -187,11 +187,14 @@ internal class VideoEpisodes(private val s: VideoSession) {
      * history and Trakt. Only now, so a switch that is called off or fails leaves all that untouched.
      */
     private fun leaveCurrent(ended: Boolean) {
-        s.savePosition(ended = ended)
+        s.savePosition(ended = ended, orReleased = true)
         s.scrobbleStopped(ended = ended)
     }
 
-    /** The switch was called off (Next then Previous before it started) or failed: carry on as before it began. */
+    /**
+     * The switch failed, or was called off (in a playlist, a step or jump back to the current file while its lookup
+     * is pending): carry on as before it began.
+     */
     private fun stayOnCurrent() = held.release()
 
     /**
@@ -220,6 +223,7 @@ internal class VideoEpisodes(private val s: VideoSession) {
         s.episodePlayer?.queueChanged()
         s.switchFile(ready.request, ready.video)
         nextCancelled = false
+        if (s.player == null) s.switchedWithoutPlayer(ready.resumeAtMs)
         s.player?.apply {
             setMediaItem(s.buildMediaItem(), ready.resumeAtMs)
             prepare()

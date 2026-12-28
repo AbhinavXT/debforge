@@ -44,7 +44,7 @@ internal class VideoRefresh(private val s: VideoSession) {
      * Capped by [LinkRefresh]; after that, or for plain links, the Retry
      * dialog.
      */
-    fun refreshLinkOrAsk(refused: Boolean = false) {
+    fun refreshLinkOrAsk(refused: Boolean = false, asked: Boolean = false) {
         if (s.web != null) { // a page's link: it cannot be refreshed from here
             if (!refreshing) s.showYouTubeProblem(s.string(R.string.player_web_expired))
             return
@@ -62,7 +62,7 @@ internal class VideoRefresh(private val s: VideoSession) {
         s.scope.launch {
             try {
                 if (s.youtube != null) {
-                    val result = refreshYouTube()
+                    val result = refreshYouTube(asked = asked)
                     if (id == s.identity) when {
                         result == YtRefresh.OK -> Unit
                         result == YtRefresh.GONE && refused -> s.showStreamFailed()
@@ -78,12 +78,16 @@ internal class VideoRefresh(private val s: VideoSession) {
                 s.uri = Uri.parse(fresh)
                 s.streamQuality = null
                 s.subtitles = s.subtitleResolver.refresh(s.subtitles)
-                s.reloadMediaItem(position, play = true)
+                s.reloadMediaItem(position, playAfterReload(asked))
             } finally {
                 flag.end(refresh)
             }
         }
     }
+
+    /** Read when the fresh link is in, seconds after the error: a pause meanwhile holds. */
+    private fun playAfterReload(asked: Boolean) =
+        playsAfterReload(held = s.episodes.switching, playWhenReady = s.player?.playWhenReady ?: true, asked = asked)
 
     /**
      * The YouTube stream's URLs expired (or the connection broke): resolve the video again, pick the same
@@ -106,7 +110,8 @@ internal class VideoRefresh(private val s: VideoSession) {
         maxAgeMs: Long = 0,
         pick: (com.abhinavxt.debforge.domain.YouTubeLinks.Ref, Int, List<com.abhinavxt.debforge.domain.FormatChoice>) -> com.abhinavxt.debforge.domain.FormatChoice? =
             com.abhinavxt.debforge.player.youtube.YouTubeStreaming::reselect,
-        play: Boolean = true
+        play: Boolean? = null,
+        asked: Boolean = false
     ): YtRefresh {
         val yt = s.youtube ?: return YtRefresh.GONE
         val ref = com.abhinavxt.debforge.domain.YouTubeLinks.parseSourceRef(yt.ref) ?: return YtRefresh.GONE
@@ -135,7 +140,7 @@ internal class VideoRefresh(private val s: VideoSession) {
         s.youtube = fresh
         // The same subtitles as before (new links), plus those added from OpenSubtitles.
         s.subtitles = s.subtitles.filter { it.url.startsWith("file:") } + request.subtitles
-        s.reloadMediaItem(position, play)
+        s.reloadMediaItem(position, play?.let { it && !s.episodes.switching } ?: playAfterReload(asked))
         return YtRefresh.OK
     }
 
@@ -218,7 +223,7 @@ internal class VideoRefresh(private val s: VideoSession) {
                 if (url == null) { failed(); return@launch }
                 s.uri = Uri.parse(url)
                 s.streamQuality = target.takeUnless { original }
-                s.reloadMediaItem(position, play)
+                s.reloadMediaItem(position, play && !s.episodes.switching)
             } finally {
                 flag.end(refresh)
             }
@@ -281,7 +286,7 @@ internal class VideoRefresh(private val s: VideoSession) {
         if (s.identity != null) {
             // A fresh link, with a fresh budget: the user asked for it.
             refreshState = LinkRefresh.State()
-            refreshLinkOrAsk()
+            refreshLinkOrAsk(asked = true)
         } else {
             s.player?.let {
                 s.resumePosition = it.currentPosition
@@ -321,3 +326,9 @@ internal class RefreshFlag {
         active = false
     }
 }
+
+/**
+ * Whether a reloaded file starts playing: never while [held] for a pending switch; else when it was playing
+ * ([playWhenReady]) or the user [asked] for it (Retry).
+ */
+internal fun playsAfterReload(held: Boolean, playWhenReady: Boolean, asked: Boolean) = !held && (asked || playWhenReady)

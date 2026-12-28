@@ -608,11 +608,16 @@ class VideoSession @Inject constructor(
     /** Tells Trakt the file stopped ([ended]: played to the end). */
     internal fun scrobbleStopped(ended: Boolean = false) = scrobble(scrobbler::stopped, ended)
 
-    internal fun savePosition(ended: Boolean = false) {
+    /** [orReleased]: with the player already released, save from where it was then (a switch finishing while away). */
+    internal fun savePosition(ended: Boolean = false, orReleased: Boolean = false) {
         val id = identity ?: return
-        val p = player ?: return
-        val duration = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
-        val position = if (ended) duration else p.currentPosition.coerceIn(0, duration)
+        val p = player
+        if (p == null && !orReleased) return
+        val (position, duration) = spotToSave(
+            positionMs = p?.currentPosition ?: resumePosition,
+            durationMs = if (p != null) p.duration else releasedDurationMs,
+            ended = ended
+        ) ?: return
         positions.save(
             PlaybackEntity(
                 profileId = profileId,
@@ -828,6 +833,13 @@ class VideoSession @Inject constructor(
     internal fun remember(change: (TrackPicker.Remembered) -> TrackPicker.Remembered) {
         val key = identity?.let { it.showKey ?: it.itemId } ?: return
         scope.launch { trackMemory.update(key, change) }
+    }
+
+    /** The queue moved on while there is no player (released, the host away): the next one is built for the new file. */
+    internal fun switchedWithoutPlayer(resumeAtMs: Long) {
+        resumePosition = resumeAtMs
+        resumePlayWhenReady = true
+        releasedDurationMs = 0L
     }
 
     /** Reloads the current file at the same second (new subtitles, a fresh link). */
@@ -1053,7 +1065,7 @@ class VideoSession @Inject constructor(
             .setUri(uri)
             .apply { if (streamQuality != null || web?.hls == true) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8) }
             .apply { youtube?.let { setTag(com.abhinavxt.debforge.player.youtube.YouTubeStreamTag(it.audioUrl)) } }
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
+            .setMediaMetadata(videoMetadata(title, youtube))
             .setSubtitleConfigurations(subtitles.map { sub ->
                 MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url))
                     .setMimeType(sub.mimeType)
@@ -1177,4 +1189,17 @@ class VideoSession @Inject constructor(
         private const val SESSION_ID = "player"
         private const val START_OVER_VISIBLE_MS = 8_000L
     }
+}
+
+/** What the media sessions show for a video; [youtube] adds the channel and the thumbnail. The duration is the player's. */
+internal fun videoMetadata(title: String, youtube: YtStream?): MediaMetadata = MediaMetadata.Builder()
+    .setTitle(title)
+    .setArtist(youtube?.uploader?.takeIf { it.isNotBlank() })
+    .setArtworkUri(youtube?.let { Uri.parse(com.abhinavxt.debforge.ui.youtube.youTubeThumbnailUrl(it.videoId)) })
+    .build()
+
+/** The position and duration to record, [ended] counting as played to the end; null while the duration is unknown. */
+internal fun spotToSave(positionMs: Long, durationMs: Long, ended: Boolean): Pair<Long, Long>? {
+    if (durationMs == C.TIME_UNSET || durationMs <= 0) return null
+    return (if (ended) durationMs else positionMs.coerceIn(0, durationMs)) to durationMs
 }

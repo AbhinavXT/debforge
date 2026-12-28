@@ -602,19 +602,24 @@ internal fun MediaContent(
                 onPlayAll = { if (items.isNotEmpty()) { if (video) lists.onPlayVideo(asRows(items), 0, false) else onPlayAudio(items, 0) } },
                 onShuffle = { if (items.isNotEmpty()) { if (video) lists.onPlayVideo(asRows(items), -1, true) else onPlayAudio(items.shuffled(), 0) } }
             )
-            if (shownCount == 0 && state.kind != FileKind.File && state.list != null && state.query.isBlank()) {
-                val browsing = browseModeOf(state.list) != null
+            if (shownCount == 0) {
+                val empty = emptyMessage(state.query, state.kind, state.list)
                 PullableMessage(refreshing, onRefresh) { mod -> MessageState(
-                    icon = if (video) Icons.Rounded.Videocam else Icons.Rounded.MusicNote,
-                    title = stringResource(if (browsing) R.string.media_empty_title else R.string.media_list_empty_title),
-                    body = stringResource(if (browsing) R.string.media_empty_body else if (video) R.string.media_video_list_empty_body else R.string.media_list_empty_body),
-                    modifier = mod.holdFocus(held)
-                ) }
-            } else if (shownCount == 0) {
-                PullableMessage(refreshing, onRefresh) { mod -> MessageState(
-                    icon = Icons.Rounded.Download,
-                    title = stringResource(R.string.media_no_match_title),
-                    body = stringResource(R.string.media_no_match_body, state.query),
+                    icon = when {
+                        empty == EmptyMessage.NO_MATCH || state.kind == FileKind.File -> Icons.Rounded.Download
+                        video -> Icons.Rounded.Videocam
+                        else -> Icons.Rounded.MusicNote
+                    },
+                    title = stringResource(when (empty) {
+                        EmptyMessage.NO_MATCH -> R.string.media_no_match_title
+                        EmptyMessage.EMPTY_LIST -> R.string.media_list_empty_title
+                        EmptyMessage.NOTHING -> R.string.media_list_empty_title
+                    }),
+                    body = when (empty) {
+                        EmptyMessage.NO_MATCH -> stringResource(R.string.media_no_match_body, state.query)
+                        EmptyMessage.EMPTY_LIST -> stringResource(if (video) R.string.media_video_list_empty_body else R.string.media_list_empty_body)
+                        EmptyMessage.NOTHING -> stringResource(R.string.media_empty_body)
+                    },
                     modifier = mod.holdFocus(held)
                 ) }
             } else {
@@ -1453,4 +1458,13 @@ private fun ListPickRow(label: String, picked: Boolean, onClick: () -> Unit) {
         trailingContent = if (picked) ({ Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) }) else null,
         modifier = Modifier.focusRing(source, RoundedCornerShape(12.dp)).clickable(source, null, onClick = onClick)
     )
+}
+
+internal enum class EmptyMessage { NO_MATCH, EMPTY_LIST, NOTHING }
+
+/** What an empty Media view says: "no matches" only for a search; a playlist invites adding to it. */
+internal fun emptyMessage(query: String, kind: FileKind, list: String?) = when {
+    query.isNotBlank() -> EmptyMessage.NO_MATCH
+    kind != FileKind.File && list != null && browseModeOf(list) == null -> EmptyMessage.EMPTY_LIST
+    else -> EmptyMessage.NOTHING
 }

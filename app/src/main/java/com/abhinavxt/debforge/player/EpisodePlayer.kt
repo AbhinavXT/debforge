@@ -33,20 +33,26 @@ class EpisodePlayer(
     override fun isCommandAvailable(command: Int): Boolean = availableCommands.contains(command)
 
     // The wrapped player reports its own commands when they change; listeners
-    // (the sessions) must see these, with next / previous, instead.
+    // (the sessions) must see these, with next / previous, instead. The listener itself
+    // is added as it is and a second one corrects the commands right after: a wrapper
+    // delegating with `by` would drop every other event (Java default methods are not
+    // delegated), leaving the sessions on the first title and "buffering".
     private val listeners = HashMap<Player.Listener, Player.Listener>()
 
     override fun addListener(listener: Player.Listener) {
-        val fixed = object : Player.Listener by listener {
+        super.addListener(listener)
+        if (listener in listeners) return
+        val commandsFix = object : Player.Listener {
             override fun onAvailableCommandsChanged(availableCommands: Player.Commands) =
                 listener.onAvailableCommandsChanged(this@EpisodePlayer.availableCommands)
         }
-        listeners[listener] = fixed
-        super.addListener(fixed)
+        listeners[listener] = commandsFix
+        wrappedPlayer.addListener(commandsFix)
     }
 
     override fun removeListener(listener: Player.Listener) {
-        super.removeListener(listeners.remove(listener) ?: listener)
+        super.removeListener(listener)
+        listeners.remove(listener)?.let { wrappedPlayer.removeListener(it) }
     }
 
     /** The episode queue changed: next / previous may have come or gone. */
