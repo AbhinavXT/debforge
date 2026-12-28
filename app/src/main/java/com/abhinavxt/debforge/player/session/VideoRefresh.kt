@@ -23,9 +23,10 @@ internal class VideoRefresh(private val s: VideoSession) {
     private var triedMp4Fallback = false // a YouTube stream that the device could not decode is switched to MP4 once
     private var networkWatch: kotlinx.coroutines.Job? = null
 
-    /** A new file: a fresh budget. */
+    /** A new file: a fresh budget (and its own MP4 fallback, should the next YouTube video need one). */
     fun resetBudget() {
         refreshState = LinkRefresh.State()
+        triedMp4Fallback = false
     }
 
     fun cancel() {

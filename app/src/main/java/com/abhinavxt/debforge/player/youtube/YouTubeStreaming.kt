@@ -224,17 +224,18 @@ class WindowedDataSource(
 
 /**
  * Builds a video-only + audio merge for items tagged with [YouTubeStreamTag] (just the audio for audio-only
- * ones); everything else goes to the default factory.
+ * ones); everything else goes to [fallback] (by default the default factory). The video player always installs
+ * it, so one player can go from a local file to a YouTube stream and back (a queue mixing both).
  */
 @OptIn(UnstableApi::class)
 class YouTubeMediaSourceFactory(
     context: Context,
     chunk: Long = YouTubeStreaming.CHUNK,
-    parsers: SubtitleParser.Factory = DefaultSubtitleParserFactory()
+    parsers: SubtitleParser.Factory = DefaultSubtitleParserFactory(),
+    private val fallback: MediaSource.Factory = DefaultMediaSourceFactory(context)
 ) : MediaSource.Factory {
     private val dataSources = WindowedDataSource.Factory(chunk)
     private val progressive = ProgressiveMediaSource.Factory(dataSources)
-    private val default = DefaultMediaSourceFactory(context)
     // Subtitles can be http links or local files, so they do not go through the windowed reader.
     private val subtitleData = DefaultDataSource.Factory(context)
     private val subtitleParsers = parsers
@@ -255,17 +256,17 @@ class YouTubeMediaSourceFactory(
     }
 
     override fun setDrmSessionManagerProvider(p: DrmSessionManagerProvider): MediaSource.Factory {
-        progressive.setDrmSessionManagerProvider(p); default.setDrmSessionManagerProvider(p); return this
+        progressive.setDrmSessionManagerProvider(p); fallback.setDrmSessionManagerProvider(p); return this
     }
 
     override fun setLoadErrorHandlingPolicy(p: LoadErrorHandlingPolicy): MediaSource.Factory {
-        progressive.setLoadErrorHandlingPolicy(p); default.setLoadErrorHandlingPolicy(p); return this
+        progressive.setLoadErrorHandlingPolicy(p); fallback.setLoadErrorHandlingPolicy(p); return this
     }
 
-    override fun getSupportedTypes(): IntArray = default.supportedTypes
+    override fun getSupportedTypes(): IntArray = fallback.supportedTypes
 
     override fun createMediaSource(mediaItem: MediaItem): MediaSource {
-        val tag = mediaItem.localConfiguration?.tag as? YouTubeStreamTag ?: return default.createMediaSource(mediaItem)
+        val tag = mediaItem.localConfiguration?.tag as? YouTubeStreamTag ?: return fallback.createMediaSource(mediaItem)
         // Keep the caller's id and metadata: the timeline reports the first source's item, and the audio player
         // finds its track (SponsorBlock, resume, sleep timer) by that media id.
         val main = progressive.createMediaSource(

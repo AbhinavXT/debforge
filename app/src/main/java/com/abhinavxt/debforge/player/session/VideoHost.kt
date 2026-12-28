@@ -41,6 +41,12 @@ data class VideoTarget(
 }
 
 /**
+ * The video the queue switched to: its YouTube [videoId] (a stream, or a download of a YouTube video; null for
+ * anything else) and, for a stream, the [video] looked up for it (title, channel, description, related).
+ */
+data class SwitchedVideo(val videoId: String?, val video: com.abhinavxt.debforge.domain.YouTubeVideo?)
+
+/**
  * What the engine asks of the screen showing the video (PlayerActivity): the overlays over the video,
  * dialogs, picture-in-picture and orientation, and closing. Every call comes on the main thread, only
  * while the host is attached ([VideoSession.attach]).
@@ -55,6 +61,13 @@ interface VideoHost {
     fun close()
 
     fun titleChanged(title: String)
+
+    /**
+     * The queue moved on to another video (Next, Previous, a playlist going on): [videoId] is its YouTube id (null
+     * when it is not a YouTube video), [video] its details when it is streamed (null when played from a download).
+     * Comes right after [titleChanged]. Also kept in [VideoSession.switchedTo] for a host that was away.
+     */
+    fun youTubeVideoChanged(videoId: String?, video: com.abhinavxt.debforge.domain.YouTubeVideo?) {}
 
     /** "Start over" after resuming mid-way. */
     fun showStartOver(show: Boolean)

@@ -22,6 +22,7 @@ import com.abhinavxt.debforge.data.repository.DownloadsRepository
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.Resume
 import com.abhinavxt.debforge.domain.SubtitleLink
+import com.abhinavxt.debforge.ui.browse.PlayRequest
 import com.abhinavxt.debforge.player.AudioPlayer
 import com.abhinavxt.debforge.player.AudioTrack
 import com.abhinavxt.debforge.player.BackgroundPlayback
@@ -29,7 +30,6 @@ import com.abhinavxt.debforge.player.ChapterReader
 import com.abhinavxt.debforge.player.EpisodePlayer
 import com.abhinavxt.debforge.player.MovieHasher
 import com.abhinavxt.debforge.player.PlayerErrors
-import com.abhinavxt.debforge.player.QueuedEpisode
 import com.abhinavxt.debforge.player.RendererTuning
 import com.abhinavxt.debforge.player.SubtitleResolver
 import com.abhinavxt.debforge.player.SyncedRenderersFactory
@@ -98,6 +98,7 @@ class VideoSession @Inject constructor(
     internal val subtitleImporter: com.abhinavxt.debforge.download.SubtitleImporter,
     private val timingStore: com.abhinavxt.debforge.player.subtitles.SubtitleTimingStore,
     internal val registry: com.abhinavxt.debforge.data.provider.ProviderRegistry,
+    internal val videoPlaylist: com.abhinavxt.debforge.player.VideoPlaylist,
 ) {
     private val lifecycle = VideoLifecycle(Steps())
 
@@ -171,6 +172,12 @@ class VideoSession @Inject constructor(
         internal set
     /** Set for a video found in the in-app browser: its headers are sent and an HLS playlist plays as HLS. */
     internal var web: WebStream? = null
+    /**
+     * What the queue last switched to in this session (Next, Previous, the end of a playlist item); null until the
+     * first switch since [open]. A host that was away (background, PiP) reads it to show the right video's details.
+     */
+    var switchedTo: SwitchedVideo? = null
+        private set
 
     var uri: Uri = Uri.EMPTY
         internal set
@@ -278,13 +285,8 @@ class VideoSession @Inject constructor(
         title = target.title
         youtube = target.youtube
         web = target.web
-        // A stream is saved under DIRECT with no filename: Trakt (which needs a name) skips it.
-        identity = target.identity ?: youtube?.let {
-            VideoIdentity(
-                com.abhinavxt.debforge.player.youtube.YouTubeStreaming.streamPositionKey(it.videoId, false),
-                ProviderId.DIRECT, it.ref, "", null
-            )
-        }
+        identity = identityOf(target)
+        switchedTo = null
         subtitles = target.subtitles
         start?.let {
             handoffStart = it
@@ -456,6 +458,7 @@ class VideoSession @Inject constructor(
         identity = null
         youtube = null
         web = null
+        switchedTo = null
         uri = Uri.EMPTY
         title = ""
         subtitles = emptyList()
@@ -496,6 +499,9 @@ class VideoSession @Inject constructor(
     val hasPrevious get() = episodes.hasPrevious
     /** The episodes after this one, nearest first. */
     val upcomingEpisodes get() = episodes.upcoming
+
+    /** The queue is a video playlist ([com.abhinavxt.debforge.player.VideoPlaylist]), not a show's episodes. */
+    val isPlaylistQueue get() = episodes.playlist
     /** Plays the upcoming episode [itemId] in this same player. */
     fun playEpisode(itemId: String) = episodes.jumpTo(itemId)
 
@@ -767,15 +773,33 @@ class VideoSession @Inject constructor(
         }
     }
 
-    /** [episode] of the queue starts in this same player, with its fetched [url] and [subtitles]. */
-    internal fun switchFile(episode: QueuedEpisode, url: String, subtitles: List<SubtitleLink>) {
-        val item = episode.item
-        identity = VideoIdentity(item.id, item.provider, item.sourceRef, item.filename, episode.showKey, item.parentRef)
-        uri = Uri.parse(url)
+    /** A stream is saved under DIRECT with no filename: Trakt (which needs a name) skips it. */
+    private fun identityOf(target: VideoTarget): VideoIdentity? = target.identity ?: target.youtube?.let {
+        VideoIdentity(
+            com.abhinavxt.debforge.player.youtube.YouTubeStreaming.streamPositionKey(it.videoId, false),
+            ProviderId.DIRECT, it.ref, "", null
+        )
+    }
+
+    /**
+     * [request], the next item of the queue, starts in this same player: a local file, a debrid link or a YouTube
+     * stream ([video]: what it was looked up from), whatever played before. [youtube] is set first: everything
+     * below (identity, cast, subtitles, chapters, SponsorBlock, the audio hand-over) depends on it.
+     */
+    internal fun switchFile(request: PlayRequest, video: com.abhinavxt.debforge.domain.YouTubeVideo? = null) {
+        val target = VideoTarget.from(request)
+        youtube = target.youtube
+        web = target.web
+        identity = identityOf(target)
+        uri = target.uri
         streamQuality = null
-        title = episode.title
-        this.subtitles = subtitles
+        title = target.title
+        this.subtitles = target.subtitles
+        val videoId = youtube?.videoId
+            ?: identity?.sourceRef?.let { com.abhinavxt.debforge.domain.YouTubeLinks.parseSourceRef(it)?.videoId }
+        switchedTo = SwitchedVideo(videoId, video)
         host?.titleChanged(title)
+        host?.youTubeVideoChanged(videoId, video)
         controls.title = title
         controls.castAvailable = !isTv && !isLocalFile() && youtube == null && web == null
         controls.subtitleFileAvailable = subtitleFileAllowed()
@@ -916,11 +940,15 @@ class VideoSession @Inject constructor(
             .setEnableDecoderFallback(true)
         val exo = ExoPlayer.Builder(context, renderers)
             .setMediaSourceFactory(
-                // Video-only + audio merged, read in byte windows; other items go to the default factory.
-                if (youtube != null) com.abhinavxt.debforge.player.youtube.YouTubeMediaSourceFactory(context, parsers = retimingParsers)
-                else androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context).setSubtitleParserFactory(retimingParsers).let { base ->
-                    web?.let { webMediaSourceFactory(context, base, it) } ?: base
-                }
+                // YouTube items: video-only + audio merged, read in byte windows. Everything else goes to the default
+                // factory (with the page's headers for a web video). Always both, so a queue can mix local and YouTube.
+                com.abhinavxt.debforge.player.youtube.YouTubeMediaSourceFactory(
+                    context,
+                    parsers = retimingParsers,
+                    fallback = androidx.media3.exoplayer.source.DefaultMediaSourceFactory(context).setSubtitleParserFactory(retimingParsers).let { base ->
+                        web?.let { webMediaSourceFactory(context, base, it) } ?: base
+                    }
+                )
             )
             // Pause for calls / other apps' audio, and when headphones come out.
             .setAudioAttributes(

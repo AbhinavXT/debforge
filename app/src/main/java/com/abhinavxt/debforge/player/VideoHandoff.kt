@@ -34,6 +34,9 @@ sealed interface WatchResult {
     object StreamFailed : WatchResult
 }
 
+/** A streamed YouTube video ready to open: the play request and the video it was looked up from. */
+data class YouTubeOpen(val request: PlayRequest, val video: com.abhinavxt.debforge.domain.YouTubeVideo)
+
 /** Switching one item between the video player and the audio player. */
 @Singleton
 class VideoHandoff @Inject constructor(
@@ -86,22 +89,32 @@ class VideoHandoff @Inject constructor(
             if (!track.isVideoFile) return WatchResult.FileMissing
             return localPlayback.requestFor(track.id)?.let { WatchResult.Ready(it) } ?: WatchResult.FileMissing
         }
-        val rows = withContext(Dispatchers.IO) {
-            downloadDao.completed().filter { row ->
-                YouTubeLinks.parseSourceRef(row.sourceRef)?.videoId == yt.videoId && row.finalFilePath?.let { LocalFiles.exists(it) } == true
-            }
-        }
-        preferredVideoDownload(rows.map { YouTubeDownloadRow(it.id, it.sourceRef) }, yt.videoId)
-            ?.let { localPlayback.requestFor(it) }?.let { return WatchResult.Ready(it) }
+        localVideoRequest(yt.videoId)?.let { return WatchResult.Ready(it) }
         return youTubeVideoRequest(yt.videoId)?.let { WatchResult.Ready(it) } ?: WatchResult.StreamFailed
     }
 
+    /** A completed local video download of the YouTube video [videoId] whose file is still there (M16: local first); null when none. */
+    suspend fun localVideoRequest(videoId: String): PlayRequest? {
+        val rows = withContext(Dispatchers.IO) {
+            downloadDao.completed().filter { row ->
+                YouTubeLinks.parseSourceRef(row.sourceRef)?.videoId == videoId && row.finalFilePath?.let { LocalFiles.exists(it) } == true
+            }
+        }
+        return preferredVideoDownload(rows.map { YouTubeDownloadRow(it.id, it.sourceRef) }, videoId)
+            ?.let { localPlayback.requestFor(it) }
+    }
+
     /** The streamed video of [videoId] at the user's default video quality; null when it cannot be resolved. */
-    suspend fun youTubeVideoRequest(videoId: String): PlayRequest? = try {
+    suspend fun youTubeVideoRequest(videoId: String): PlayRequest? = youTubeVideo(videoId)?.request
+
+    /** Like [youTubeVideoRequest], with the looked-up video too (title, channel, description, related). */
+    suspend fun youTubeVideo(videoId: String): YouTubeOpen? = try {
         // The resolver takes a link, not a bare id: a bare id is "not a video link" and always failed.
         val video = resolver.resolve(YouTubeLinks.watchUrl(videoId))
         val choices = YouTubeFormats.choices(video.streams, android.os.Build.VERSION.SDK_INT, video.durationSec)
-        choiceForMode(choices, EnqueueMode.VIDEO, settings.youTubeQualityFlow.first())?.let { youTubePlayRequest(video, it, listOfNotNull(pickSubtitle(video.subtitles, takeCarried(videoId)))) }
+        choiceForMode(choices, EnqueueMode.VIDEO, settings.youTubeQualityFlow.first())
+            ?.let { youTubePlayRequest(video, it, listOfNotNull(pickSubtitle(video.subtitles, takeCarried(videoId)))) }
+            ?.let { YouTubeOpen(it, video) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
