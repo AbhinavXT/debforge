@@ -49,7 +49,17 @@ internal class VideoEpisodes(private val s: VideoSession) {
         prepare = ::prepareToSwitch,
         start = ::start,
         failed = { Toast.makeText(s.context, R.string.player_next_failed, Toast.LENGTH_LONG).show() },
-        skipped = { Toast.makeText(s.context, R.string.yt_skipped_unavailable, Toast.LENGTH_SHORT).show() }
+        skipped = { Toast.makeText(s.context, R.string.yt_skipped_unavailable, Toast.LENGTH_SHORT).show() },
+        began = ::beginLeaving,
+        leave = ::leaveCurrent,
+        stay = ::stayOnCurrent
+    )
+
+    /** The file pauses while a switch is pending; one called off or failed puts play / pause back as it was. */
+    private val held = HeldPlayback(
+        playing = { s.player?.playWhenReady == true },
+        pause = { s.player?.pause() },
+        play = { s.player?.play() }
     )
 
     /** Switching files: the countdown and "ended" can both fire; only one may. */
@@ -166,42 +176,39 @@ internal class VideoEpisodes(private val s: VideoSession) {
         return Prepared(episode, request, null)
     }
 
-    /** Before leaving the file playing for another one: the card goes, the spot is saved, the player pauses. */
-    private fun leaveCurrent(ended: Boolean) {
+    /** A switch began: the card goes and the file pauses while the next one is looked up. Nothing is saved yet. */
+    private fun beginLeaving() {
         hideCard()
-        s.savePosition(ended = ended)
-        s.scrobbleStopped(ended = ended)
-        s.player?.pause()
-    }
-
-    /** After a pending switch was called off (Next then Previous before it started): carry on with this file. */
-    private fun stayOnCurrent() {
-        s.player?.play()
-    }
-
-    private fun after(step: QueueSwitcher.Step, ended: Boolean) {
-        when (step) {
-            QueueSwitcher.Step.STARTED -> leaveCurrent(ended)
-            QueueSwitcher.Step.CANCELLED -> stayOnCurrent()
-            QueueSwitcher.Step.MOVED, QueueSwitcher.Step.NONE -> Unit
-        }
+        held.hold()
     }
 
     /**
-     * Switches to the next episode in this same player: marks the current one watched, then plays the next
-     * from its saved position (if any). Pressed again while the next one is still being looked up, it goes one
-     * further and the earlier lookup is dropped.
+     * The next file is ready and about to start: the current one's spot is saved (at its end when [ended]), with
+     * history and Trakt. Only now, so a switch that is called off or fails leaves all that untouched.
      */
-    fun playNext() = after(switcher.step(+1), ended = true)
+    private fun leaveCurrent(ended: Boolean) {
+        s.savePosition(ended = ended)
+        s.scrobbleStopped(ended = ended)
+    }
+
+    /** The switch was called off (Next then Previous before it started) or failed: carry on as before it began. */
+    private fun stayOnCurrent() = held.release()
+
+    /**
+     * Switches to the next episode in this same player: marks the current one watched, then plays the next
+     * from its saved position (if any). Pressed again while the next one is still being looked up: ignored for a
+     * show; in a playlist it goes one further (at most) and the earlier lookup is dropped.
+     */
+    fun playNext() { switcher.step(+1) }
 
     /** Back to the episode before this one, from where it was left (like [playNext], backwards). */
-    fun playPrevious() = after(switcher.step(-1), ended = false)
+    fun playPrevious() { switcher.step(-1) }
 
     /** Jumps to the upcoming episode [itemId] (a tap in the watch page's list); the ones skipped over move behind this one. */
     fun jumpTo(itemId: String) {
         val index = episodes.next.indexOfFirst { it.item.id == itemId }
         if (index < 0) return
-        after(switcher.go(index + 1), ended = false)
+        switcher.go(index + 1, ended = false)
     }
 
     /** Plays [ready] (its episode is now the current one) in this same player. */
@@ -227,6 +234,21 @@ internal class VideoEpisodes(private val s: VideoSession) {
         const val PLAYLIST_CARD_BEFORE_END_MS = 10_000L
         /** The card counts down this long, then the next episode starts. */
         const val COUNTDOWN_MS = 10_000L
+    }
+}
+
+/** Pauses the file for a pending switch ([hold]) and, should it stay, plays it again only if it was playing ([release]). */
+internal class HeldPlayback(private val playing: () -> Boolean, private val pause: () -> Unit, private val play: () -> Unit) {
+    private var wasPlaying = false
+
+    fun hold() {
+        wasPlaying = playing()
+        pause()
+    }
+
+    fun release() {
+        if (wasPlaying) play()
+        wasPlaying = false
     }
 }
 
@@ -286,9 +308,17 @@ internal class EpisodeQueue {
 /**
  * Moves through an [EpisodeQueue] one lookup at a time. A switch looks the target up first ([prepare], which may
  * take seconds for a stream) and only then changes the queue and [start]s it, so a lookup that is called off
- * leaves everything as it was. Asking again while one is pending replaces it: the old lookup is cancelled and its
- * result, should it still arrive, is ignored. In a playlist, up to [VideoPlaylist.MAX_SKIPS] unavailable items
- * going forward are passed over (they leave the queue). Everything runs on [scope]'s (main) thread.
+ * leaves everything as it was. In a playlist, up to [VideoPlaylist.MAX_SKIPS] unavailable items going forward are
+ * passed over (they leave the queue). Everything runs on [scope]'s (main) thread.
+ *
+ * Presses while a switch is pending: in a show's episodes they are ignored (a held or double-pressed Next on a
+ * TV remote must not skip several episodes during a slow lookup). In a playlist a step replaces the pending
+ * switch, at most one item past where the first press was going; stepping back to the current file calls it off.
+ * A replaced lookup is cancelled and its result, should it still arrive, is ignored.
+ *
+ * The caller hears, in this order: [began] when a switch begins (synchronously, before any lookup can finish),
+ * then either [leave] right before the queue moves and [start] runs (the target is ready; the current file is
+ * still the one playing), or [stay] when the switch was called off or failed (the current file carries on).
  */
 internal class QueueSwitcher<R : Any>(
     private val scope: () -> CoroutineScope,
@@ -296,16 +326,20 @@ internal class QueueSwitcher<R : Any>(
     private val prepare: suspend (QueuedEpisode) -> R?,
     private val start: (QueuedEpisode, R) -> Unit,
     private val failed: () -> Unit,
-    private val skipped: (Int) -> Unit
+    private val skipped: (Int) -> Unit,
+    private val began: () -> Unit = {},
+    /** [ended]: the current file counts as played to the end (went forward with Next or at its end). */
+    private val leave: (ended: Boolean) -> Unit = {},
+    private val stay: () -> Unit = {}
 ) {
     enum class Step {
-        /** A switch began (nothing was pending): the caller leaves the current file. */
+        /** A switch began (nothing was pending). */
         STARTED,
         /** A pending switch was replaced by one to another item. */
         MOVED,
         /** A pending switch was called off: the current file stays. */
         CANCELLED,
-        /** Nothing to do (no such item, or already going there). */
+        /** Nothing to do (no such item, already going there, or a press ignored while switching). */
         NONE
     }
 
@@ -315,24 +349,50 @@ internal class QueueSwitcher<R : Any>(
     /** The offset the pending switch goes to; meaningful only while [switching]. */
     var target = 0
         private set
+    /** Where the switch was going when it began: steps while it is pending stay within one of it. */
+    private var firstTarget = 0
+    /** Whether the pending switch leaves the current file as played to the end. */
+    private var pendingEnded = false
 
     val switching get() = job?.isActive == true
 
-    /** [delta] items on from where the pending switch goes (or from the current file). */
-    fun step(delta: Int): Step = go((if (switching) target else 0) + delta)
+    /**
+     * [delta] items on from where the pending switch goes (or from the current file). Going forward counts the
+     * current file as played to the end ([leave]'s ended); going back does not.
+     */
+    fun step(delta: Int): Step {
+        if (!switching) return switchTo(delta, ended = delta > 0, stepping = true)
+        if (!queue.playlist) return Step.NONE
+        val offset = target + delta
+        if (offset != 0 && kotlin.math.abs(offset - firstTarget) > 1) return Step.NONE
+        return switchTo(offset, ended = offset > 0, stepping = true)
+    }
 
-    /** Switch to the item [offset] away from the current file (0: stay, calling off a pending switch). */
-    fun go(offset: Int): Step {
+    /**
+     * Switch to the item [offset] away from the current file (0: stay, calling off a pending switch). Ignored while
+     * a switch is pending in a show's episodes. [ended]: see [leave].
+     */
+    fun go(offset: Int, ended: Boolean = false): Step = switchTo(offset, ended, stepping = false)
+
+    /** [stepping]: from [step], whose cap counts from the first press; a direct [go] (a tap on an item) starts it anew. */
+    private fun switchTo(offset: Int, ended: Boolean, stepping: Boolean): Step {
         val pending = switching
+        if (pending && !queue.playlist) return Step.NONE
         if (offset == 0) {
             if (!pending) return Step.NONE
             cancelPending()
+            stay()
             return Step.CANCELLED
         }
         if (queue.at(offset) == null) return Step.NONE
         if (pending && offset == target) return Step.NONE
         job?.cancel()
         target = offset
+        pendingEnded = ended
+        if (!pending || !stepping) firstTarget = offset
+        if (!pending) {
+            began() // before the lookup is launched: it may finish (and start the new item) before launch returns
+        }
         val gen = ++generation
         val maxSkips = if (queue.playlist && offset > 0) VideoPlaylist.MAX_SKIPS else 0
         // Assigned before it runs, so [switching] is already true while it runs (the main dispatcher runs it at once).
@@ -342,7 +402,7 @@ internal class QueueSwitcher<R : Any>(
         return if (pending) Step.MOVED else Step.STARTED
     }
 
-    /** Calls off the pending switch, if any. */
+    /** Calls off the pending switch, if any (without [stay]: for the player going away). */
     fun cancelPending() {
         generation++
         job?.cancel()
@@ -361,10 +421,12 @@ internal class QueueSwitcher<R : Any>(
         if (gen != generation) return // replaced while looking up
         target = 0
         if (pick == null) {
+            stay()
             failed()
             return
         }
         val (to, episode) = candidates[pick.index]
+        leave(pendingEnded) // the current file is still the one playing: its bookkeeping cannot touch the new one
         queue.moveTo(to, droppedFrom = offset)
         start(episode, pick.value)
         if (pick.skipped > 0) skipped(pick.skipped)

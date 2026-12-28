@@ -41,15 +41,28 @@ class QueueSwitcherTest {
         val started = mutableListOf<String>()
         var failed = 0
         val skipped = mutableListOf<Int>()
+        /** began / leave:<ended> / start:<id> / stay, in the order they were heard. */
+        val events = mutableListOf<String>()
     }
 
     private fun switcher(q: EpisodeQueue, r: Recorder, prepare: suspend (QueuedEpisode) -> String?) = QueueSwitcher(
         scope = { scope },
         queue = q,
         prepare = prepare,
-        start = { e, v -> assertEquals(e.item.id, v); r.started += v },
+        start = { e, v ->
+            assertEquals(e.item.id, v)
+            assertEquals("the queue moved after leave", v, q.current?.item?.id)
+            r.started += v
+            r.events += "start:$v"
+        },
         failed = { r.failed++ },
-        skipped = { r.skipped += it }
+        skipped = { r.skipped += it },
+        began = { r.events += "began" },
+        leave = { ended ->
+            // The file being left is still the current one: its bookkeeping cannot touch the new item.
+            r.events += "leave:$ended@${q.current?.item?.id}"
+        },
+        stay = { r.events += "stay" }
     )
 
     // --- local episode queues: as before ---
@@ -228,5 +241,127 @@ class QueueSwitcherTest {
         sw.step(-1)
         assertEquals(1, r.failed)
         assertTrue(r.started.isEmpty())
+    }
+
+    // --- leaving the current file: only once the next one really starts ---
+
+    @Test fun nextThatResolvesAtOnceLeavesTheCurrentFileBeforeStartingTheNext() {
+        val q = queue("e1", listOf("e2"))
+        val r = Recorder()
+        val sw = switcher(q, r) { it.item.id } // no suspension: done before step() returns
+        assertEquals(QueueSwitcher.Step.STARTED, sw.step(+1))
+        assertEquals(listOf("began", "leave:true@e1", "start:e2"), r.events)
+    }
+
+    @Test fun previousAndJumpLeaveTheCurrentFileUnfinished() {
+        val q = queue("e2", listOf("e3", "e4"), listOf("e1"))
+        val r = Recorder()
+        val sw = switcher(q, r) { it.item.id }
+        sw.step(-1)
+        assertEquals(listOf("began", "leave:false@e2", "start:e1"), r.events)
+        r.events.clear()
+        sw.go(2) // e1 -> tap e3
+        assertEquals(listOf("began", "leave:false@e1", "start:e3"), r.events)
+    }
+
+    @Test fun nextLeavesTheFileOnlyOnceTheLookupIsDone() {
+        val q = queue("v1", listOf("v2"), playlist = true)
+        val r = Recorder()
+        val wait = CompletableDeferred<String?>()
+        val sw = switcher(q, r) { wait.await() }
+        sw.step(+1)
+        assertEquals(listOf("began"), r.events) // nothing saved, scrobbled or recorded while looking up
+        wait.complete("v2")
+        assertEquals(listOf("began", "leave:true@v1", "start:v2"), r.events)
+    }
+
+    @Test fun calledOffSwitchNeverLeavesTheCurrentFile() {
+        val q = queue("v1", listOf("v2"), listOf("v0"), playlist = true)
+        val r = Recorder()
+        val wait = CompletableDeferred<String?>()
+        val sw = switcher(q, r) { wait.await() }
+        sw.step(+1)
+        assertEquals(QueueSwitcher.Step.CANCELLED, sw.step(-1))
+        wait.complete("v2")
+        assertEquals(listOf("began", "stay"), r.events)
+    }
+
+    @Test fun failedSwitchStaysWithoutLeaving() {
+        val q = queue("e1", listOf("e2"))
+        val r = Recorder()
+        val sw = switcher(q, r) { null }
+        sw.step(+1)
+        assertEquals(listOf("began", "stay"), r.events)
+        assertEquals(1, r.failed)
+    }
+
+    @Test fun twoBackStepsInPlaylistLeaveTheFileUnfinished() {
+        val q = queue("v3", listOf("v4"), listOf("v2", "v1"), playlist = true)
+        val r = Recorder()
+        val waits = mapOf("v1" to CompletableDeferred<String?>(), "v2" to CompletableDeferred<String?>())
+        val sw = switcher(q, r) { waits.getValue(it.item.id).await() }
+        sw.step(-1)
+        sw.step(-1)
+        waits.getValue("v2").complete("v2")
+        waits.getValue("v1").complete("v1")
+        assertEquals(listOf("began", "leave:false@v3", "start:v1"), r.events)
+    }
+
+    // --- presses while switching ---
+
+    @Test fun episodeQueueIgnoresPressesWhileSwitching() {
+        val q = queue("e2", listOf("e3", "e4", "e5"), listOf("e1"))
+        val r = Recorder()
+        val wait = CompletableDeferred<String?>()
+        val sw = switcher(q, r) { wait.await() }
+        assertEquals(QueueSwitcher.Step.STARTED, sw.step(+1))
+        assertEquals(QueueSwitcher.Step.NONE, sw.step(+1)) // a held / double-pressed Next
+        assertEquals(QueueSwitcher.Step.NONE, sw.step(+1))
+        assertEquals(QueueSwitcher.Step.NONE, sw.step(-1))
+        assertEquals(QueueSwitcher.Step.NONE, sw.go(3))
+        assertEquals(1, sw.target)
+        wait.complete("e3")
+        assertEquals(listOf("e3"), r.started)
+        assertEquals(Triple(listOf("e2", "e1"), "e3", listOf("e4", "e5")), q.ids())
+        assertEquals(listOf("began", "leave:true@e2", "start:e3"), r.events)
+    }
+
+    @Test fun playlistStepsAtMostOneFurtherWhileSwitching() {
+        val q = queue("v1", listOf("v2", "v3", "v4", "v5"), playlist = true)
+        val r = Recorder()
+        val waits = (2..5).associate { "v$it" to CompletableDeferred<String?>() }
+        val sw = switcher(q, r) { waits.getValue(it.item.id).await() }
+        assertEquals(QueueSwitcher.Step.STARTED, sw.step(+1))
+        assertEquals(QueueSwitcher.Step.MOVED, sw.step(+1))
+        assertEquals(QueueSwitcher.Step.NONE, sw.step(+1))
+        assertEquals(QueueSwitcher.Step.NONE, sw.step(+1))
+        assertEquals(2, sw.target)
+        waits.getValue("v3").complete("v3")
+        assertEquals(listOf("v3"), r.started)
+        assertEquals(listOf("began", "leave:true@v1", "start:v3"), r.events)
+    }
+
+    @Test fun playlistBackStepsAreCappedToo() {
+        val q = queue("v4", emptyList(), listOf("v3", "v2", "v1"), playlist = true)
+        val r = Recorder()
+        val sw = switcher(q, r) { CompletableDeferred<String?>().await() }
+        sw.step(-1)
+        assertEquals(QueueSwitcher.Step.MOVED, sw.step(-1))
+        assertEquals(QueueSwitcher.Step.NONE, sw.step(-1))
+        assertEquals(-2, sw.target)
+    }
+
+    @Test fun heldPlaybackPutsBackPlayOrPause() {
+        var playing = true
+        val held = HeldPlayback(playing = { playing }, pause = { playing = false }, play = { playing = true })
+        held.hold()
+        assertFalse(playing)
+        held.release()
+        assertTrue(playing) // was playing: plays again
+
+        playing = false
+        held.hold()
+        held.release()
+        assertFalse(playing) // a paused video stays paused when the switch is called off
     }
 }

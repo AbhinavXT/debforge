@@ -19,7 +19,8 @@ internal class VideoRefresh(private val s: VideoSession) {
     private companion object { const val QUALITY_CACHE_MS = 5 * 60_000L }
 
     private var refreshState = LinkRefresh.State()
-    private var refreshing = false
+    private val flag = RefreshFlag()
+    private val refreshing get() = flag.active
     private var triedMp4Fallback = false // a YouTube stream that the device could not decode is switched to MP4 once
     private var networkWatch: kotlinx.coroutines.Job? = null
 
@@ -27,6 +28,8 @@ internal class VideoRefresh(private val s: VideoSession) {
     fun resetBudget() {
         refreshState = LinkRefresh.State()
         triedMp4Fallback = false
+        // A refresh still running belongs to the file before: a failure of this one must still show its dialog.
+        flag.reset()
     }
 
     fun cancel() {
@@ -54,7 +57,7 @@ internal class VideoRefresh(private val s: VideoSession) {
             return
         }
         refreshState = next
-        refreshing = true
+        val refresh = flag.begin()
         val position = s.player?.currentPosition ?: s.resumePosition
         s.scope.launch {
             try {
@@ -77,7 +80,7 @@ internal class VideoRefresh(private val s: VideoSession) {
                 s.subtitles = s.subtitleResolver.refresh(s.subtitles)
                 s.reloadMediaItem(position, play = true)
             } finally {
-                refreshing = false
+                flag.end(refresh)
             }
         }
     }
@@ -163,7 +166,7 @@ internal class VideoRefresh(private val s: VideoSession) {
         if (refreshing || com.abhinavxt.debforge.player.youtube.YouTubeStreaming.sameChoice(ref, target)) return
         val id = s.identity
         val play = s.player?.playWhenReady ?: true
-        refreshing = true
+        val refresh = flag.begin()
         s.scope.launch {
             try {
                 val result = refreshYouTube(QUALITY_CACHE_MS, { _, _, choices ->
@@ -171,7 +174,7 @@ internal class VideoRefresh(private val s: VideoSession) {
                 }, play)
                 if (result != YtRefresh.OK && id == s.identity) failed()
             } finally {
-                refreshing = false
+                flag.end(refresh)
             }
         }
     }
@@ -200,7 +203,7 @@ internal class VideoRefresh(private val s: VideoSession) {
         if (refreshing || target.id == (s.streamQuality?.id ?: com.abhinavxt.debforge.data.provider.StreamQuality.ORIGINAL)) return
         val play = s.player?.playWhenReady ?: true
         val position = s.player?.currentPosition ?: s.resumePosition
-        refreshing = true
+        val refresh = flag.begin()
         s.scope.launch {
             try {
                 val url = try {
@@ -217,7 +220,7 @@ internal class VideoRefresh(private val s: VideoSession) {
                 s.streamQuality = target.takeUnless { original }
                 s.reloadMediaItem(position, play)
             } finally {
-                refreshing = false
+                flag.end(refresh)
             }
         }
     }
@@ -241,7 +244,7 @@ internal class VideoRefresh(private val s: VideoSession) {
         if (refreshing || s.host?.isClosing == true) return
         if (triedMp4Fallback) { s.showYouTubeProblem(s.string(R.string.player_unsupported_body)); return }
         triedMp4Fallback = true
-        refreshing = true
+        val refresh = flag.begin()
         val id = s.identity
         s.scope.launch {
             try {
@@ -253,7 +256,7 @@ internal class VideoRefresh(private val s: VideoSession) {
                     YtRefresh.GONE -> s.showYouTubeProblem(s.string(R.string.player_unsupported_body))
                 }
             } finally {
-                refreshing = false
+                flag.end(refresh)
             }
         }
     }
@@ -292,5 +295,29 @@ internal class VideoRefresh(private val s: VideoSession) {
     fun networkDialogGone() {
         networkWatch?.cancel()
         networkWatch = null
+    }
+}
+
+/**
+ * Whether a refresh is in flight, for the file playing. Each refresh ends only its own turn ([begin] / [end]), so
+ * one that belonged to the file before a [reset] (a switch to the next item) cannot clear or hold the flag.
+ */
+internal class RefreshFlag {
+    private var turn = 0
+    var active = false
+        private set
+
+    fun begin(): Int {
+        active = true
+        return ++turn
+    }
+
+    fun end(turn: Int) {
+        if (turn == this.turn) active = false
+    }
+
+    fun reset() {
+        turn++
+        active = false
     }
 }
