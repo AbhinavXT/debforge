@@ -1147,6 +1147,11 @@
     <string name="yt_loading_all_unknown">%1$d लोड होत आहे…</string>
     <string name="yt_audio_only">फक्त ऑडिओ</string>
     <string name="yt_playlist_folder">प्लेलिस्ट फोल्डरमध्ये जतन करा</string>
+    <string name="yt_playlist_play_capped">पहिले %1$d व्हिडिओ प्ले होत आहेत</string>
+    <plurals name="yt_playlist_play_partial">
+        <item quantity="one">प्लेलिस्टमधील फक्त %1$d व्हिडिओ लोड होऊ शकला</item>
+        <item quantity="other">प्लेलिस्टमधील फक्त %1$d व्हिडिओ लोड होऊ शकले</item>
+    </plurals>
     <string name="yt_badge_downloaded">डाउनलोड झाले</string>
     <string name="yt_badge_queued">रांगेत</string>
     <string name="yt_badge_unavailable">उपलब्ध नाही</string>
@@ -1469,6 +1474,16 @@
     <plurals name="media_group_tracks">
         <item quantity="one">%d ट्रॅक</item>
         <item quantity="other">%d ट्रॅक</item>
+    </plurals>
+    <string name="media_video_list_empty_body">एखाद्या व्हिडिओच्या “आणखी कृती” मेनूमधून व्हिडिओ जोडा.</string>
+    <string name="media_playlist_delete_body_video">“%1$s” हटवली जाईल. व्हिडिओ डाउनलोड केलेले राहतील.</string>
+    <plurals name="media_group_videos">
+        <item quantity="one">%d व्हिडिओ</item>
+        <item quantity="other">%d व्हिडिओ</item>
+    </plurals>
+    <plurals name="media_added_videos_to_playlist_n">
+        <item quantity="one">%1$d व्हिडिओ %2$s मध्ये जोडला</item>
+        <item quantity="other">%1$d व्हिडिओ %2$s मध्ये जोडले</item>
     </plurals>
     <string name="media_stream_badge">स्ट्रीम</string>
     <string name="media_yt_mode_audio">ऑडिओ</string>

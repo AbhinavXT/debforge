@@ -1241,6 +1241,13 @@
     <string name="yt_loading_all_unknown">Загрузка %1$d…</string>
     <string name="yt_audio_only">Только аудио</string>
     <string name="yt_playlist_folder">Сохранять в папку плейлиста</string>
+    <string name="yt_playlist_play_capped">Воспроизводятся первые %1$d видео</string>
+    <plurals name="yt_playlist_play_partial">
+        <item quantity="one">Удалось загрузить только %1$d видео из плейлиста</item>
+        <item quantity="few">Удалось загрузить только %1$d видео из плейлиста</item>
+        <item quantity="many">Удалось загрузить только %1$d видео из плейлиста</item>
+        <item quantity="other">Удалось загрузить только %1$d видео из плейлиста</item>
+    </plurals>
     <string name="yt_badge_downloaded">Скачано</string>
     <string name="yt_badge_queued">В очереди</string>
     <string name="yt_badge_unavailable">Недоступно</string>
@@ -1597,6 +1604,20 @@
         <item quantity="few">%d трека</item>
         <item quantity="many">%d треков</item>
         <item quantity="other">%d трека</item>
+    </plurals>
+    <string name="media_video_list_empty_body">Добавляйте видео через меню «Ещё действия» у видео.</string>
+    <string name="media_playlist_delete_body_video">Плейлист «%1$s» будет удалён. Видео останутся загруженными.</string>
+    <plurals name="media_group_videos">
+        <item quantity="one">%d видео</item>
+        <item quantity="few">%d видео</item>
+        <item quantity="many">%d видео</item>
+        <item quantity="other">%d видео</item>
+    </plurals>
+    <plurals name="media_added_videos_to_playlist_n">
+        <item quantity="one">%1$d видео добавлено в %2$s</item>
+        <item quantity="few">%1$d видео добавлено в %2$s</item>
+        <item quantity="many">%1$d видео добавлено в %2$s</item>
+        <item quantity="other">%1$d видео добавлено в %2$s</item>
     </plurals>
     <string name="media_stream_badge">Онлайн</string>
     <string name="media_yt_mode_audio">Аудио</string>

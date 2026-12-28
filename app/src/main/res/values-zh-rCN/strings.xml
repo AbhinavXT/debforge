@@ -1100,6 +1100,10 @@
     <string name="yt_loading_all_unknown">正在加载 %1$d…</string>
     <string name="yt_audio_only">仅音频</string>
     <string name="yt_playlist_folder">保存到播放列表文件夹</string>
+    <string name="yt_playlist_play_capped">正在播放前 %1$d 个视频</string>
+    <plurals name="yt_playlist_play_partial">
+        <item quantity="other">播放列表中只加载了 %1$d 个视频</item>
+    </plurals>
     <string name="yt_badge_downloaded">已下载</string>
     <string name="yt_badge_queued">已排队</string>
     <string name="yt_badge_unavailable">不可用</string>
@@ -1405,6 +1409,14 @@
     <string name="media_shuffle">随机播放</string>
     <plurals name="media_group_tracks">
         <item quantity="other">%d 首曲目</item>
+    </plurals>
+    <string name="media_video_list_empty_body">可通过视频的“更多操作”菜单添加视频。</string>
+    <string name="media_playlist_delete_body_video">将删除“%1$s”。视频仍保留在已下载中。</string>
+    <plurals name="media_group_videos">
+        <item quantity="other">%d 个视频</item>
+    </plurals>
+    <plurals name="media_added_videos_to_playlist_n">
+        <item quantity="other">已将 %1$d 个视频添加到 %2$s</item>
     </plurals>
     <string name="media_stream_badge">在线</string>
     <string name="media_yt_mode_audio">音频</string>

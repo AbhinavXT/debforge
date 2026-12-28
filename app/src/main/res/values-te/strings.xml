@@ -1147,6 +1147,11 @@
     <string name="yt_loading_all_unknown">%1$d లోడ్ అవుతోంది…</string>
     <string name="yt_audio_only">ఆడియో మాత్రమే</string>
     <string name="yt_playlist_folder">ప్లేలిస్ట్ ఫోల్డర్‌లో సేవ్ చేయి</string>
+    <string name="yt_playlist_play_capped">మొదటి %1$d వీడియోలు ప్లే అవుతున్నాయి</string>
+    <plurals name="yt_playlist_play_partial">
+        <item quantity="one">ప్లేలిస్ట్‌లోని %1$d వీడియో మాత్రమే లోడ్ అయింది</item>
+        <item quantity="other">ప్లేలిస్ట్‌లోని %1$d వీడియోలు మాత్రమే లోడ్ అయ్యాయి</item>
+    </plurals>
     <string name="yt_badge_downloaded">డౌన్‌లోడ్ అయింది</string>
     <string name="yt_badge_queued">క్యూలో ఉంది</string>
     <string name="yt_badge_unavailable">అందుబాటులో లేదు</string>
@@ -1469,6 +1474,16 @@
     <plurals name="media_group_tracks">
         <item quantity="one">%d ట్రాక్</item>
         <item quantity="other">%d ట్రాక్‌లు</item>
+    </plurals>
+    <string name="media_video_list_empty_body">ఏదైనా వీడియో యొక్క “మరిన్ని చర్యలు” మెను నుండి వీడియోలను జోడించండి.</string>
+    <string name="media_playlist_delete_body_video">“%1$s” తొలగించబడుతుంది. వీడియోలు డౌన్‌లోడ్ అయినట్లే ఉంటాయి.</string>
+    <plurals name="media_group_videos">
+        <item quantity="one">%d వీడియో</item>
+        <item quantity="other">%d వీడియోలు</item>
+    </plurals>
+    <plurals name="media_added_videos_to_playlist_n">
+        <item quantity="one">%1$d వీడియో %2$sకి జోడించబడింది</item>
+        <item quantity="other">%1$d వీడియోలు %2$sకి జోడించబడ్డాయి</item>
     </plurals>
     <string name="media_stream_badge">స్ట్రీమ్</string>
     <string name="media_yt_mode_audio">ఆడియో</string>

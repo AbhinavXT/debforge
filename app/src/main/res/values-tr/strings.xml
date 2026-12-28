@@ -1147,6 +1147,11 @@
     <string name="yt_loading_all_unknown">%1$d yükleniyor…</string>
     <string name="yt_audio_only">Yalnızca ses</string>
     <string name="yt_playlist_folder">Oynatma listesi klasörüne kaydet</string>
+    <string name="yt_playlist_play_capped">İlk %1$d video oynatılıyor</string>
+    <plurals name="yt_playlist_play_partial">
+        <item quantity="one">Oynatma listesinden yalnızca %1$d video yüklenebildi</item>
+        <item quantity="other">Oynatma listesinden yalnızca %1$d video yüklenebildi</item>
+    </plurals>
     <string name="yt_badge_downloaded">İndirildi</string>
     <string name="yt_badge_queued">Sırada</string>
     <string name="yt_badge_unavailable">Kullanılamıyor</string>
@@ -1469,6 +1474,16 @@
     <plurals name="media_group_tracks">
         <item quantity="one">%d parça</item>
         <item quantity="other">%d parça</item>
+    </plurals>
+    <string name="media_video_list_empty_body">Bir videonun “Diğer işlemler” menüsünden video ekleyin.</string>
+    <string name="media_playlist_delete_body_video">“%1$s” silinecek. Videolar indirilmiş olarak kalır.</string>
+    <plurals name="media_group_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d video</item>
+    </plurals>
+    <plurals name="media_added_videos_to_playlist_n">
+        <item quantity="one">%1$d video %2$s listesine eklendi</item>
+        <item quantity="other">%1$d video %2$s listesine eklendi</item>
     </plurals>
     <string name="media_stream_badge">Akış</string>
     <string name="media_yt_mode_audio">Ses</string>

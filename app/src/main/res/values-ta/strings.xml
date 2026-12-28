@@ -1147,6 +1147,11 @@
     <string name="yt_loading_all_unknown">%1$d ஏற்றப்படுகிறது…</string>
     <string name="yt_audio_only">ஆடியோ மட்டும்</string>
     <string name="yt_playlist_folder">பிளேலிஸ்ட் கோப்புறையில் சேமி</string>
+    <string name="yt_playlist_play_capped">முதல் %1$d வீடியோக்கள் இயக்கப்படுகின்றன</string>
+    <plurals name="yt_playlist_play_partial">
+        <item quantity="one">பிளேலிஸ்ட்டின் %1$d வீடியோவை மட்டுமே ஏற்ற முடிந்தது</item>
+        <item quantity="other">பிளேலிஸ்ட்டின் %1$d வீடியோக்களை மட்டுமே ஏற்ற முடிந்தது</item>
+    </plurals>
     <string name="yt_badge_downloaded">பதிவிறக்கப்பட்டது</string>
     <string name="yt_badge_queued">வரிசையில்</string>
     <string name="yt_badge_unavailable">கிடைக்கவில்லை</string>
@@ -1469,6 +1474,16 @@
     <plurals name="media_group_tracks">
         <item quantity="one">%d டிராக்</item>
         <item quantity="other">%d டிராக்குகள்</item>
+    </plurals>
+    <string name="media_video_list_empty_body">ஒரு வீடியோவின் “மேலும் செயல்கள்” மெனுவிலிருந்து வீடியோக்களைச் சேர்க்கவும்.</string>
+    <string name="media_playlist_delete_body_video">“%1$s” நீக்கப்படும். வீடியோக்கள் பதிவிறக்கப்பட்டபடியே இருக்கும்.</string>
+    <plurals name="media_group_videos">
+        <item quantity="one">%d வீடியோ</item>
+        <item quantity="other">%d வீடியோக்கள்</item>
+    </plurals>
+    <plurals name="media_added_videos_to_playlist_n">
+        <item quantity="one">%1$d வீடியோ %2$s இல் சேர்க்கப்பட்டது</item>
+        <item quantity="other">%1$d வீடியோக்கள் %2$s இல் சேர்க்கப்பட்டன</item>
     </plurals>
     <string name="media_stream_badge">ஸ்ட்ரீம்</string>
     <string name="media_yt_mode_audio">ஆடியோ</string>

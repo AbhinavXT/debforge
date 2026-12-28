@@ -1100,6 +1100,10 @@
     <string name="yt_loading_all_unknown">Memuat %1$d…</string>
     <string name="yt_audio_only">Hanya audio</string>
     <string name="yt_playlist_folder">Simpan ke folder playlist</string>
+    <string name="yt_playlist_play_capped">Memutar %1$d video pertama</string>
+    <plurals name="yt_playlist_play_partial">
+        <item quantity="other">Hanya %1$d video dari playlist yang dapat dimuat</item>
+    </plurals>
     <string name="yt_badge_downloaded">Terunduh</string>
     <string name="yt_badge_queued">Antre</string>
     <string name="yt_badge_unavailable">Tidak tersedia</string>
@@ -1405,6 +1409,14 @@
     <string name="media_shuffle">Acak</string>
     <plurals name="media_group_tracks">
         <item quantity="other">%d lagu</item>
+    </plurals>
+    <string name="media_video_list_empty_body">Tambahkan video dari menu “Tindakan lainnya” pada video.</string>
+    <string name="media_playlist_delete_body_video">“%1$s” akan dihapus. Video tetap terunduh.</string>
+    <plurals name="media_group_videos">
+        <item quantity="other">%d video</item>
+    </plurals>
+    <plurals name="media_added_videos_to_playlist_n">
+        <item quantity="other">%1$d video ditambahkan ke %2$s</item>
     </plurals>
     <string name="media_stream_badge">Stream</string>
     <string name="media_yt_mode_audio">Audio</string>

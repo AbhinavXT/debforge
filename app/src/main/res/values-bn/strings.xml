@@ -1147,6 +1147,11 @@
     <string name="yt_loading_all_unknown">%1$d লোড হচ্ছে…</string>
     <string name="yt_audio_only">শুধু অডিও</string>
     <string name="yt_playlist_folder">প্লেলিস্ট ফোল্ডারে সংরক্ষণ করুন</string>
+    <string name="yt_playlist_play_capped">প্রথম %1$dটি ভিডিও চালানো হচ্ছে</string>
+    <plurals name="yt_playlist_play_partial">
+        <item quantity="one">প্লেলিস্টের মাত্র %1$dটি ভিডিও লোড করা গেছে</item>
+        <item quantity="other">প্লেলিস্টের মাত্র %1$dটি ভিডিও লোড করা গেছে</item>
+    </plurals>
     <string name="yt_badge_downloaded">ডাউনলোড হয়েছে</string>
     <string name="yt_badge_queued">সারিতে আছে</string>
     <string name="yt_badge_unavailable">উপলব্ধ নয়</string>
@@ -1469,6 +1474,16 @@
     <plurals name="media_group_tracks">
         <item quantity="one">%d টি ট্র্যাক</item>
         <item quantity="other">%d টি ট্র্যাক</item>
+    </plurals>
+    <string name="media_video_list_empty_body">কোনো ভিডিওর “আরও অ্যাকশন” মেনু থেকে ভিডিও যোগ করুন।</string>
+    <string name="media_playlist_delete_body_video">“%1$s” মুছে যাবে। ভিডিওগুলো ডাউনলোড করাই থাকবে।</string>
+    <plurals name="media_group_videos">
+        <item quantity="one">%d টি ভিডিও</item>
+        <item quantity="other">%d টি ভিডিও</item>
+    </plurals>
+    <plurals name="media_added_videos_to_playlist_n">
+        <item quantity="one">%1$dটি ভিডিও %2$s-এ যোগ করা হয়েছে</item>
+        <item quantity="other">%1$dটি ভিডিও %2$s-এ যোগ করা হয়েছে</item>
     </plurals>
     <string name="media_stream_badge">স্ট্রিম</string>
     <string name="media_yt_mode_audio">অডিও</string>

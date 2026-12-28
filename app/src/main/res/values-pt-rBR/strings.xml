@@ -1194,6 +1194,12 @@
     <string name="yt_loading_all_unknown">Carregando %1$d…</string>
     <string name="yt_audio_only">Somente áudio</string>
     <string name="yt_playlist_folder">Salvar na pasta da playlist</string>
+    <string name="yt_playlist_play_capped">Reproduzindo os primeiros %1$d vídeos</string>
+    <plurals name="yt_playlist_play_partial">
+        <item quantity="one">Só foi possível carregar %1$d vídeo da playlist</item>
+        <item quantity="many">Só foi possível carregar %1$d vídeos da playlist</item>
+        <item quantity="other">Só foi possível carregar %1$d vídeos da playlist</item>
+    </plurals>
     <string name="yt_badge_downloaded">Baixado</string>
     <string name="yt_badge_queued">Na fila</string>
     <string name="yt_badge_unavailable">Indisponível</string>
@@ -1533,6 +1539,18 @@
         <item quantity="one">%d faixa</item>
         <item quantity="many">%d faixas</item>
         <item quantity="other">%d faixas</item>
+    </plurals>
+    <string name="media_video_list_empty_body">Adicione vídeos pelo menu “Mais ações” de um vídeo.</string>
+    <string name="media_playlist_delete_body_video">“%1$s” será excluída. Os vídeos continuam baixados.</string>
+    <plurals name="media_group_videos">
+        <item quantity="one">%d vídeo</item>
+        <item quantity="many">%d vídeos</item>
+        <item quantity="other">%d vídeos</item>
+    </plurals>
+    <plurals name="media_added_videos_to_playlist_n">
+        <item quantity="one">%1$d vídeo adicionado a %2$s</item>
+        <item quantity="many">%1$d vídeos adicionados a %2$s</item>
+        <item quantity="other">%1$d vídeos adicionados a %2$s</item>
     </plurals>
     <string name="media_stream_badge">Streaming</string>
     <string name="media_yt_mode_audio">Áudio</string>
