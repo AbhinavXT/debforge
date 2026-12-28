@@ -17,7 +17,7 @@ import javax.inject.Singleton
 
 private val Context.audioListsStore by preferencesDataStore(name = "debforge_audio_lists")
 
-data class Playlist(val id: String, val name: String, val trackIds: List<String>)
+data class Playlist(val id: String, val name: String, val trackIds: List<String>, val kind: ListKind = ListKind.AUDIO)
 
 data class AudioListsState(
     val favourites: Set<String> = emptySet(),
@@ -27,7 +27,7 @@ data class AudioListsState(
 ) {
     /** Playlists as typed entries; malformed tokens are dropped. */
     fun typedPlaylists(): List<TypedPlaylist> =
-        playlists.map { p -> TypedPlaylist(p.id, p.name, p.trackIds.mapNotNull { PlaylistEntry.parse(it) }) }
+        playlists.map { p -> TypedPlaylist(p.id, p.name, p.trackIds.mapNotNull { PlaylistEntry.parse(it) }, p.kind) }
 }
 
 const val MAX_YOUTUBE_ITEMS = 2000
@@ -47,10 +47,11 @@ internal fun AudioListsState.pruneMeta(): AudioListsState {
 }
 
 internal fun AudioListsState.addYouTube(
-    listId: String, videoId: String, mode: YouTubeMode, meta: YouTubeMeta
+    listId: String, videoId: String, requested: YouTubeMode, meta: YouTubeMeta
 ): Pair<AudioListsState, YouTubeAddResult> {
     if (!PlaylistEntry.isValidVideoId(videoId)) return this to YouTubeAddResult.INVALID_ID
     val list = playlists.firstOrNull { it.id == listId } ?: return this to YouTubeAddResult.NO_SUCH_LIST
+    val mode = if (list.kind == ListKind.VIDEO) YouTubeMode.VIDEO else requested
     val token = PlaylistEntry.format(PlaylistEntry.YouTube(videoId, mode))
     if (token in list.trackIds) return this to YouTubeAddResult.ALREADY_IN_LIST
     // The video is already here in the other mode: switch it in place (same position) rather than hold two entries.
@@ -68,8 +69,10 @@ internal fun AudioListsState.addYouTube(
 data class QueueSaveResult(val name: String, val saved: Int, val limited: Boolean)
 
 /** A new playlist [listId] holding [items] in order; duplicates are added once. A blank [name] changes nothing (null result). */
-internal fun AudioListsState.createWith(listId: String, name: String, items: List<Pair<PlaylistEntry, YouTubeMeta>>): Pair<AudioListsState, QueueSaveResult>? {
-    var s = create(listId, name)
+internal fun AudioListsState.createWith(
+    listId: String, name: String, items: List<Pair<PlaylistEntry, YouTubeMeta>>, kind: ListKind = ListKind.AUDIO
+): Pair<AudioListsState, QueueSaveResult>? {
+    var s = create(listId, name, kind)
     val stored = s.playlists.firstOrNull { it.id == listId }?.name ?: return null
     var saved = 0
     var limited = false
@@ -88,19 +91,19 @@ internal fun AudioListsState.createWith(listId: String, name: String, items: Lis
 }
 
 /** Blank names are ignored (state unchanged). */
-internal fun AudioListsState.create(listId: String, name: String): AudioListsState {
+internal fun AudioListsState.create(listId: String, name: String, kind: ListKind = ListKind.AUDIO): AudioListsState {
     val n = name.trim()
-    return if (n.isEmpty()) this else copy(playlists = playlists + Playlist(listId, uniqueName(n, null), emptyList()))
+    return if (n.isEmpty()) this else copy(playlists = playlists + Playlist(listId, uniqueName(n, null, kind), emptyList(), kind))
 }
 
 internal fun AudioListsState.rename(listId: String, name: String): AudioListsState {
     val n = name.trim()
-    return if (n.isEmpty()) this else mapList(listId) { it.copy(name = uniqueName(n, listId)) }
+    return if (n.isEmpty()) this else mapList(listId) { it.copy(name = uniqueName(n, listId, it.kind)) }
 }
 
-/** [name] as is, or with " (2)", " (3)"... when another playlist (not [ownId]) has it, ignoring case and outer spaces. */
-private fun AudioListsState.uniqueName(name: String, ownId: String?): String {
-    val taken = playlists.filter { it.id != ownId }.map { it.name.trim().lowercase() }.toSet()
+/** [name] as is, or with " (2)", " (3)"... when another playlist of [kind] (not [ownId]) has it, ignoring case and outer spaces. */
+private fun AudioListsState.uniqueName(name: String, ownId: String?, kind: ListKind): String {
+    val taken = playlists.filter { it.id != ownId && it.kind == kind }.map { it.name.trim().lowercase() }.toSet()
     if (name.lowercase() !in taken) return name
     var k = 2
     while ("$name ($k)".lowercase() in taken) k++
@@ -116,7 +119,13 @@ internal fun AudioListsState.pruneTracks(ids: Set<String>) = copy(
 internal fun AudioListsState.delete(listId: String) = copy(playlists = playlists.filter { it.id != listId }).pruneMeta()
 
 internal fun AudioListsState.add(listId: String, ids: Collection<String>) =
-    mapList(listId) { it.copy(trackIds = (it.trackIds + ids).distinct()) }
+    mapList(listId) { it.copy(trackIds = PlaylistEntry.tokensFor(it.kind, it.trackIds + ids)) }
+
+/** Moves the track at [from] to position [to] (indices into [Playlist.trackIds]); an index out of range changes nothing. */
+internal fun AudioListsState.move(listId: String, from: Int, to: Int) = mapList(listId) { l ->
+    if (from == to || from !in l.trackIds.indices || to !in l.trackIds.indices) l
+    else l.copy(trackIds = l.trackIds.toMutableList().apply { add(to, removeAt(from)) })
+}
 
 internal fun AudioListsState.remove(listId: String, id: String) =
     mapList(listId) { it.copy(trackIds = it.trackIds - id) }.pruneMeta()
@@ -129,7 +138,12 @@ private fun AudioListsState.mapList(listId: String, f: (Playlist) -> Playlist) =
 internal fun encodeFavourites(s: AudioListsState): String = JSONArray(s.favourites.toList()).toString()
 
 internal fun encodePlaylists(s: AudioListsState): String = JSONArray().also { a ->
-    s.playlists.forEach { a.put(JSONObject().put("i", it.id).put("n", it.name).put("t", JSONArray(it.trackIds))) }
+    s.playlists.forEach { p ->
+        val o = JSONObject().put("i", p.id).put("n", p.name).put("t", JSONArray(p.trackIds))
+        // Only video lists carry "k", so audio lists stay byte for byte what older versions wrote.
+        if (p.kind == ListKind.VIDEO) o.put("k", "v")
+        a.put(o)
+    }
 }.toString()
 
 internal fun encodeYouTubeMeta(s: AudioListsState): String =
@@ -158,7 +172,8 @@ internal fun decodeAudioLists(fav: String?, lists: String?, ym: String? = null):
                 runCatching {
                     val o = a.getJSONObject(i)
                     val t = o.getJSONArray("t")
-                    Playlist(o.getString("i"), o.getString("n"), (0 until t.length()).mapNotNull { runCatching { t.getString(it) }.getOrNull() })
+                    Playlist(o.getString("i"), o.getString("n"), (0 until t.length()).mapNotNull { runCatching { t.getString(it) }.getOrNull() },
+                        if (o.optString("k") == "v") ListKind.VIDEO else ListKind.AUDIO)
                 }.getOrNull()
             }
         }
@@ -166,7 +181,7 @@ internal fun decodeAudioLists(fav: String?, lists: String?, ym: String? = null):
     ytMeta = decodeYouTubeMeta(ym)
 )
 
-/** Favourites and playlists of downloaded audio, by download id. Ids whose file is gone are filtered at read time. */
+/** Favourites (audio) and audio or video playlists, by download id or YouTube token. Ids whose file is gone are filtered at read time. */
 @Singleton
 class AudioLists @Inject constructor(@ApplicationContext private val context: Context) {
 
@@ -203,19 +218,21 @@ class AudioLists @Inject constructor(@ApplicationContext private val context: Co
     suspend fun toggleFavourite(id: String) = update { it.toggleFavourite(id) }
 
     /** Returns the new playlist id, or "" when the name is blank. */
-    suspend fun create(name: String): String {
+    suspend fun create(name: String, kind: ListKind = ListKind.AUDIO): String {
         if (name.isBlank()) return ""
         val id = UUID.randomUUID().toString()
-        update { it.create(id, name) }
+        update { it.create(id, name, kind) }
         return id
     }
 
     /** Creates a playlist from [items] in one write; null when the name is blank or the write failed. */
-    suspend fun createWith(name: String, items: List<Pair<PlaylistEntry, YouTubeMeta>>): QueueSaveResult? {
+    suspend fun createWith(
+        name: String, items: List<Pair<PlaylistEntry, YouTubeMeta>>, kind: ListKind = ListKind.AUDIO
+    ): QueueSaveResult? {
         var result: QueueSaveResult? = null
         runCatching {
             context.audioListsStore.edit { prefs ->
-                prefs.decode().createWith(UUID.randomUUID().toString(), name, items)?.let { (next, r) -> prefs.write(next); result = r }
+                prefs.decode().createWith(UUID.randomUUID().toString(), name, items, kind)?.let { (next, r) -> prefs.write(next); result = r }
             }
         }.onFailure { result = null }
         return result
@@ -225,6 +242,7 @@ class AudioLists @Inject constructor(@ApplicationContext private val context: Co
     suspend fun delete(listId: String) = update { it.delete(listId) }
     suspend fun add(listId: String, ids: Collection<String>) = update { it.add(listId, ids) }
     suspend fun remove(listId: String, id: String) = update { it.remove(listId, id) }
+    suspend fun move(listId: String, from: Int, to: Int) = update { it.move(listId, from, to) }
 
     /** Adds a YouTube item with its metadata; a duplicate token is not added twice, and at [MAX_YOUTUBE_ITEMS] adds are refused. */
     suspend fun addYouTube(listId: String, videoId: String, mode: YouTubeMode, meta: YouTubeMeta): YouTubeAddResult {

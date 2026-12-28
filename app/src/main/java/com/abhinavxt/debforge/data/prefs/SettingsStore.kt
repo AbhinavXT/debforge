@@ -45,6 +45,8 @@ class SettingsStore @Inject constructor(
 ) {
     private val keyDownloadDir = stringPreferencesKey("download_dir")
     private val keySortOrder = intPreferencesKey("sort_order")
+    private val keyMediaSortAudio = stringPreferencesKey("media_sort_audio")
+    private val keyMediaSortVideo = stringPreferencesKey("media_sort_video")
     private val keyThemeMode = intPreferencesKey("theme_mode")
     private val keyDynamicColor = booleanPreferencesKey("dynamic_color")
     private val keyTmdbKey = stringPreferencesKey("tmdb_api_key")
@@ -140,6 +142,14 @@ class SettingsStore @Inject constructor(
             val ordinal = prefs[keySortOrder] ?: SortOrder.DATE_DESC.ordinal
             SortOrder.entries.getOrElse(ordinal) { SortOrder.DATE_DESC }
         }
+
+    /** Sort order of the Media tab's Audio and Videos sections, each remembered on its own. */
+    val mediaSortAudioFlow: Flow<SortOrder> = context.settingsDataStore.data.map { sortByName(it[keyMediaSortAudio]) }
+    val mediaSortVideoFlow: Flow<SortOrder> = context.settingsDataStore.data.map { sortByName(it[keyMediaSortVideo]) }
+    suspend fun setMediaSortAudio(v: SortOrder) = context.settingsDataStore.edit { it[keyMediaSortAudio] = v.name }
+    suspend fun setMediaSortVideo(v: SortOrder) = context.settingsDataStore.edit { it[keyMediaSortVideo] = v.name }
+
+    private fun sortByName(name: String?) = SortOrder.entries.firstOrNull { it.name == name } ?: SortOrder.DATE_DESC
 
     val themeModeFlow: Flow<ThemeMode> = context.settingsDataStore.data
         .map { prefs ->
@@ -585,7 +595,8 @@ class SettingsStore @Inject constructor(
     )
     /** May be blank on purpose (nothing avoided, no site left unblocked). */
     private val backupStrings get() = listOf(keyReleaseAvoid, keyReleasePrefer, keyAdBlockOffSites, keyYouTubeQuality,
-        keyAudioLanguage, keySubtitleLanguage, keySubtitleStyle, keyNotificationButtons, keySponsorCategories, keyOnlineSubsWhenNone, keyGridSize, keyHomeRowsHidden, keyTabs, keyStartTab, keyEqLevels, keyEqPresetName, keyShowPrefs)
+        keyAudioLanguage, keySubtitleLanguage, keySubtitleStyle, keyNotificationButtons, keySponsorCategories, keyOnlineSubsWhenNone, keyGridSize, keyHomeRowsHidden, keyTabs, keyStartTab, keyEqLevels, keyEqPresetName, keyShowPrefs,
+        keyMediaSortAudio, keyMediaSortVideo)
     private val backupInts get() = listOf(keySortOrder, keyThemeMode, keyScheduleStart, keyScheduleEnd, keySpeedLimit, keyAutoDeleteDays,
         keyExpiryReminder, keyAudioSkipSeconds, keyStorageLimitGb, keyFadeSeconds, keyEqPreset, keyEqBass)
 
