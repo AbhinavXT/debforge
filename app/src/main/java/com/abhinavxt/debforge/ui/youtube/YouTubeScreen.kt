@@ -69,6 +69,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Close
@@ -317,6 +320,7 @@ fun YouTubeScreen(
     val streamingUrl by viewModel.streamingUrl.collectAsStateWithLifecycle()
     // A tapped result still resolving: Back (registered after the one above, so it wins) and leaving the tab drop it.
     androidx.activity.compose.BackHandler(streamingUrl != null, viewModel::cancelStart)
+    androidx.activity.compose.BackHandler((ui as? YouTubeUi.Playlist)?.starting == true, viewModel::cancelStart)
     val activity = remember(context) {
         generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity }
     }
@@ -342,6 +346,7 @@ fun YouTubeScreen(
                     YouTubeEvent.ObserveFailed -> msgObserveFailed
                     YouTubeEvent.AddedToPlayQueue -> msgQueueAdded
                     YouTubeEvent.AlreadyInPlayQueue -> msgQueueAlready
+                    YouTubeEvent.PlayCapped -> res.getString(R.string.yt_playlist_play_capped, PLAY_CAP)
                     is YouTubeEvent.StreamFailed -> res.getString(errorText(e.kind))
                     is YouTubeEvent.PlaylistAdd -> res.getString(playlistAddMessage(e.result, e.mode), e.listName)
                     is YouTubeEvent.BatchDone -> listOfNotNull(
@@ -350,7 +355,7 @@ fun YouTubeScreen(
                         e.failed.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.yt_batch_failed, it, it) },
                     ).joinToString(" · ")
                 },
-                actionLabel = if (e == YouTubeEvent.QUEUE_FAILED || e == YouTubeEvent.FollowFailed || e == YouTubeEvent.ObserveFailed || e is YouTubeEvent.StreamFailed || e is YouTubeEvent.PlaylistAdd || e == YouTubeEvent.AddedToPlayQueue || e == YouTubeEvent.AlreadyInPlayQueue) null else viewDownloads,
+                actionLabel = if (e == YouTubeEvent.QUEUE_FAILED || e == YouTubeEvent.FollowFailed || e == YouTubeEvent.ObserveFailed || e is YouTubeEvent.StreamFailed || e is YouTubeEvent.PlaylistAdd || e == YouTubeEvent.AddedToPlayQueue || e == YouTubeEvent.AlreadyInPlayQueue || e == YouTubeEvent.PlayCapped) null else viewDownloads,
                 duration = if (queuedOk) SnackbarDuration.Long else SnackbarDuration.Short,
             )
             if (r == SnackbarResult.ActionPerformed) onOpenDownloads()
@@ -433,7 +438,7 @@ fun YouTubeScreen(
                         onBetween = viewModel::selectPlaylistBetween, onQuality = viewModel::setPlaylistQuality,
                         onAudioOnly = viewModel::setPlaylistAudioOnly, onFolder = viewModel::setPlaylistFolder,
                         onLoadMore = viewModel::loadMorePlaylist, onLoadAll = viewModel::loadAllPlaylist,
-                        onCancelLoad = viewModel::cancelLoadAll, onDownload = viewModel::downloadPlaylist,
+                        onCancelLoad = viewModel::cancelLoadAll, onDownload = viewModel::downloadPlaylist, onPlay = viewModel::playPlaylist,
                         onCancelBatch = viewModel::cancelBatch,
                         observing = observedPlaylistSub != null, observeBusy = observeBusy,
                         onObserve = { on ->
@@ -968,6 +973,8 @@ class PlaylistActions(
     val onQuality: (DefaultQuality) -> Unit = {}, val onAudioOnly: (Boolean) -> Unit = {}, val onFolder: (Boolean) -> Unit = {},
     val onLoadMore: () -> Unit = {}, val onLoadAll: () -> Unit = {}, val onCancelLoad: () -> Unit = {},
     val onDownload: () -> Unit = {}, val onCancelBatch: () -> Unit = {},
+    /** True: shuffled. */
+    val onPlay: (Boolean) -> Unit = {},
     val observing: Boolean = false, val observeBusy: Boolean = false, val onObserve: (Boolean) -> Unit = {},
 )
 
@@ -1047,6 +1054,7 @@ private fun PlaylistState(
                     )
                 }
             } else {
+                item { PlayRow(p, a.onPlay) }
                 item {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         listOf(DefaultQuality.BEST, DefaultQuality.P1080, DefaultQuality.P720, DefaultQuality.P480).forEachIndexed { i, q ->
@@ -1137,6 +1145,26 @@ private fun PlaylistState(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Play and Shuffle for the ticked videos; with "Audio only" on they listen instead. */
+@Composable
+private fun PlayRow(p: YouTubeUi.Playlist, onPlay: (Boolean) -> Unit) {
+    // Stays enabled while starting (the ViewModel ignores a second tap), so a TV remote keeps its focus.
+    val enabled = p.selected.isNotEmpty() && p.progress == null
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { onPlay(false) }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            if (p.starting) CircularProgressIndicator(Modifier.size(20.dp), color = androidx.compose.material3.LocalContentColor.current, strokeWidth = 2.dp)
+            else Icon(if (p.audioOnly) Icons.Rounded.Headphones else Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(if (p.audioOnly) R.string.yt_listen else R.string.action_play), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        OutlinedButton(onClick = { onPlay(true) }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+            Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.media_shuffle), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

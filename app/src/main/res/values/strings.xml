@@ -1149,6 +1149,7 @@
     <string name="yt_loading_all_unknown">Loading %1$d…</string>
     <string name="yt_audio_only">Audio only</string>
     <string name="yt_playlist_folder">Save to playlist folder</string>
+    <string name="yt_playlist_play_capped">Playing the first %1$d videos</string>
     <string name="yt_badge_downloaded">Downloaded</string>
     <string name="yt_badge_queued">Queued</string>
     <string name="yt_badge_unavailable">Unavailable</string>

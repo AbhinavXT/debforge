@@ -35,6 +35,7 @@ import com.abhinavxt.debforge.download.youtube.EnqueueMode
 import com.abhinavxt.debforge.download.youtube.EnqueueResult
 import com.abhinavxt.debforge.download.youtube.YouTubeEnqueuer
 import com.abhinavxt.debforge.player.AudioPlayer
+import com.abhinavxt.debforge.player.VideoPlaylist
 import com.abhinavxt.debforge.player.youtubeAudioTrack
 import com.abhinavxt.debforge.player.youtube.YouTubeStreaming
 import com.abhinavxt.debforge.ui.browse.PlayRequest
@@ -73,6 +74,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import org.schabi.newpipe.extractor.Page
@@ -115,6 +117,8 @@ sealed interface YouTubeUi {
         val audioOnly: Boolean = false,
         val toFolder: Boolean = false,
         val anchor: String? = null,
+        /** Play or Shuffle was tapped and the queue is being prepared. */
+        val starting: Boolean = false,
         val status: Map<String, PlaylistVideoStatus> = emptyMap(),
     ) : YouTubeUi
     data class Error(val kind: YouTubeErrorKind, val search: Boolean = false, val channel: Boolean = false) : YouTubeUi
@@ -130,6 +134,8 @@ sealed interface YouTubeEvent {
     data object SUBTITLE_ADDED : YouTubeEvent
     /** A playlist batch finished (not cancelled). */
     data class BatchDone(val added: Int, val already: Int, val failed: Int) : YouTubeEvent
+    /** Play or Shuffle took only the first [PLAY_CAP] videos. */
+    data object PlayCapped : YouTubeEvent
     /** Following a channel failed (unreadable channel or no connection). */
     data object FollowFailed : YouTubeEvent
     /** Turning on auto-download failed (a mix, an unreadable playlist, no connection or a YouTube block). */
@@ -144,8 +150,8 @@ sealed interface YouTubeEvent {
     data class PlaylistAdd(val result: YouTubeAddResult, val listName: String, val mode: YouTubeMode = YouTubeMode.AUDIO) : YouTubeEvent
 }
 
-/** A YouTube stream to play, with the video it came from (the watch page shows its related videos). */
-data class StreamPlay(val request: PlayRequest, val video: YouTubeVideo)
+/** A video to play, with the YouTube video a stream came from (the watch page shows its related videos); null for a download. */
+data class StreamPlay(val request: PlayRequest, val video: YouTubeVideo?)
 
 /** What to tell the user after the video's own enqueue [video] and the chosen subtitle's [sub] (null: none chosen). */
 internal fun downloadOutcome(video: YouTubeEvent, sub: YouTubeEvent?): YouTubeEvent = when (video) {
@@ -172,6 +178,7 @@ class YouTubeViewModel @Inject constructor(
     private val audioLists: AudioLists,
     private val subscriptions: com.abhinavxt.debforge.data.subscriptions.SubscriptionRepository,
     private val downloadDao: com.abhinavxt.debforge.data.local.DownloadDao,
+    private val videoPlaylist: VideoPlaylist,
 ) : ViewModel() {
     private val _ui = MutableStateFlow<YouTubeUi>(YouTubeUi.Empty)
     val ui: StateFlow<YouTubeUi> = _ui.asStateFlow()
@@ -564,6 +571,7 @@ class YouTubeViewModel @Inject constructor(
     private var playlistFromVideo = false
 
     private fun loadPlaylist(text: String) {
+        cancelPlay()
         playlistJob?.cancel()
         playlistNext = null
         playlistUrl = text
@@ -611,11 +619,60 @@ class YouTubeViewModel @Inject constructor(
     fun loadAllPlaylist() = pagePlaylist(all = true)
 
     fun cancelLoadAll() {
+        cancelPlay()
         playlistJob?.cancel()
         _ui.update { (it as? YouTubeUi.Playlist)?.copy(loadingMore = false, loadingAll = false) ?: it }
     }
 
-    private fun pagePlaylist(all: Boolean) {
+    private var playChosenJob: Job? = null
+
+    /** Play (or Shuffle) the ticked videos, as video or, with "Audio only" on, through the audio player. */
+    fun playPlaylist(shuffle: Boolean) {
+        val p = _ui.value as? YouTubeUi.Playlist ?: return
+        if (p.selected.isEmpty() || p.progress != null || p.starting || playChosenJob?.isActive == true) return
+        cancelStart() // a single video still resolving must not open over the playlist
+        updatePlaylist { it.copy(starting = true) }
+        playChosenJob = viewModelScope.launch {
+            val player = PlaylistPlayer(
+                current = { _ui.value as? YouTubeUi.Playlist },
+                loadAll = ::loadForPlay,
+                startVideo = videoPlaylist::start,
+                playAudio = { audioPlayer.playMixed(it, 0) },
+            )
+            try {
+                val result = player.play(shuffle)
+                val capped = when (result) {
+                    is PlaylistPlayResult.Video -> {
+                        val started = result.started
+                        if (started == null) _events.send(YouTubeEvent.StreamFailed(YouTubeErrorKind.GENERIC))
+                        else _playRequests.send(StreamPlay(started.request, started.video))
+                        result.capped && started != null
+                    }
+                    is PlaylistPlayResult.Audio -> result.capped
+                    PlaylistPlayResult.Dropped -> false
+                }
+                if (capped) _events.send(YouTubeEvent.PlayCapped)
+            } finally {
+                // A cancelled play was cleared by cancelPlay; a newer one may be starting by now.
+                if (isActive) _ui.update { (it as? YouTubeUi.Playlist)?.copy(starting = false) ?: it }
+            }
+        }
+    }
+
+    private fun cancelPlay() {
+        playChosenJob?.cancel()
+        playChosenJob = null
+        _ui.update { if (it is YouTubeUi.Playlist && it.starting) it.copy(starting = false) else it }
+    }
+
+    /** Load all, for Play: a page already on its way is let finish first. */
+    private suspend fun loadForPlay() {
+        playlistJob?.join()
+        pagePlaylist(all = true, until = PLAY_CAP)
+        playlistJob?.join()
+    }
+
+    private fun pagePlaylist(all: Boolean, until: Int = PLAYLIST_CAP) {
         val p = _ui.value as? YouTubeUi.Playlist ?: return
         if (!p.hasMore || p.loadingMore || p.progress != null || (all && p.isMix)) return
         playlistJob = viewModelScope.launch {
@@ -627,7 +684,7 @@ class YouTubeViewModel @Inject constructor(
                     val page = resolver.playlistMore(playlistUrl, next, (cur.items.lastOrNull()?.index ?: 0) + 1)
                     playlistNext = page.next
                     _ui.update { (it as? YouTubeUi.Playlist)?.let { c -> appendPlaylistPage(c, page.items, page.next != null) } ?: it }
-                } while (all && (_ui.value as? YouTubeUi.Playlist)?.hasMore == true)
+                } while (all && (_ui.value as? YouTubeUi.Playlist)?.let { it.hasMore && it.items.size < until } == true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -682,6 +739,7 @@ class YouTubeViewModel @Inject constructor(
      * download is running and must not be stopped by a tap elsewhere.
      */
     fun openChannel(name: String, url: String, origin: String? = null): Boolean {
+        cancelPlay()
         val cur = _ui.value
         if (cur is YouTubeUi.Playlist && cur.progress != null) return false
         if (cur is YouTubeUi.Results && cur.channelUrl == url) { // already there: Back should still return to the tab it was opened from
@@ -824,6 +882,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** Back, or leaving the YouTube tab, while a tapped result is still resolving: it no longer opens. */
     fun cancelStart() {
+        cancelPlay()
         if (_streamingUrl.value == null) return
         streamJob?.cancel()
         streamJob = null
@@ -935,6 +994,7 @@ class YouTubeViewModel @Inject constructor(
     }
 
     fun reset() {
+        cancelPlay()
         job?.cancel()
         moreJob?.cancel()
         batchJob?.cancel()
@@ -1117,6 +1177,7 @@ class YouTubeViewModel @Inject constructor(
         val p = _ui.value as? YouTubeUi.Playlist ?: return
         val chosen = p.items.filter { it.result.url in p.selected && !it.unavailable }
         if (chosen.isEmpty() || p.progress != null || batchJob?.isActive == true) return
+        cancelPlay()
         playlistJob?.cancel()
         batchJob = viewModelScope.launch {
             if (!StorageAccess.canWrite(context, settings.downloadDirFlow.first())) {
