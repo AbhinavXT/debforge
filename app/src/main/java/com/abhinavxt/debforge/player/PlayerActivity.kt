@@ -357,6 +357,10 @@ class PlayerActivity : ComponentActivity() {
             visibility = View.GONE
             setOnClickListener { showUpNext() }
         }
+        // Its key presses never reach PlayerView, so they don't restart the hide timeout: no timeout while it has focus
+        // (and so while its list is open), or the button would vanish from under the remote.
+        val hideAfterMs = playerView.controllerShowTimeoutMs
+        button.setOnFocusChangeListener { _, focused -> playerView.controllerShowTimeoutMs = if (focused) 0 else hideAfterMs }
         upNextButton = button
         surface.addView(
             button,

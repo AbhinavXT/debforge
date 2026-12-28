@@ -99,6 +99,17 @@ class PlayingVideoTest {
         assertNull(items[null])
     }
 
+    @Test fun aVideoInThePlaylistTwiceGetsTwoRowIds() {
+        assertEquals(listOf("a", "a#2"), upcomingRows(listOf(queued("a"), queued("a"))).map { it.itemId })
+    }
+
+    @Test fun queueItemsKnowTheEpisodesBehindTheOpenedOne() {
+        val items = QueueItems()
+        // Opened episode 5: 4 is behind it and never upcoming, yet Previous goes there.
+        items.note(item("e5"), listOf(queued("e4"), queued("e6")))
+        assertEquals("e4", items["e4"]?.id)
+    }
+
     @Test fun aPlaylistListsItsRestForStreamsAndDownloads() {
         val rows = listOf(EpisodeRow("x", "X"))
         val related = WatchDetails(video = video("a"))

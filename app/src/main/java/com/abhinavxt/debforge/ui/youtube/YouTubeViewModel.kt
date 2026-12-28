@@ -136,6 +136,8 @@ sealed interface YouTubeEvent {
     data class BatchDone(val added: Int, val already: Int, val failed: Int) : YouTubeEvent
     /** Play or Shuffle took only the first [PLAY_CAP] videos. */
     data object PlayCapped : YouTubeEvent
+    /** Play went on with [loaded] videos of a playlist: the rest could not be loaded. */
+    data class PlayPartial(val loaded: Int) : YouTubeEvent
     /** Following a channel failed (unreadable channel or no connection). */
     data object FollowFailed : YouTubeEvent
     /** Turning on auto-download failed (a mix, an unreadable playlist, no connection or a YouTube block). */
@@ -459,6 +461,7 @@ class YouTubeViewModel @Inject constructor(
 
     /** [record]: a word search is added to the recent searches (not when restoring after process death). */
     private fun run(text: String, record: Boolean) {
+        cancelStart() // whatever was still being looked up to play must not open over the new screen
         fromResults = null
         playlistFromVideo = false
         previewBack.clear()
@@ -626,10 +629,10 @@ class YouTubeViewModel @Inject constructor(
 
     private var playChosenJob: Job? = null
 
-    /** Play (or Shuffle) the ticked videos, as video or, with "Audio only" on, through the audio player. */
+    /** Play (or Shuffle) the ticked videos (and downloaded ones when the whole list is meant), as video or, with "Audio only" on, through the audio player. */
     fun playPlaylist(shuffle: Boolean) {
         val p = _ui.value as? YouTubeUi.Playlist ?: return
-        if (p.selected.isEmpty() || p.progress != null || p.starting || playChosenJob?.isActive == true) return
+        if (!canPlay(p) || p.progress != null || p.starting || playChosenJob?.isActive == true) return
         cancelStart() // a single video still resolving must not open over the playlist
         updatePlaylist { it.copy(starting = true) }
         playChosenJob = viewModelScope.launch {
@@ -646,9 +649,13 @@ class YouTubeViewModel @Inject constructor(
                         val started = result.started
                         if (started == null) _events.send(YouTubeEvent.StreamFailed(YouTubeErrorKind.GENERIC))
                         else _playRequests.send(StreamPlay(started.request, started.video))
+                        if (started != null) result.loadedOnly?.let { _events.send(YouTubeEvent.PlayPartial(it)) }
                         result.capped && started != null
                     }
-                    is PlaylistPlayResult.Audio -> result.capped
+                    is PlaylistPlayResult.Audio -> {
+                        result.loadedOnly?.let { _events.send(YouTubeEvent.PlayPartial(it)) }
+                        result.capped
+                    }
                     PlaylistPlayResult.Dropped -> false
                 }
                 if (capped) _events.send(YouTubeEvent.PlayCapped)

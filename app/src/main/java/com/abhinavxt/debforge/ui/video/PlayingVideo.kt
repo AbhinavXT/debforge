@@ -4,6 +4,7 @@ import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.domain.YouTubeVideo
 import com.abhinavxt.debforge.player.QueuedEpisode
 import com.abhinavxt.debforge.player.session.SwitchedVideo
+import com.abhinavxt.debforge.player.session.upcomingKeys
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -55,18 +56,18 @@ internal class WatchDetailsLoader(
 
 /** The list rows for what comes after the playing item. */
 internal fun upcomingRows(upcoming: List<QueuedEpisode>): List<EpisodeRow> =
-    upcoming.map { EpisodeRow(it.item.id, it.title, it.artworkUrl) }
+    upcoming.zip(upcomingKeys(upcoming)) { it, key -> EpisodeRow(key, it.title, it.artworkUrl) }
 
 /**
- * The library files seen in this video's queue, so the page can act on (download) the one now playing.
+ * The library files of this video's queue, so the page can act on (download) the one now playing.
  * A playlist's stand-ins are not files and are left out.
  */
 internal class QueueItems {
     private val seen = HashMap<String, DownloadItem>()
 
-    fun note(opened: DownloadItem?, upcoming: List<QueuedEpisode>) {
+    fun note(opened: DownloadItem?, queued: List<QueuedEpisode>) {
         opened?.let { seen[it.id] = it }
-        upcoming.forEach { if (it.lazy == null) seen[it.item.id] = it.item }
+        queued.forEach { if (it.lazy == null) seen[it.item.id] = it.item }
     }
 
     /** The file [itemId]; null when not known (then nothing is offered rather than the wrong file). */

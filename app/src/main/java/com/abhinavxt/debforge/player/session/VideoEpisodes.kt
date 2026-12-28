@@ -204,9 +204,12 @@ internal class VideoEpisodes(private val s: VideoSession) {
     /** Back to the episode before this one, from where it was left (like [playNext], backwards). */
     fun playPrevious() { switcher.step(-1) }
 
-    /** Jumps to the upcoming episode [itemId] (a tap in the watch page's list); the ones skipped over move behind this one. */
-    fun jumpTo(itemId: String) {
-        val index = episodes.next.indexOfFirst { it.item.id == itemId }
+    /**
+     * Jumps to the upcoming episode [key] ([upcomingKeys]: a tap in the watch page's list); the ones skipped over move
+     * behind this one.
+     */
+    fun jumpTo(key: String) {
+        val index = upcomingKeys(episodes.next).indexOf(key)
         if (index < 0) return
         switcher.go(index + 1, ended = false)
     }
@@ -249,6 +252,18 @@ internal class HeldPlayback(private val playing: () -> Boolean, private val paus
     fun release() {
         if (wasPlaying) play()
         wasPlaying = false
+    }
+}
+
+/**
+ * One key per entry of [upcoming] to pick it by: its item id, numbered from the second time on, as a playlist can hold
+ * the same video twice.
+ */
+internal fun upcomingKeys(upcoming: List<QueuedEpisode>): List<String> {
+    val seen = HashMap<String, Int>()
+    return upcoming.map {
+        val n = seen.merge(it.item.id, 1, Int::plus)!!
+        if (n == 1) it.item.id else "${it.item.id}#$n"
     }
 }
 

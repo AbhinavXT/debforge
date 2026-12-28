@@ -421,7 +421,10 @@ private fun ActiveVideoHost(
             delay(1_000)
         }
     }
-    val queueItems = remember(active.token) { QueueItems() }
+    // Noted from the whole queue, both ways: Previous goes to files that were never opened or upcoming.
+    val queueItems = remember(active.token) {
+        QueueItems().apply { active.request.item?.let { opened -> vm.queueOf(opened.id).let { note(opened, it.previous + it.next) } } }
+    }
     // The library file now playing (the queue moves on from the one opened).
     val item = remember(active, revision) {
         queueItems.note(active.request.item, session.upcomingEpisodes)

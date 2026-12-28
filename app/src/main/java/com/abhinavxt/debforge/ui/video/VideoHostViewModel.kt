@@ -30,6 +30,7 @@ import com.abhinavxt.debforge.download.StorageAccess
 import com.abhinavxt.debforge.download.youtube.EnqueueResult
 import com.abhinavxt.debforge.download.youtube.YouTubeEnqueuer
 import com.abhinavxt.debforge.player.AudioPlayer
+import com.abhinavxt.debforge.player.UpNext
 import com.abhinavxt.debforge.player.youtubeAudioTrack
 import com.abhinavxt.debforge.domain.StreamKind
 import com.abhinavxt.debforge.player.EnqueueOutcome
@@ -77,7 +78,11 @@ class VideoHostViewModel @Inject constructor(
     private val audioLists: AudioLists,
     private val providers: ProviderRegistry,
     private val space: DownloadSpace,
+    private val upNext: UpNext,
 ) : ViewModel() {
+
+    /** The queue handed over with the file [itemId] (both sides of it); empty when there is none. */
+    fun queueOf(itemId: String): UpNext.Queue = upNext.take(itemId)
 
     private class PendingAsk(val video: YouTubeVideo, val choices: List<FormatChoice>, val selected: FormatChoice, val from: Long)
 

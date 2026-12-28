@@ -65,6 +65,12 @@ class QueueSwitcherTest {
         stay = { r.events += "stay" }
     )
 
+    @Test fun theSecondCopyOfAVideoIsItsOwnPick() {
+        val next = listOf(ep("a"), ep("b"), ep("a"), ep("a"))
+        assertEquals(listOf("a", "b", "a#2", "a#3"), upcomingKeys(next))
+        assertEquals(2, upcomingKeys(next).indexOf("a#2"))
+    }
+
     // --- local episode queues: as before ---
 
     @Test fun nextMovesCurrentBehindAndPlaysTheNext() {

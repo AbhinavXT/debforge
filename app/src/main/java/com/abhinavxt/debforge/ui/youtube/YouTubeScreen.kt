@@ -347,6 +347,7 @@ fun YouTubeScreen(
                     YouTubeEvent.AddedToPlayQueue -> msgQueueAdded
                     YouTubeEvent.AlreadyInPlayQueue -> msgQueueAlready
                     YouTubeEvent.PlayCapped -> res.getString(R.string.yt_playlist_play_capped, PLAY_CAP)
+                    is YouTubeEvent.PlayPartial -> res.getQuantityString(R.plurals.yt_playlist_play_partial, e.loaded, e.loaded)
                     is YouTubeEvent.StreamFailed -> res.getString(errorText(e.kind))
                     is YouTubeEvent.PlaylistAdd -> res.getString(playlistAddMessage(e.result, e.mode), e.listName)
                     is YouTubeEvent.BatchDone -> listOfNotNull(
@@ -355,7 +356,7 @@ fun YouTubeScreen(
                         e.failed.takeIf { it > 0 }?.let { res.getQuantityString(R.plurals.yt_batch_failed, it, it) },
                     ).joinToString(" · ")
                 },
-                actionLabel = if (e == YouTubeEvent.QUEUE_FAILED || e == YouTubeEvent.FollowFailed || e == YouTubeEvent.ObserveFailed || e is YouTubeEvent.StreamFailed || e is YouTubeEvent.PlaylistAdd || e == YouTubeEvent.AddedToPlayQueue || e == YouTubeEvent.AlreadyInPlayQueue || e == YouTubeEvent.PlayCapped) null else viewDownloads,
+                actionLabel = if (e == YouTubeEvent.QUEUE_FAILED || e == YouTubeEvent.FollowFailed || e == YouTubeEvent.ObserveFailed || e is YouTubeEvent.StreamFailed || e is YouTubeEvent.PlaylistAdd || e == YouTubeEvent.AddedToPlayQueue || e == YouTubeEvent.AlreadyInPlayQueue || e == YouTubeEvent.PlayCapped || e is YouTubeEvent.PlayPartial) null else viewDownloads,
                 duration = if (queuedOk) SnackbarDuration.Long else SnackbarDuration.Short,
             )
             if (r == SnackbarResult.ActionPerformed) onOpenDownloads()
@@ -1153,7 +1154,7 @@ private fun PlaylistState(
 @Composable
 private fun PlayRow(p: YouTubeUi.Playlist, onPlay: (Boolean) -> Unit) {
     // Stays enabled while starting (the ViewModel ignores a second tap), so a TV remote keeps its focus.
-    val enabled = p.selected.isNotEmpty() && p.progress == null
+    val enabled = canPlay(p) && p.progress == null
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { onPlay(false) }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
             if (p.starting) CircularProgressIndicator(Modifier.size(20.dp), color = androidx.compose.material3.LocalContentColor.current, strokeWidth = 2.dp)
