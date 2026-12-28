@@ -9,6 +9,7 @@ import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.player.AudioTrack
 import com.abhinavxt.debforge.player.MixedEntry
+import com.abhinavxt.debforge.player.QueueSource
 
 /** One row of an opened playlist, in playlist order. */
 sealed interface PlaylistRow {
@@ -34,6 +35,28 @@ sealed interface PlaylistRow {
         override val key get() = "y:${PlaylistEntry.format(entry)}"
         val videoId get() = entry.videoId
         val isDownloaded get() = download != null
+    }
+}
+
+/** The playlist token [this] row stands for. */
+internal val PlaylistRow.token: String
+    get() = when (this) {
+        is PlaylistRow.Download -> entity.id
+        is PlaylistRow.YouTube -> PlaylistEntry.format(entry)
+    }
+
+/** The indices in [tokens] of the entry to move and of the one whose place it takes; null when either is gone or they are the same. */
+internal fun moveIndices(tokens: List<String>, moving: String, target: String): Pair<Int, Int>? {
+    val from = tokens.indexOf(moving)
+    val to = tokens.indexOf(target)
+    return if (from < 0 || to < 0 || from == to) null else from to to
+}
+
+/** [rows] as items for the video player, one each. A YouTube item's local copy is looked up when it is about to play. */
+internal fun queueSources(rows: List<PlaylistRow>, ytMeta: Map<String, YouTubeMeta>): List<QueueSource> = rows.map { row ->
+    when (row) {
+        is PlaylistRow.Download -> QueueSource.Local(row.entity.id, row.entity.displayTitle())
+        is PlaylistRow.YouTube -> QueueSource.YouTube(row.videoId, row.title, row.channel, ytMeta[row.videoId]?.durationSec)
     }
 }
 

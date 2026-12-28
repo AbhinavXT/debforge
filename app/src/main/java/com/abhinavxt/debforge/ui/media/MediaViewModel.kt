@@ -6,10 +6,14 @@ import androidx.lifecycle.viewModelScope
 import com.abhinavxt.debforge.data.local.DownloadDao
 import com.abhinavxt.debforge.data.playback.AudioLists
 import com.abhinavxt.debforge.data.playback.AudioListsState
+import com.abhinavxt.debforge.data.playback.ListKind
+import com.abhinavxt.debforge.data.playback.Playlist
 import com.abhinavxt.debforge.data.playback.PlaylistEntry
 import com.abhinavxt.debforge.download.youtube.EnqueueResult
 import com.abhinavxt.debforge.download.youtube.YouTubeEnqueuer
 import com.abhinavxt.debforge.player.EnqueueOutcome
+import com.abhinavxt.debforge.player.QueueSource
+import com.abhinavxt.debforge.player.VideoPlaylist
 import com.abhinavxt.debforge.player.audioTrackFor
 import com.abhinavxt.debforge.player.audioTracksFor
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +49,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /** In-progress downloads for the banner: [percent] is overall (bytes done of bytes known). */
@@ -59,27 +65,51 @@ data class MediaUiState(
     val kind: FileKind = FileKind.Video,
     val selected: Set<String> = emptySet(),
     val active: ActiveSummary? = null,
-    /** Audio segment only: null = all, "fav", or a playlist id. */
+    /** Audio segment: null = all, "fav", a browse pick, a smart list or a playlist id. */
     val audioList: String? = null,
+    /** Favourites, YouTube metadata and the audio playlists only; video playlists are in [videoLists]. */
     val lists: AudioListsState = AudioListsState(),
     /** Number of audio tracks matching the search, before the list pick (what the tab badge shows). */
     val audioTotal: Int = 0,
     /** False until Room has emitted the first time, so the screen does not flash its empty message. */
     val loaded: Boolean = true,
-    /** A playlist is open: its rows, downloads and YouTube items in playlist order. Null otherwise. */
+    /** A playlist of the current segment is open: its rows, downloads and YouTube items in playlist order. Null otherwise. */
     val playlistRows: List<PlaylistRow>? = null,
     /** The open playlist's YouTube items that "Download all" would queue. */
     val ytToDownload: List<PlaylistEntry.YouTube> = emptyList(),
-    /** Folders / Artists / Albums pick, no group open: the group list. Null otherwise. */
+    /** Folders / Artists / Albums pick of the current segment, no group open: the group list. Null otherwise. */
     val groups: List<AudioGroup>? = null,
     /** A group is open: its header info (name, marker). Its tracks are in [shown]. */
     val openGroup: AudioGroup? = null,
     /** The automatic playlists that have tracks; the others are hidden. */
-    val smartLists: List<String> = emptyList()
+    val smartLists: List<String> = emptyList(),
+    /** Videos segment: null = all, [BROWSE_FOLDERS], or a video playlist id. */
+    val videoList: String? = null,
+    val videoLists: List<Playlist> = emptyList(),
+    /** Like [audioTotal], for videos. */
+    val videoTotal: Int = 0
 ) {
-    /** Tab badge count: the audio badge ignores the list pick. */
-    fun count(k: FileKind): Int = shown[k].orEmpty().size.let { if (k == FileKind.Audio) maxOf(it, audioTotal) else it }
+    /** Tab badge count: it ignores the list pick. */
+    fun count(k: FileKind): Int = shown[k].orEmpty().size.let {
+        when (k) {
+            FileKind.Audio -> maxOf(it, audioTotal)
+            FileKind.Video -> maxOf(it, videoTotal)
+            FileKind.File -> it
+        }
+    }
     val current: List<DownloadEntity> get() = shown[kind].orEmpty()
+    /** The current segment's list pick. */
+    val list: String? get() = when (kind) {
+        FileKind.Audio -> audioList
+        FileKind.Video -> videoList
+        FileKind.File -> null
+    }
+    /** The current segment's playlists. */
+    val playlists: List<Playlist> get() = when (kind) {
+        FileKind.Audio -> lists.playlists
+        FileKind.Video -> videoLists
+        FileKind.File -> emptyList()
+    }
 }
 
 /** Why a tap on a file did nothing. */
@@ -93,12 +123,19 @@ internal fun playAsAudioStartMs(saved: com.abhinavxt.debforge.data.playback.Play
 internal fun pruneSelection(selected: Set<String>, visibleIds: Collection<String>): Set<String> =
     if (selected.isEmpty()) selected else selected.intersect(visibleIds.toSet())
 
-/** Audio rows for a list pick: null = all, "fav" = favourites in row order, else that playlist in its own order (unknown id = all). */
-internal fun audioListView(rows: List<DownloadEntity>, lists: AudioListsState, pick: String?, plays: Map<String, Int> = emptyMap()): List<DownloadEntity> {
+/**
+ * Rows for a list pick: null = all, else that playlist of [kind] in its own order (unknown id = all).
+ * Audio also has "fav" (favourites in row order) and the smart lists.
+ */
+internal fun audioListView(
+    rows: List<DownloadEntity>, lists: AudioListsState, pick: String?, plays: Map<String, Int> = emptyMap(), kind: ListKind = ListKind.AUDIO
+): List<DownloadEntity> {
     if (pick == null) return rows
-    smartList(rows, pick, plays)?.let { return it }
-    if (pick == "fav") return rows.filter { it.id in lists.favourites }
-    val playlist = lists.playlists.firstOrNull { it.id == pick } ?: return rows
+    if (kind == ListKind.AUDIO) {
+        smartList(rows, pick, plays)?.let { return it }
+        if (pick == "fav") return rows.filter { it.id in lists.favourites }
+    }
+    val playlist = lists.playlists.firstOrNull { it.id == pick && it.kind == kind } ?: return rows
     val byId = rows.associateBy { it.id }
     return playlist.trackIds.mapNotNull { byId[it] }
 }
@@ -139,16 +176,16 @@ internal fun browseModeOf(pick: String?): BrowseMode? = when (pick) {
 internal class BrowseView(val groups: List<AudioGroup>?, val open: AudioGroup?, val tracks: List<DownloadEntity>)
 
 /**
- * [audio] is every audio row in the current sort. Null when [pick] is not a browse pick.
+ * [rows] is every row of the segment in its sort. Null when [pick] is not a browse pick.
  * An [openKey] that no longer exists (group emptied) falls back to the group list.
  */
-internal fun browseView(audio: List<DownloadEntity>, pick: String?, openKey: String?, root: String, query: String): BrowseView? {
+internal fun browseView(rows: List<DownloadEntity>, pick: String?, openKey: String?, root: String, query: String): BrowseView? {
     val mode = browseModeOf(pick) ?: return null
     if (openKey != null) {
-        val open = groupsOf(audio, mode, root).firstOrNull { it.key == openKey }
-        if (open != null) return BrowseView(null, open, tracksOf(audio, mode, openKey, root, query))
+        val open = groupsOf(rows, mode, root).firstOrNull { it.key == openKey }
+        if (open != null) return BrowseView(null, open, tracksOf(rows, mode, openKey, root, query))
     }
-    return BrowseView(groupsOf(audio, mode, root, query), null, emptyList())
+    return BrowseView(groupsOf(rows, mode, root, query), null, emptyList())
 }
 
 /** Name shown for a download: its title (YouTube) or the cleaned release name. */
@@ -171,15 +208,25 @@ class MediaViewModel @Inject constructor(
     private val localImporter: com.abhinavxt.debforge.download.LocalImporter,
     private val playbackPositions: com.abhinavxt.debforge.data.playback.PlaybackPositions,
     history: com.abhinavxt.debforge.data.history.PlayHistory,
-    private val videoSession: com.abhinavxt.debforge.player.session.VideoSession
+    private val videoSession: com.abhinavxt.debforge.player.session.VideoSession,
+    private val videoPlaylist: VideoPlaylist
 ) : ViewModel() {
 
     /** The video currently open in the player, if any (never deleted from under it). */
     fun openVideoId(): String? = videoSession.identity?.itemId?.takeIf { it.isNotBlank() }
 
 
-    private data class Ui(val queries: Map<FileKind, String>, val sort: SortOrder, val kind: FileKind, val selected: Set<String>, val audioList: String? = null, val openGroup: String? = null) {
+    /** [openGroup] belongs to [kind]'s segment (switching closes it). Audio and video sorts are in Settings; [fileSort] is not kept. */
+    private data class Ui(
+        val queries: Map<FileKind, String> = emptyMap(), val fileSort: SortOrder = SortOrder.DATE_DESC, val kind: FileKind = FileKind.Video,
+        val selected: Set<String> = emptySet(), val audioList: String? = null, val videoList: String? = null, val openGroup: String? = null
+    ) {
         val query get() = queries[kind].orEmpty()
+        fun pick(k: FileKind) = when (k) {
+            FileKind.Audio -> audioList
+            FileKind.Video -> videoList
+            FileKind.File -> null
+        }
     }
 
     init {
@@ -204,7 +251,12 @@ class MediaViewModel @Inject constructor(
         }
     }
 
-    private val ui = MutableStateFlow(Ui(emptyMap(), SortOrder.DATE_DESC, FileKind.Video, emptySet()))
+    private val ui = MutableStateFlow(Ui())
+
+    /** [ui] with each segment's sort. */
+    private val sortedUi = combine(ui, settings.mediaSortAudioFlow, settings.mediaSortVideoFlow) { u, audio, video ->
+        u to mapOf(FileKind.Audio to audio, FileKind.Video to video, FileKind.File to u.fileSort)
+    }
 
     /** Settings: DebForge's player, or the "open with" chooser. */
     val useInternalPlayer: StateFlow<Boolean> = settings.internalPlayerFlow
@@ -249,41 +301,58 @@ class MediaViewModel @Inject constructor(
 
     private val listsAndRoot = combine(audioLists.state, settings.downloadDirFlow, audioPlays) { l, r, p -> Triple(l, r, p) }
 
-    val state: StateFlow<MediaUiState> = combine(completed, ui, activeSummary, listsAndRoot, ytDownloads) { rows, u, active, (lists, root, plays), ytDl ->
-        val audioQuery = u.queries[FileKind.Audio].orEmpty()
+    val state: StateFlow<MediaUiState> = combine(completed, sortedUi, activeSummary, listsAndRoot, ytDownloads) { rows, (u, sorts), active, (lists, root, plays), ytDl ->
         val byKind = rows.groupBy { it.kind }
+        fun sorted(kind: FileKind, list: List<Row>) = list.sortedWith(comparator(sorts.getValue(kind))).map { it.entity }
         val shown = FileKind.entries.associateWith { kind ->
             val q = u.queries[kind].orEmpty().trim()
-            byKind[kind].orEmpty()
-                .filter { q.isEmpty() || it.title.contains(q, true) || it.entity.filename.contains(q, true) || it.entity.artist?.contains(q, true) == true }
-                .sortedWith(comparator(u.sort))
-                .map { it.entity }
+            sorted(kind, byKind[kind].orEmpty()
+                .filter { q.isEmpty() || it.title.contains(q, true) || it.entity.filename.contains(q, true) || it.entity.artist?.contains(q, true) == true })
         }
-        val audioMatching = shown[FileKind.Audio].orEmpty().size
-        // Browse picks group every audio row (not only the matching ones): a folder or artist name can match the query.
-        val browse = browseModeOf(u.audioList)?.let {
-            val all = byKind[FileKind.Audio].orEmpty().sortedWith(comparator(u.sort)).map { r -> r.entity }
-            browseView(all, u.audioList, u.openGroup, root, audioQuery)
-        }
+        // Browse picks group every row of the segment (not only the matching ones): a folder or artist name can match the query.
+        val browses = listOf(FileKind.Audio, FileKind.Video).mapNotNull { kind ->
+            val pick = u.pick(kind)
+            // Videos browse by folder only.
+            if (kind == FileKind.Video && pick != BROWSE_FOLDERS) return@mapNotNull null
+            browseModeOf(pick)?.let {
+                val all = sorted(kind, byKind[kind].orEmpty())
+                browseView(all, pick, u.openGroup.takeIf { u.kind == kind }, root, u.queries[kind].orEmpty())?.let { view -> kind to view }
+            }
+        }.toMap()
+        val browse = browses[u.kind]
         // The open group emptied: forget it, so it doesn't reopen by itself when files with that key return.
         if (browse != null && u.openGroup != null && browse.open == null) {
             ui.update { if (it.openGroup == u.openGroup) it.copy(openGroup = null) else it }
         }
         val view = shown.toMutableMap().also { m ->
-            if (browse != null) m[FileKind.Audio] = browse.tracks
-            else if (u.audioList != null) m[FileKind.Audio] = audioListView(m[FileKind.Audio].orEmpty(), lists, u.audioList, plays)
+            for (kind in listOf(FileKind.Audio, FileKind.Video)) {
+                val inBrowse = browses[kind]
+                if (inBrowse != null) m[kind] = inBrowse.tracks
+                else if (u.pick(kind) != null) m[kind] = audioListView(m[kind].orEmpty(), lists, u.pick(kind), plays, listKindOf(kind))
+            }
         }
         val allAudio = byKind[FileKind.Audio].orEmpty().map { it.entity }
         val smart = SMART_LISTS.filter { smartList(allAudio, it, plays).orEmpty().isNotEmpty() }
         val selected = pruneSelection(u.selected, view[u.kind].orEmpty().map { it.id })
-        val typed = u.audioList?.let { pick -> lists.typedPlaylists().firstOrNull { it.id == pick } }
+        val kindLists = listKindOf(u.kind)
+        val typed = u.pick(u.kind)?.let { pick -> lists.typedPlaylists().firstOrNull { it.id == pick && it.kind == kindLists } }
         val playlistRows = typed?.let {
-            val locals = YouTubeLocals.of(rows.map { r -> r.entity })
-            playlistRows(it.entries, shown[FileKind.Audio].orEmpty().associateBy { e -> e.id }, lists.ytMeta, locals, audioQuery)
+            // A video list counts only a download with video as "downloaded".
+            val locals = if (kindLists == ListKind.VIDEO) YouTubeLocals.of(byKind[FileKind.Video].orEmpty().map { r -> r.entity }).let { l -> YouTubeLocals(l.video, l.video) }
+            else YouTubeLocals.of(rows.map { r -> r.entity })
+            playlistRows(it.entries, shown[u.kind].orEmpty().associateBy { e -> e.id }, lists.ytMeta, locals, u.query)
         }
         val toDownload = typed?.let { youTubeToDownload(it.entries, ytDl) }.orEmpty()
-        MediaUiState(view, rows.size, u.query, u.sort, u.kind, selected, active, u.audioList, lists, audioMatching, true, playlistRows, toDownload, browse?.groups, browse?.open, smart)
+        val (videoLists, audioOnly) = lists.playlists.partition { it.kind == ListKind.VIDEO }
+        MediaUiState(
+            view, rows.size, u.query, sorts.getValue(u.kind), u.kind, selected, active, u.audioList, lists.copy(playlists = audioOnly),
+            shown[FileKind.Audio].orEmpty().size, true, playlistRows, toDownload, browse?.groups, browse?.open, smart,
+            u.videoList, videoLists, shown[FileKind.Video].orEmpty().size
+        )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MediaUiState(loaded = false))
+
+    /** The kind of playlist a segment shows and creates; Files has none, so it counts as audio. */
+    private fun listKindOf(kind: FileKind) = if (kind == FileKind.Video) ListKind.VIDEO else ListKind.AUDIO
 
     private fun comparator(sort: SortOrder): Comparator<Row> = when (sort) {
         SortOrder.DATE_DESC -> compareByDescending { it.entity.updatedAt }
@@ -295,21 +364,38 @@ class MediaViewModel @Inject constructor(
     }
 
     fun setQuery(q: String) = ui.update { it.copy(queries = it.queries + (it.kind to q)) }
-    fun setSort(s: SortOrder) = ui.update { it.copy(sort = s) }
+    /** Sorts the current segment; remembered for Audio and Videos. */
+    fun setSort(s: SortOrder) {
+        when (ui.value.kind) {
+            FileKind.Audio -> viewModelScope.launch { settings.setMediaSortAudio(s) }
+            FileKind.Video -> viewModelScope.launch { settings.setMediaSortVideo(s) }
+            FileKind.File -> ui.update { it.copy(fileSort = s) }
+        }
+    }
     /** Selection belongs to one segment, so switching drops it. */
     fun setKind(k: FileKind) = ui.update { it.copy(kind = k, selected = emptySet(), openGroup = null) }
 
     /** Changing the chip closes any open group. */
     fun selectAudioList(pick: String?) = ui.update { it.copy(audioList = pick, selected = emptySet(), openGroup = null) }
+    /** Videos: null, [BROWSE_FOLDERS] or a video playlist id. */
+    fun selectVideoList(pick: String?) = ui.update { it.copy(videoList = pick, selected = emptySet(), openGroup = null) }
     fun openGroup(key: String) = ui.update { it.copy(openGroup = key, selected = emptySet()) }
     fun closeGroup() = ui.update { it.copy(openGroup = null, selected = emptySet()) }
     fun toggleFavourite(id: String) { viewModelScope.launch { audioLists.toggleFavourite(id) } }
-    fun createPlaylist(name: String, addIds: Collection<String> = emptyList()) {
+    /** A new playlist of [kind] (the current segment's by default), holding [addIds]. */
+    fun createPlaylist(name: String, addIds: Collection<String> = emptyList(), kind: ListKind = listKindOf(ui.value.kind)) {
         viewModelScope.launch {
-            val id = audioLists.create(name)
-            if (id.isNotEmpty() && addIds.isNotEmpty()) audioLists.add(id, addIds)
+            val id = audioLists.create(name, kind)
+            if (id.isEmpty()) return@launch
+            val ids = idsFor(kind, addIds)
+            if (ids.isNotEmpty()) audioLists.add(id, ids)
         }
     }
+
+    /** A video list takes video downloads and YouTube tokens only (the data layer turns `yt:a:` into `yt:v:`). */
+    private suspend fun idsFor(kind: ListKind, ids: Collection<String>): Collection<String> =
+        if (kind == ListKind.AUDIO) ids
+        else ids.filter { PlaylistEntry.isYouTubeToken(it) || dao.getById(it)?.let { e -> kindOf(e.filename) == FileKind.Video } == true }
 
     private val M3U_MAX_BYTES = 2 * 1024 * 1024
 
@@ -359,9 +445,36 @@ class MediaViewModel @Inject constructor(
     fun renamePlaylist(listId: String, name: String) { viewModelScope.launch { audioLists.rename(listId, name) } }
     fun deletePlaylist(listId: String) {
         viewModelScope.launch { audioLists.delete(listId) }
-        ui.update { if (it.audioList == listId) it.copy(audioList = null, selected = emptySet()) else it }
+        ui.update {
+            if (it.audioList != listId && it.videoList != listId) it
+            else it.copy(audioList = it.audioList.takeIf { p -> p != listId }, videoList = it.videoList.takeIf { p -> p != listId }, selected = emptySet())
+        }
     }
-    fun addToPlaylist(listId: String, ids: Collection<String>) { viewModelScope.launch { audioLists.add(listId, ids) } }
+    fun addToPlaylist(listId: String, ids: Collection<String>) {
+        viewModelScope.launch {
+            val list = audioLists.snapshot().playlists.firstOrNull { it.id == listId } ?: return@launch
+            val allowed = idsFor(list.kind, ids)
+            if (allowed.isNotEmpty()) audioLists.add(listId, allowed)
+        }
+    }
+
+    private val moveLock = Mutex()
+
+    /**
+     * Moves the row at [from] to where the row at [to] is. Both index [rows], the rows on screen; entries hidden
+     * there (file missing, or filtered by a search) keep their place relative to the rest.
+     */
+    fun moveInPlaylist(listId: String, rows: List<PlaylistRow>, from: Int, to: Int) {
+        val moving = rows.getOrNull(from)?.token ?: return
+        val target = rows.getOrNull(to)?.token ?: return
+        viewModelScope.launch {
+            moveLock.withLock {
+                val tokens = audioLists.snapshot().playlists.firstOrNull { it.id == listId }?.trackIds ?: return@withLock
+                val (i, j) = moveIndices(tokens, moving, target) ?: return@withLock
+                audioLists.move(listId, i, j)
+            }
+        }
+    }
     fun removeFromPlaylist(listId: String, id: String) { viewModelScope.launch { audioLists.remove(listId, id) } }
 
     /** Removes one entry from a playlist. Only the playlist changes: no file is touched. */
@@ -393,6 +506,21 @@ class MediaViewModel @Inject constructor(
     }
 
     private var videoJob: Job? = null
+
+    /**
+     * Plays a video playlist's [rows] as one queue in the video player, from the row at [start] (-1 with [shuffle]:
+     * a random one). A downloaded copy is preferred over a stream.
+     */
+    fun playVideoPlaylist(rows: List<PlaylistRow>, start: Int, shuffle: Boolean = false) {
+        if (rows.isEmpty() || videoJob?.isActive == true) return // double tap
+        videoJob = viewModelScope.launch {
+            val items = queueSources(rows, audioLists.snapshot().ytMeta)
+            val started = videoPlaylist.start(items, start, shuffle)
+            // Opened as is: looking it up again would replace the queue just set.
+            if (started != null) _playRequests.send(started.request)
+            else _messages.send(if (items.any { it is QueueSource.YouTube }) MediaMessage.STREAM_FAILED else MediaMessage.FILE_MISSING)
+        }
+    }
 
     /** Opens a video-mode item as video: its local video download, else streamed the way the YouTube tab does. */
     fun openVideo(row: PlaylistRow.YouTube) {

@@ -10,6 +10,7 @@ import com.abhinavxt.debforge.data.history.PlayHistory
 import com.abhinavxt.debforge.data.local.DownloadDao
 import com.abhinavxt.debforge.data.local.DownloadEntity
 import com.abhinavxt.debforge.data.playback.AudioLists
+import com.abhinavxt.debforge.data.playback.ListKind
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.profile.ProfileAccess
 import com.abhinavxt.debforge.data.subscriptions.SubscriptionKind
@@ -102,7 +103,7 @@ class CarLibrary @Inject constructor(
                 folder("$GROUPS${BrowseMode.FOLDERS}", context.getString(R.string.media_browse_folders))
             )
             parent == PLAYLISTS -> listOf(folder(FAVOURITES, context.getString(R.string.media_list_favourites))) +
-                lists.snapshot().playlists.map { folder(PLAYLIST + it.id, it.name) } + smartFolders(passed)
+                lists.snapshot().playlists.filter { it.kind == ListKind.AUDIO }.map { folder(PLAYLIST + it.id, it.name) } + smartFolders(passed)
             parent.startsWith(GROUPS) -> {
                 val mode = modeOf(parent.removePrefix(GROUPS)) ?: return@withContext null
                 groupsOf(audioRows(), mode, downloadRoot()).map { folder("$GROUP$mode:${it.key}", groupTitle(it, mode)) }
@@ -209,7 +210,7 @@ class CarLibrary @Inject constructor(
 
     private suspend fun playlist(parent: String): List<PlaylistRow>? {
         val state = lists.snapshot()
-        val list = state.typedPlaylists().firstOrNull { it.id == parent.removePrefix(PLAYLIST) } ?: return null
+        val list = state.typedPlaylists().firstOrNull { it.id == parent.removePrefix(PLAYLIST) && it.kind == ListKind.AUDIO } ?: return null
         val completed = downloads.completed()
         val audioById = completed.filter { kindOf(it.filename) == FileKind.Audio }.associateBy { it.id }
         return playlistRows(list.entries, audioById, state.ytMeta, YouTubeLocals.of(completed))
