@@ -226,6 +226,8 @@ private fun ActiveVideoHost(
             override val isClosing get() = launcher.active.value?.token != active.token
             override fun close() = launcher.engineClosed()
             override fun titleChanged(title: String) { surface.titleChanged(title); launcher.changed() }
+            // The page reads the engine again: the details follow the video now playing.
+            override fun youTubeVideoChanged(videoId: String?, video: com.abhinavxt.debforge.domain.YouTubeVideo?) = launcher.changed()
             // The tiny picture has no room for buttons and cards (skipping itself still runs in the engine).
             override fun showStartOver(show: Boolean) { if (!show || modeNow != VideoMode.MINI) surface.showStartOver(show) }
             override fun showSkip(text: String, onSkip: () -> Unit) { if (modeNow != VideoMode.MINI) surface.showSkip(text, onSkip) }
@@ -260,7 +262,11 @@ private fun ActiveVideoHost(
                 Lifecycle.Event.ON_START -> if (session.hostStarted(active.token)) surface.playerView.onResume()
                 Lifecycle.Event.ON_PAUSE ->
                     session.hostPaused(active.token, mayLeave = !activity.isFinishing && !activity.isChangingConfigurations)
-                Lifecycle.Event.ON_RESUME -> if (session.isCurrent(active.token)) session.hostResumed(active.token)
+                Lifecycle.Event.ON_RESUME -> if (session.isCurrent(active.token)) {
+                    session.hostResumed(active.token)
+                    // The queue may have moved on while away (background, floating window): read it again.
+                    session.switchedTo?.let { surface.titleChanged(session.title); launcher.changed() }
+                }
                 Lifecycle.Event.ON_STOP -> {
                     // Leaving the app for good (Back out of it) ends the video, like closing the old player screen.
                     if (activity.isFinishing) launcher.close() else {
@@ -281,9 +287,12 @@ private fun ActiveVideoHost(
             surface.release()
         }
     }
-    // The YouTube details (related videos, channel, quality rows) for the watch page.
-    LaunchedEffect(active.token) { vm.loadDetails(active) { video, loading -> watchVm.show(video, loading) } }
-    LaunchedEffect(active.video) { if (active.video != null && watchVm.details.value.video?.id != active.video.id) watchVm.show(active.video, false) }
+    // The YouTube details (related videos, channel, quality rows) for the watch page, of the video now playing:
+    // the queue can move on from the one opened.
+    val streamingId = remember(active, revision) { session.youtube?.videoId }
+    LaunchedEffect(active.token, streamingId) {
+        vm.loadDetails(active.token, streamingId, knownVideo(streamingId, active.video, session.switchedTo)) { video, loading -> watchVm.show(video, loading) }
+    }
 
     // --- full screen: immersive bars, landscape for a landscape picture ---
     val rotationBase = remember { activity.window.attributes.rotationAnimation.takeIf { it != android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_CROSSFADE } ?: android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_ROTATE }
@@ -412,14 +421,20 @@ private fun ActiveVideoHost(
             delay(1_000)
         }
     }
-    val state = remember(active, revision, canPlayAsAudio, pictureHeight) {
-        videoUiState(vm, session, active, canPlayAsAudio, pictureHeight)
+    val queueItems = remember(active.token) { QueueItems() }
+    // The library file now playing (the queue moves on from the one opened).
+    val item = remember(active, revision) {
+        queueItems.note(active.request.item, session.upcomingEpisodes)
+        queueItems[session.identity?.itemId]
     }
-    val request = active.request
+    val state = remember(active, revision, canPlayAsAudio, pictureHeight) {
+        videoUiState(vm, session, item, canPlayAsAudio, pictureHeight)
+    }
+    val itemNow by rememberUpdatedState(item)
     val ask by vm.ask.collectAsStateWithLifecycle()
-    val pageDetails = remember(details, state.kind, session.controls.castAvailable, ask) {
+    val pageDetails = remember(details, state.kind, item, revision, session.controls.castAvailable, ask) {
         if (state.kind == VideoKind.YOUTUBE) details.copy(ask = ask) else details.copy(
-            canDownload = state.kind == VideoKind.DEBRID && request.item != null && request.item?.provider != com.abhinavxt.debforge.domain.ProviderId.LOCAL,
+            canDownload = state.kind == VideoKind.DEBRID && item != null && item.provider != com.abhinavxt.debforge.domain.ProviderId.LOCAL,
             canCast = session.controls.castAvailable,
             canOpenExternal = session.youtube == null && session.web == null,
         )
@@ -443,7 +458,7 @@ private fun ActiveVideoHost(
                 val formats = d.formats
                 if (stateNow.kind == VideoKind.YOUTUBE) {
                     if (video != null && formats != null) vm.downloadYouTube(video, formats.selected, formats.subtitle)
-                } else request.item?.let(vm::downloadFile)
+                } else itemNow?.let(vm::downloadFile)
             },
             onSelectFormat = watchVm::select,
             onSelectMode = watchVm::selectMode,
@@ -460,7 +475,7 @@ private fun ActiveVideoHost(
                 }
             },
             onSubtitles = { session.controls.panel = Panel.SUBTITLES; session.controls.visible = true },
-            onShare = { share(context, stateNow, request.uri, detailsNow) },
+            onShare = { share(context, stateNow, session.uri, detailsNow) },
             onCast = actions::cast,
             onOpenExternal = actions::openExternally,
             onPlayEpisode = { session.playEpisode(it.itemId) },
@@ -1014,22 +1029,21 @@ private fun HostDialogs(
     }
 }
 
-/** What the watch page needs to know about the video the engine is playing. */
-private fun videoUiState(vm: VideoHostViewModel, session: VideoSession, active: ActiveVideo, canPlayAsAudio: Boolean, pictureHeight: Int): VideoUiState {
-    val request = active.request
-    val kind = kindOf(request.youtube != null, request.uri.scheme)
-    val item = request.item
+/** What the watch page needs to know about the video the engine is playing; [item] is its library file, if known. */
+private fun videoUiState(vm: VideoHostViewModel, session: VideoSession, item: com.abhinavxt.debforge.domain.DownloadItem?, canPlayAsAudio: Boolean, pictureHeight: Int): VideoUiState {
+    val kind = kindOf(session.youtube != null, session.uri.scheme)
     val fileName = session.identity?.filename?.takeIf { it.isNotBlank() }
     return VideoUiState(
         kind = kind,
-        title = session.title.ifBlank { request.title },
-        providerName = if (kind == VideoKind.DEBRID) item?.provider?.let(vm::providerName) else null,
+        title = session.title,
+        providerName = if (kind == VideoKind.DEBRID) session.identity?.provider?.let(vm::providerName) else null,
         fileName = if (kind == VideoKind.YOUTUBE) null else fileName,
         sizeBytes = item?.filesize ?: 0L,
         height = pictureHeight,
         container = fileName?.substringAfterLast('.', "")?.takeIf { it.length in 1..5 },
         canPlayAsAudio = canPlayAsAudio,
-        episodes = session.upcomingEpisodes.map { EpisodeRow(it.item.id, it.title) },
+        episodes = upcomingRows(session.upcomingEpisodes),
+        playlist = session.isPlaylistQueue,
     )
 }
 

@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -312,19 +313,50 @@ private fun ActionChip(chip: WatchChip, onClick: () -> Unit) {
 
 private fun LazyListScope.watchList(state: VideoUiState, details: WatchDetails, actions: WatchActions, showRelated: Boolean, onShowRelated: () -> Unit) {
     when (listKindFor(state, details)) {
-        WatchListKind.RELATED -> if (!showRelated) {
-            item(key = "related-more") { MoreLikeThisButton(onShowRelated) }
-        } else {
-            item(key = "related-title") { ListTitle(stringResource(R.string.yt_up_next)) }
-            items(details.related, key = { it.url }) { r ->
-                BigCard(r.thumbnailUrl, r.durationSec, r.title, r.channel.orEmpty(), { actions.onOpenRelated(r) }, { actions.onAddRelatedToQueue(r) }, avatar = r.channelAvatarUrl, views = r.viewCount)
-            }
-        }
+        WatchListKind.RELATED -> relatedList(details, actions, showRelated, onShowRelated, R.string.yt_up_next)
         WatchListKind.EPISODES -> {
             item(key = "episodes-title") { ListTitle(stringResource(R.string.watch_next_episodes)) }
             items(state.episodes, key = { it.itemId }) { e -> BigCard(null, 0, e.title, state.title, { actions.onPlayEpisode(e) }, null) }
         }
+        WatchListKind.PLAYLIST -> {
+            // Above the playlist, which can be long.
+            if (state.kind == VideoKind.YOUTUBE && details.related.isNotEmpty()) {
+                relatedList(details, actions, showRelated, onShowRelated, R.string.yt_more_like_this)
+            }
+            item(key = "playlist-title") { ListTitle(stringResource(R.string.yt_up_next)) }
+            // A playlist can hold the same video twice: the position is part of the key.
+            itemsIndexed(state.episodes, key = { i, e -> "pl-$i-${e.itemId}" }) { _, e -> PlaylistRow(e) { actions.onPlayEpisode(e) } }
+        }
         null -> Unit
+    }
+}
+
+private fun LazyListScope.relatedList(details: WatchDetails, actions: WatchActions, showRelated: Boolean, onShowRelated: () -> Unit, title: Int) {
+    if (!showRelated) {
+        item(key = "related-more") { MoreLikeThisButton(onShowRelated) }
+        return
+    }
+    item(key = "related-title") { ListTitle(stringResource(title)) }
+    items(details.related, key = { it.url }) { r ->
+        BigCard(r.thumbnailUrl, r.durationSec, r.title, r.channel.orEmpty(), { actions.onOpenRelated(r) }, { actions.onAddRelatedToQueue(r) }, avatar = r.channelAvatarUrl, views = r.viewCount)
+    }
+}
+
+/** A playlist item: a small 16:9 picture and the title. */
+@Composable
+private fun PlaylistRow(row: EpisodeRow, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Row(
+        Modifier.fillMaxWidth().focusRing(source, RowShape)
+            .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(128.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+            if (row.thumbnail != null) AsyncImage(model = row.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            else Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Center))
+        }
+        Text(row.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
     }
 }
 

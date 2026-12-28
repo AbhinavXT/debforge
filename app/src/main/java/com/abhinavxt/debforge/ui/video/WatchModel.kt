@@ -9,8 +9,8 @@ import com.abhinavxt.debforge.ui.browse.formatSize
 /** Where the playing video comes from; decides what the watch page shows. */
 enum class VideoKind { YOUTUBE, DOWNLOAD, DEBRID }
 
-/** One episode in the list under the video. [itemId] is the Library file id the host jumps to. */
-data class EpisodeRow(val itemId: String, val title: String)
+/** One episode or playlist item in the list under the video. [itemId] is the id the host jumps to. */
+data class EpisodeRow(val itemId: String, val title: String, val thumbnail: String? = null)
 
 /**
  * What the watch page needs to know about the playing video. Filled by the host from the video session;
@@ -32,6 +32,8 @@ data class VideoUiState(
     val canPlayAsAudio: Boolean = false,
     /** Next episodes, nearest first (from UpNext); empty for movies and YouTube. */
     val episodes: List<EpisodeRow> = emptyList(),
+    /** [episodes] is a video playlist's rest, not a show's next episodes. */
+    val playlist: Boolean = false,
 )
 
 /** YouTube-only: the quality rows shown in the Download sheet. */
@@ -150,9 +152,9 @@ fun sourceLine(state: VideoUiState, downloadedLabel: String, size: (Long) -> Str
 }
 
 /** The heading over the list: "Up next" for YouTube related videos, next episodes otherwise; null when there is no list. */
-enum class WatchListKind { RELATED, EPISODES }
+enum class WatchListKind { RELATED, EPISODES, PLAYLIST }
 
-fun listKindFor(state: VideoUiState, details: WatchDetails): WatchListKind? = when (state.kind) {
+fun listKindFor(state: VideoUiState, details: WatchDetails): WatchListKind? = if (state.playlist && state.episodes.isNotEmpty()) WatchListKind.PLAYLIST else when (state.kind) {
     VideoKind.YOUTUBE -> if (details.related.isNotEmpty()) WatchListKind.RELATED else null
     else -> if (state.episodes.isNotEmpty()) WatchListKind.EPISODES else null
 }

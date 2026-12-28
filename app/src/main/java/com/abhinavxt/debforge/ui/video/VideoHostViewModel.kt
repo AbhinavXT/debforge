@@ -99,24 +99,17 @@ class VideoHostViewModel @Inject constructor(
     private fun toast(res: Int, vararg args: Any) =
         Toast.makeText(context, context.getString(res, *args), Toast.LENGTH_LONG).show()
 
-    /** A YouTube stream started from a history row or a link has no details yet: fetch its related videos and channel. */
-    fun loadDetails(active: ActiveVideo, show: (YouTubeVideo?, Boolean) -> Unit) {
-        val id = active.request.youtube?.videoId ?: return show(null, false)
-        val known = active.video
-        if (known != null) return show(known, false)
-        show(null, true)
-        viewModelScope.launch {
-            val video = try {
-                resolver.resolve(com.abhinavxt.debforge.domain.YouTubeLinks.watchUrl(id))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                null
-            }
-            if (video != null) launcher.detailsArrived(active.token, video)
-            if (launcher.active.value?.token == active.token) show(video, false)
+    private val detailsLoader = WatchDetailsLoader(viewModelScope) { id -> resolver.resolve(YouTubeLinks.watchUrl(id)) }
+
+    /**
+     * The related videos and channel of the streamed video [videoId] now playing (null: not a stream). [known] when
+     * it is already looked up; a history row or a link has none yet. [token] is the video shown.
+     */
+    fun loadDetails(token: Long, videoId: String?, known: YouTubeVideo?, show: (YouTubeVideo?, Boolean) -> Unit) =
+        detailsLoader.load(videoId, known, show) { video ->
+            // Only the opened video's details are kept with it; a later queue item's are not its.
+            if (launcher.active.value?.request?.youtube?.videoId == video.id) launcher.detailsArrived(token, video)
         }
-    }
 
     /**
      * A related video: resolved, then played in place (the one playing is saved first). A second tap replaces a

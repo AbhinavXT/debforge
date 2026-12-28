@@ -130,6 +130,10 @@ class PlayerActivity : ComponentActivity() {
 
     private var networkDialog: AlertDialog? = null
 
+    /** TV: opens the rest of a video playlist; shown with the controls, so the D-pad reaches it. */
+    private var upNextButton: android.widget.Button? = null
+    private var upNextDialog: AlertDialog? = null
+
     /** Android TV: move focus to overlays when they appear (no touch screen). */
     private val isTv get() = session.isTv
 
@@ -176,8 +180,12 @@ class PlayerActivity : ComponentActivity() {
         surface = VideoSurface(
             this, session, settings, { window }, isTv, controlsActions, SurfaceMode.FULL
         ).apply {
-            onControllerVisibility = { hideSystemBars() }
+            onControllerVisibility = { visible ->
+                hideSystemBars()
+                showUpNextButton(visible)
+            }
         }
+        if (isTv) addUpNextButton()
         lifecycleScope.launch {
             pipAllowed = settings.pipFlow.first()
             surface.gesturesEnabled = settings.playerGesturesFlow.first()
@@ -213,6 +221,13 @@ class PlayerActivity : ComponentActivity() {
 
         override fun titleChanged(title: String) {
             surface.titleChanged(title)
+        }
+
+        override fun youTubeVideoChanged(videoId: String?, video: com.abhinavxt.debforge.domain.YouTubeVideo?) {
+            // The open list is the old video's; the floating window's Next button follows the queue.
+            upNextDialog?.dismiss()
+            showUpNextButton(playerView.isControllerFullyVisible)
+            this@PlayerActivity.updatePip()
         }
 
         override fun showStartOver(show: Boolean) = surface.showStartOver(show)
@@ -309,7 +324,7 @@ class PlayerActivity : ComponentActivity() {
                 android.view.KeyEvent.KEYCODE_MENU -> if (isTv && showTvOptions()) return true
             }
         }
-        val overlayFocused = ::surface.isInitialized && surface.ownsFocus(focus)
+        val overlayFocused = ::surface.isInitialized && (surface.ownsFocus(focus) || (focus != null && focus === upNextButton))
         if (!overlayFocused && ::surface.isInitialized && playerView.dispatchKeyEvent(event)) return true
         return super.dispatchKeyEvent(event)
     }
@@ -322,6 +337,7 @@ class PlayerActivity : ComponentActivity() {
                 add(getString(R.string.bookmarks) to { session.controls.panel = Panel.BOOKMARKS })
             }
             if (session.canPlayAsAudio()) add(getString(R.string.player_play_as_audio) to { session.handOffToAudio() })
+            if (hasUpNextList()) add(getString(R.string.yt_up_next) to { showUpNext() })
         }
         if (options.isEmpty()) return false
         AlertDialog.Builder(this)
@@ -330,6 +346,40 @@ class PlayerActivity : ComponentActivity() {
         return true
     }
 
+
+    private fun hasUpNextList() = session.isPlaylistQueue && session.upcomingEpisodes.isNotEmpty()
+
+    private fun addUpNextButton() {
+        val margin = (24 * resources.displayMetrics.density).toInt()
+        val button = android.widget.Button(this).apply {
+            setText(R.string.yt_up_next)
+            visibility = View.GONE
+            setOnClickListener { showUpNext() }
+        }
+        upNextButton = button
+        surface.addView(
+            button,
+            android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.TOP or android.view.Gravity.END
+            ).apply { setMargins(margin, margin, margin, margin) }
+        )
+    }
+
+    private fun showUpNextButton(controlsVisible: Boolean) {
+        upNextButton?.visibility = if (controlsVisible && hasUpNextList()) View.VISIBLE else View.GONE
+    }
+
+    /** The rest of the playlist, with pictures; a pick plays it. */
+    private fun showUpNext() {
+        if (!hasUpNextList()) return
+        val items = session.upcomingEpisodes
+        upNextDialog?.dismiss()
+        upNextDialog = AlertDialog.Builder(this)
+            .setTitle(R.string.yt_up_next)
+            .setAdapter(UpNextAdapter(this, items)) { _, i -> session.playEpisode(items[i].item.id) }
+            .show()
+    }
 
     /** The engine's controls actions, plus what needs this screen. */
     private inner class ScreenActions(engine: ControlsActions) : ControlsActions by engine {
@@ -513,6 +563,8 @@ class PlayerActivity : ComponentActivity() {
         // Just the video in the small window: no controls, title or cards.
         surface.setPictureInPicture(isInPictureInPictureMode)
         if (isInPictureInPictureMode) {
+            upNextButton?.visibility = View.GONE
+            upNextDialog?.dismiss()
             controls.panel = null
             controls.visible = false
             session.hostResumed(token) // in the background service? the window plays it now
@@ -526,6 +578,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        upNextDialog?.dismiss()
         if (::surface.isInitialized) {
             session.hostDestroyed(token, isFinishing)
             session.detach(playerView)
@@ -546,6 +599,8 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         playerView.onResume()
+        // The queue may have moved on while this screen was away.
+        if (session.switchedTo != null) surface.titleChanged(session.title)
         playIfUnlocked()
     }
 
