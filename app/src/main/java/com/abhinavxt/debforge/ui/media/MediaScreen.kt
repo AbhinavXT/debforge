@@ -178,10 +178,14 @@ fun MediaScreen(
     val msgNoApp = stringResource(R.string.media_err_no_app)
     val tell: (String) -> Unit = { m -> scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(m) } }
     val videoLauncher = com.abhinavxt.debforge.player.rememberVideoLauncher()
-    LaunchedEffect(Unit) {
-        viewModel.playRequests.collect { videoLauncher.open(context, it) }
-    }
     val msgNoPlayer = stringResource(R.string.msg_no_player)
+    LaunchedEffect(Unit) {
+        viewModel.playRequests.collect {
+            // A YouTube stream only plays here, as it does from the YouTube tab; files follow the player setting.
+            if (viewModel.useInternalPlayer.value || it.youtube != null) videoLauncher.open(context, it)
+            else if (!context.playExternally(it)) tell(msgNoPlayer)
+        }
+    }
     LaunchedEffect(Unit) {
         // A tapped tile replays through History's own path; the saved position makes it resume.
         historyViewModel.events.collect { ev ->
@@ -702,7 +706,8 @@ internal fun MediaContent(
                                     removeFrom = pickedList.name to { lists.onRemoveFrom(pickedList.id, e.id) },
                                     onMoveUp = moveUp,
                                     onMoveDown = moveDown,
-                                    dragHandle = handle
+                                    dragHandle = handle,
+                                    progress = if (video) tileProgress(watch != null, internalPlayer, watch?.get(e.id)) else WatchProgress.Finished
                                 )
                             }
                             is PlaylistRow.YouTube -> YouTubeRow(
@@ -1046,11 +1051,13 @@ private fun MediaRow(
     onPlayAsAudio: (() -> Unit)? = null,
     onMoveUp: (() -> Unit)? = null,
     onMoveDown: (() -> Unit)? = null,
-    dragHandle: (@Composable () -> Unit)? = null
+    dragHandle: (@Composable () -> Unit)? = null,
+    progress: WatchProgress = WatchProgress.Finished
 ) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     var menu by remember { mutableStateOf(false) }
+    val watched = (progress as? WatchProgress.InProgress)?.let { stringResource(R.string.media_watched_percent, it.percent) }
     val rowFocus = remember { FocusRequester() }
     val menuFocus = remember { FocusRequester() }
     val sub = listOfNotNull(
@@ -1065,6 +1072,7 @@ private fun MediaRow(
             .focusRequester(rowFocus)
             .focusProperties { right = menuFocus }
             .mediaClickable(shape, selected, onClick, onLong)
+            .then(if (watched != null) Modifier.semantics { stateDescription = watched } else Modifier)
             .padding(start = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1080,6 +1088,13 @@ private fun MediaRow(
             if (playing) Box(Modifier.fillMaxSize().background(cs.primary.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.GraphicEq, stringResource(R.string.media_playing), tint = cs.onPrimary)
             }
+            if (progress is WatchProgress.InProgress) androidx.compose.material3.LinearProgressIndicator(
+                progress = { progress.fraction },
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).clearAndSetSemantics {},
+                trackColor = cs.surface.copy(alpha = 0.6f),
+                gapSize = 0.dp,
+                drawStopIndicator = {}
+            )
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

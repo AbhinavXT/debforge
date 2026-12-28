@@ -280,6 +280,28 @@ class MediaViewModelTest {
         assertTrue(shuffled.previous.isEmpty())
     }
 
+    @Test fun withAnExternalPlayerOnlyThePickedVideoIsOpenedAndNothingIsQueued() {
+        add("a", "a.mp4", 1); add("b", "b.mp4", 2); add("c", "c.mp4", 3)
+        val id = onMain { lists.create("V", ListKind.VIDEO).also { lists.add(it, listOf("a", "b", "c")) } }
+        onMain { settings.setInternalPlayer(false) }
+        val vm = model()
+        vm.selectVideoList(id)
+        val rows = vm.await { it.playlistRows != null }.playlistRows!!
+        fun play(start: Int, shuffle: Boolean): PlayRequest {
+            vm.playVideoPlaylist(rows, start, shuffle)
+            return onMain { vm.playRequests.first() }
+        }
+
+        for ((start, expected) in listOf(1 to "b", 0 to "a")) {
+            val request = play(start, shuffle = false)
+            assertEquals(expected, request.item!!.id)
+            val queue = upNext.take(expected)
+            assertTrue(queue.next.isEmpty() && queue.previous.isEmpty())
+        }
+        assertTrue(play(-1, shuffle = true).item!!.id in setOf("a", "b", "c"))
+        onMain { settings.setInternalPlayer(true) }
+    }
+
     @Test fun queueSourcesCarryTitlesAndDurations() {
         val row = PlaylistRow.YouTube(
             PlaylistEntry.YouTube("AAAAAAAAAAA", YouTubeMode.VIDEO), "Clip", "Ch", "", null, null

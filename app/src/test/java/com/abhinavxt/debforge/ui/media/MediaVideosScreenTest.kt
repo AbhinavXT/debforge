@@ -3,6 +3,7 @@ package com.abhinavxt.debforge.ui.media
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -39,6 +40,13 @@ import com.abhinavxt.debforge.domain.FileKind
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.SortOrder
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.onRoot
+import com.abhinavxt.debforge.data.playback.PlaybackEntity
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,6 +84,10 @@ class MediaVideosScreenTest {
         override fun requestInputMode(inputMode: InputMode) = false
     }
 
+    private var watch: Map<String, PlaybackEntity>? = null
+    /** Makes a requested move show up in the list, as the stored playlist would. */
+    private var applyMoves = false
+
     private fun show(initial: MediaUiState, dpad: Boolean = false) {
         state = initial
         val lists = AudioListActions(
@@ -86,14 +98,18 @@ class MediaVideosScreenTest {
             onDelete = { calls += "delete $it" },
             onAddTo = { id, ids -> calls += "add $id $ids" },
             onRemoveFrom = { id, item -> calls += "remove $id $item" },
-            onMove = { id, r, from, to -> calls += "move $id ${rows(r)} $from $to" },
+            onMove = { id, r, from, to ->
+                calls += "move $id ${rows(r)} $from $to"
+                if (applyMoves) state = state.copy(playlistRows = r.toMutableList().apply { add(to, removeAt(from)) })
+            },
             onPlayVideo = { r, start, shuffle -> calls += "play ${rows(r)} $start $shuffle" },
             onPlayRows = { r, start -> calls += "audioplay ${rows(r)} $start" }
         )
         rule.setContent {
             CompositionLocalProvider(LocalInputModeManager provides if (dpad) Remote else LocalInputModeManager.current) {
                 MediaContent(
-                    state, null, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> calls += "audioqueue" }, {}, {}, {}, {},
+                    state, null, {}, {}, {}, { calls += "toggle $it" }, {}, {}, {}, {}, {}, { _, _ -> calls += "audioqueue" }, {}, {}, {}, {},
+                    watch = watch,
                     onOpenGroup = { calls += "group $it" }, lists = lists,
                     // Stands in for the real dialog, whose text field never goes idle under Robolectric.
                     nameDialog = { title, initial, onSave, onDismiss ->
@@ -189,6 +205,71 @@ class MediaVideosScreenTest {
         }
         rule.waitForIdle()
         assertEquals("move v 1,2 0 1", calls.first())
+    }
+
+    private fun handle(index: Int) = rule.onAllNodesWithTag(DRAG_HANDLE_TAG, useUnmergedTree = true)[index]
+
+    @Test fun holdingAHandleBeforeDraggingMovesTheRowAndSelectsNothing() {
+        show(opened)
+        handle(0).performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(1_000)
+        handle(0).performTouchInput {
+            repeat(6) { moveBy(Offset(0f, 16.dp.toPx())) }
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(listOf("move v 1,2 0 1"), calls.distinct())
+    }
+
+    /** Frames by hand: what a touch or a move changes is only seen once the snapshot writes are sent on. */
+    private fun frames(n: Int) = repeat(n) {
+        rule.runOnUiThread { Snapshot.sendApplyNotifications() }
+        rule.mainClock.advanceTimeByFrame()
+    }
+
+    @Test fun holdingARowAtTheBottomEdgeScrollsTheListUnderIt() {
+        val many = (1..40).map { video("$it") }
+        applyMoves = true
+        show(opened.copy(shown = mapOf(FileKind.Video to many), playlistRows = many.map { PlaylistRow.Download(it) }))
+        val height = rule.onRoot().fetchSemanticsNode().size.height
+        val from = handle(0).fetchSemanticsNode().positionInRoot.y
+        rule.mainClock.autoAdvance = false
+        handle(0).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 40.dp.toPx()))
+            moveBy(Offset(0f, height - from - 40.dp.toPx()))
+        }
+        frames(300)
+        handle(0).performTouchInput { cancel() }
+        rule.mainClock.autoAdvance = true
+        val order = state.playlistRows!!.map { it.key.removePrefix("d:") }
+        assertEquals("the dragged row reaches the end: $order", "1", order.last())
+        rule.onNodeWithText("Clip 40").assertExists()
+    }
+
+    @Test fun aDragCutOffByTheHandleGoingAwayIsEnded() {
+        var shown by mutableStateOf(true)
+        lateinit var drag: PlaylistDrag
+        rule.setContent {
+            val grid = rememberLazyGridState()
+            drag = rememberPlaylistDrag(grid)
+            LazyVerticalGrid(GridCells.Fixed(1), state = grid) {
+                item(key = "a") { if (shown) DragHandle(drag, "a") else Text("gone") }
+            }
+        }
+        // The edge-scroll loop runs every frame of a drag, so the clock is stepped by hand.
+        rule.mainClock.autoAdvance = false
+        handle(0).performTouchInput { down(center); moveBy(Offset(0f, 40.dp.toPx())) }
+        assertEquals("a", drag.key)
+        shown = false
+        frames(5)
+        assertNull(drag.key)
+    }
+
+    @Test fun aPartlyWatchedVideoShowsItsProgressInAPlaylist() {
+        watch = mapOf("1" to PlaybackEntity(itemId = "1", title = "", filename = "", positionMs = 300_000, profileId = 1, showKey = null, finished = false, durationMs = 600_000, updatedAt = 0, provider = ProviderId.REAL_DEBRID, sourceRef = ""))
+        show(opened)
+        rule.onNode(hasStateDescription(rule.activity.getString(R.string.media_watched_percent, 50))).assertExists()
     }
 
     @Test fun thePlaylistIsRenamedAndDeletedFromItsOptions() {

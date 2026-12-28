@@ -16,6 +16,10 @@ import com.abhinavxt.debforge.player.QueueSource
 import com.abhinavxt.debforge.player.VideoPlaylist
 import com.abhinavxt.debforge.player.audioTrackFor
 import com.abhinavxt.debforge.player.audioTracksFor
+import com.abhinavxt.debforge.player.firstPlayable
+import com.abhinavxt.debforge.player.queueOrder
+import com.abhinavxt.debforge.player.queuedFor
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -501,15 +505,19 @@ class MediaViewModel @Inject constructor(
 
     /**
      * Plays a video playlist's [rows] as one queue in the video player, from the row at [start] (-1 with [shuffle]:
-     * a random one). A downloaded copy is preferred over a stream.
+     * a random one). A downloaded copy is preferred over a stream. With an external player set, which takes no queue,
+     * only that one item is opened.
      */
     fun playVideoPlaylist(rows: List<PlaylistRow>, start: Int, shuffle: Boolean = false) {
         if (rows.isEmpty() || videoJob?.isActive == true) return // double tap
         videoJob = viewModelScope.launch {
             val items = queueSources(rows, audioLists.snapshot().ytMeta)
-            val started = videoPlaylist.start(items, start, shuffle)
+            val request = if (settings.internalPlayerFlow.first()) videoPlaylist.start(items, start, shuffle)?.request
+            else firstPlayable(queueOrder(items.size, start, shuffle, Random.Default).ahead, VideoPlaylist.MAX_SKIPS) {
+                videoPlaylist.resolve(queuedFor(items[it]).lazy!!)
+            }?.value?.request
             // Opened as is: looking it up again would replace the queue just set.
-            if (started != null) _playRequests.send(started.request)
+            if (request != null) _playRequests.send(request)
             else _messages.send(if (items.any { it is QueueSource.YouTube }) MediaMessage.STREAM_FAILED else MediaMessage.FILE_MISSING)
         }
     }
