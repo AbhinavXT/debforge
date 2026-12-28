@@ -44,6 +44,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import com.abhinavxt.debforge.ui.components.rememberSafeGridState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import com.abhinavxt.debforge.data.playback.ListKind
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Shuffle
@@ -273,6 +279,9 @@ fun MediaScreen(
         tell = tell,
         lists = AudioListActions(
             onPick = viewModel::selectAudioList,
+            onPickVideo = viewModel::selectVideoList,
+            onMove = viewModel::moveInPlaylist,
+            onPlayVideo = viewModel::playVideoPlaylist,
             onToggleFavourite = viewModel::toggleFavourite,
             onAddToQueue = viewModel::addToQueue,
             onCreate = { n, ids -> viewModel.createPlaylist(n, ids) },
@@ -340,7 +349,10 @@ internal fun MediaContent(
     watch: Map<String, com.abhinavxt.debforge.data.playback.PlaybackEntity>? = null,
     internalPlayer: Boolean = true,
     onExtract: (DownloadEntity) -> Unit = {},
-    openVideoId: () -> String? = { null }
+    openVideoId: () -> String? = { null },
+    /** The playlist name dialog (title, initial name, save, dismiss): replaceable because tests can't run its text field. */
+    nameDialog: @Composable (String, String, (String) -> Unit, () -> Unit) -> Unit =
+        { title, initial, onSave, onDismiss -> PlaylistNameDialog(title, initial, onSave, onDismiss) }
 ) {
     val cs = MaterialTheme.colorScheme
     val selecting = state.selected.isNotEmpty()
@@ -352,19 +364,19 @@ internal fun MediaContent(
     val context = androidx.compose.ui.platform.LocalContext.current
     BackHandler(selecting, onClearSelection)
     // Registered after the selection handler, so it only wins when nothing is selected.
-    BackHandler(state.openGroup != null && state.kind == FileKind.Audio && !selecting) { onCloseGroup() }
+    BackHandler(state.openGroup != null && state.kind != FileKind.File && !selecting) { onCloseGroup() }
     val groupGridState = rememberSafeGridState()
     // The group row that opened the current group: it gets focus back when the group closes.
     var restoreKey by remember { mutableStateOf<String?>(null) }
     val restoreFocus = remember { FocusRequester() }
     val backFocus = remember { FocusRequester() }
     // A new chip starts at the top with no row to restore.
-    LaunchedEffect(state.audioList) {
+    LaunchedEffect(state.audioList, state.videoList) {
         restoreKey = null
         groupGridState.scrollToItem(0)
     }
     // A group just opened: move focus to its Back button, so the D-pad doesn't stay on a row that is gone.
-    val openGroupKey = state.openGroup?.key.takeIf { state.kind == FileKind.Audio }
+    val openGroupKey = state.openGroup?.key.takeIf { state.kind != FileKind.File }
     LaunchedEffect(openGroupKey) {
         if (openGroupKey == null) return@LaunchedEffect
         withFrameNanos { }
@@ -374,10 +386,14 @@ internal fun MediaContent(
     var editTags by remember { mutableStateOf<List<DownloadEntity>?>(null) }
     var nameFor by remember { mutableStateOf<Pair<String?, List<String>>?>(null) } // (playlist id when renaming, tracks to add when creating)
     var deleteList by remember { mutableStateOf<com.abhinavxt.debforge.data.playback.Playlist?>(null) }
-    val pickedList = state.lists.playlists.firstOrNull { it.id == state.audioList }
+    val video = state.kind == FileKind.Video
+    val listKind = if (video) ListKind.VIDEO else ListKind.AUDIO
+    val pickedList = state.playlists.firstOrNull { it.id == state.list }
+    val pick: (String?) -> Unit = if (video) lists.onPickVideo else lists.onPick
+    fun asRows(entities: List<DownloadEntity>) = entities.map { PlaylistRow.Download(it) }
     // The ids of YouTube items the open "Download all" confirmation asked about, so what is queued is what was shown.
     var confirmDownloadAll by remember { mutableStateOf<List<com.abhinavxt.debforge.data.playback.PlaylistEntry.YouTube>?>(null) }
-    val hasYouTubeItems = state.lists.playlists.any { p -> p.trackIds.any { com.abhinavxt.debforge.data.playback.PlaylistEntry.isYouTubeToken(it) } }
+    val hasYouTubeItems = (state.lists.playlists + state.videoLists).any { p -> p.trackIds.any { com.abhinavxt.debforge.data.playback.PlaylistEntry.isYouTubeToken(it) } }
 
     Column(Modifier.fillMaxSize()) {
         if (selecting) {
@@ -389,6 +405,8 @@ internal fun MediaContent(
                         val queue = state.current.filter { it.id in state.selected }
                         onClearSelection(); onPlayAudio(queue, 0)
                     }) { Icon(Icons.Rounded.PlayArrow, stringResource(R.string.action_play)) }
+                }
+                if (state.kind != FileKind.File) {
                     IconButton(onClick = { addTo = state.current.filter { it.id in state.selected }.map { it.id } }) {
                         Icon(Icons.Rounded.PlaylistAdd, stringResource(R.string.media_add_to_playlist))
                     }
@@ -476,7 +494,7 @@ internal fun MediaContent(
                 SMART_RECENT -> R.string.media_list_recently_added
                 else -> R.string.media_list_never_played
             }
-            if (state.kind == FileKind.Audio) {
+            if (state.kind != FileKind.File) {
                 // The options button stays outside the scrolling chips, so a long row cannot push it off screen.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -484,8 +502,8 @@ internal fun MediaContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(state.audioList == null, { lists.onPick(null) }, { Text(stringResource(R.string.search_kind_all)) })
-                    val smartPick = state.audioList?.takeIf { it in state.smartLists }
+                    FilterChip(state.list == null, { pick(null) }, { Text(stringResource(R.string.search_kind_all)) })
+                    val smartPick = state.audioList?.takeIf { !video && it in state.smartLists }
                     FilterChip(
                         smartPick != null || pickedList != null, { showLists = true },
                         {
@@ -495,17 +513,19 @@ internal fun MediaContent(
                             )
                         }
                     )
-                    FilterChip(state.audioList == BROWSE_FOLDERS, { lists.onPick(BROWSE_FOLDERS) }, { Text(stringResource(R.string.media_browse_folders)) })
-                    FilterChip(state.audioList == BROWSE_ARTISTS, { lists.onPick(BROWSE_ARTISTS) }, { Text(stringResource(R.string.media_browse_artists)) })
-                    FilterChip(state.audioList == BROWSE_ALBUMS, { lists.onPick(BROWSE_ALBUMS) }, { Text(stringResource(R.string.media_browse_albums)) })
-                    FilterChip(state.audioList == "fav", { lists.onPick("fav") }, { Text(stringResource(R.string.media_list_favourites)) })
+                    FilterChip(state.list == BROWSE_FOLDERS, { pick(BROWSE_FOLDERS) }, { Text(stringResource(R.string.media_browse_folders)) })
+                    if (!video) {
+                        FilterChip(state.audioList == BROWSE_ARTISTS, { lists.onPick(BROWSE_ARTISTS) }, { Text(stringResource(R.string.media_browse_artists)) })
+                        FilterChip(state.audioList == BROWSE_ALBUMS, { lists.onPick(BROWSE_ALBUMS) }, { Text(stringResource(R.string.media_browse_albums)) })
+                        FilterChip(state.audioList == "fav", { lists.onPick("fav") }, { Text(stringResource(R.string.media_list_favourites)) })
+                    }
                     if (showLists) ModalBottomSheet(onDismissRequest = { showLists = false }) {
                         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                            state.smartLists.forEach { id ->
+                            if (!video) state.smartLists.forEach { id ->
                                 ListPickRow(stringResource(smartLabel(id)), state.audioList == id) { showLists = false; lists.onPick(id) }
                             }
-                            state.lists.playlists.forEach { p ->
-                                ListPickRow(p.name, state.audioList == p.id) { showLists = false; lists.onPick(p.id) }
+                            state.playlists.forEach { p ->
+                                ListPickRow(p.name, state.list == p.id) { showLists = false; pick(p.id) }
                             }
                             ListItem(
                                 headlineContent = { Text(stringResource(R.string.media_new_playlist)) },
@@ -514,15 +534,17 @@ internal fun MediaContent(
                             )
                         }
                     }
-                    val importM3u = androidx.activity.compose.rememberLauncherForActivityResult(
-                        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-                    ) { uri -> if (uri != null) lists.onImport(uri) }
-                    FilterChip(
-                        false,
-                        { importM3u.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "application/x-mpegurl", "*/*")) },
-                        { Text(stringResource(R.string.media_import_playlist)) },
-                        leadingIcon = { Icon(Icons.Rounded.Add, null) }
-                    )
+                    if (!video) {
+                        val importM3u = androidx.activity.compose.rememberLauncherForActivityResult(
+                            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+                        ) { uri -> if (uri != null) lists.onImport(uri) }
+                        FilterChip(
+                            false,
+                            { importM3u.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "application/x-mpegurl", "*/*")) },
+                            { Text(stringResource(R.string.media_import_playlist)) },
+                            leadingIcon = { Icon(Icons.Rounded.Add, null) }
+                        )
+                    }
                 }
                     if (pickedList != null) {
                         var menu by remember { mutableStateOf(false) }
@@ -543,8 +565,8 @@ internal fun MediaContent(
                 }
             }
 
-            if (state.kind == FileKind.Audio && state.audioList == null && state.openGroup == null && state.query.isBlank()) {
-                val count = state.smartLists.size + state.lists.playlists.size
+            if (state.kind != FileKind.File && state.list == null && state.openGroup == null && state.query.isBlank()) {
+                val count = state.playlists.size + if (video) 0 else state.smartLists.size
                 val source = remember { MutableInteractionSource() }
                 ListItem(
                     headlineContent = { Text(if (count > 0) stringResource(R.string.media_playlists_shelf, count) else stringResource(R.string.media_new_playlist)) },
@@ -558,30 +580,30 @@ internal fun MediaContent(
 
             val items = state.current
             // An open playlist shows its own rows (downloads and YouTube items); otherwise the download list.
-            val listRows = state.playlistRows.takeIf { state.kind == FileKind.Audio }
-            val groupList = state.groups.takeIf { state.kind == FileKind.Audio }
+            val listRows = state.playlistRows.takeIf { state.kind != FileKind.File }
+            val groupList = state.groups.takeIf { state.kind != FileKind.File }
             val shownCount = listRows?.size ?: groupList?.size ?: items.size
             // D-pad: deleting the last row removes the focused item; the empty message holds focus rather than letting it fall to the first tab.
             // Only when the same tab, list and query had rows a moment ago (a chip or field the user is on keeps its focus).
-            val view = Triple(state.kind, state.audioList, state.query)
+            val view = Triple(state.kind, state.list, state.query)
             var hadItems by remember { mutableStateOf<Triple<*, *, *>?>(null) }
             val held = hadItems == view
             SideEffect { hadItems = if (shownCount > 0) view else null }
-            val openGroup = state.openGroup.takeIf { state.kind == FileKind.Audio }
+            val openGroup = state.openGroup.takeIf { state.kind != FileKind.File }
             if (openGroup != null) GroupHeader(
                 group = openGroup,
-                mode = browseModeOf(state.audioList),
+                mode = browseModeOf(state.list),
                 onBack = onCloseGroup,
                 backFocus = backFocus,
-                onPlayAll = { if (items.isNotEmpty()) onPlayAudio(items, 0) },
-                onShuffle = { if (items.isNotEmpty()) onPlayAudio(items.shuffled(), 0) }
+                onPlayAll = { if (items.isNotEmpty()) { if (video) lists.onPlayVideo(asRows(items), 0, false) else onPlayAudio(items, 0) } },
+                onShuffle = { if (items.isNotEmpty()) { if (video) lists.onPlayVideo(asRows(items), -1, true) else onPlayAudio(items.shuffled(), 0) } }
             )
-            if (shownCount == 0 && state.kind == FileKind.Audio && state.audioList != null && state.query.isBlank()) {
-                val browsing = browseModeOf(state.audioList) != null
+            if (shownCount == 0 && state.kind != FileKind.File && state.list != null && state.query.isBlank()) {
+                val browsing = browseModeOf(state.list) != null
                 PullableMessage(refreshing, onRefresh) { mod -> MessageState(
-                    icon = Icons.Rounded.MusicNote,
+                    icon = if (video) Icons.Rounded.Videocam else Icons.Rounded.MusicNote,
                     title = stringResource(if (browsing) R.string.media_empty_title else R.string.media_list_empty_title),
-                    body = stringResource(if (browsing) R.string.media_empty_body else R.string.media_list_empty_body),
+                    body = stringResource(if (browsing) R.string.media_empty_body else if (video) R.string.media_video_list_empty_body else R.string.media_list_empty_body),
                     modifier = mod.holdFocus(held)
                 ) }
             } else if (shownCount == 0) {
@@ -597,7 +619,9 @@ internal fun MediaContent(
                         rows = listRows,
                         toDownload = state.ytToDownload,
                         running = lists.downloadAllRunning,
-                        onPlayAll = { lists.onPlayRows(listRows, 0) },
+                        onPlayAll = { if (video) lists.onPlayVideo(listRows, 0, false) else lists.onPlayRows(listRows, 0) },
+                        onShuffle = if (video) ({ lists.onPlayVideo(listRows, -1, true) }) else null,
+                        onPlayAsAudio = if (video) ({ lists.onPlayRows(listRows, 0) }) else null,
                         onDownloadAll = { targets ->
                             if (needsDownloadAllConfirm(targets.size)) confirmDownloadAll = targets else lists.onDownloadAll(targets)
                         }
@@ -605,10 +629,11 @@ internal fun MediaContent(
                 }
                 PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                // Audio rows: at most two columns of at least 420dp, and a single column is capped (centred) so the menu stays near the title.
-                val audio = state.kind != FileKind.Video
-                val audioCols = ((maxWidth - 32.dp) / 420.dp).toInt().coerceIn(1, 2)
-                val sidePad = if (audio && audioCols == 1) maxOf(16.dp, (maxWidth - 600.dp) / 2) else 16.dp
+                // Rows: at most two columns of at least 420dp, and a single column is capped (centred) so the menu stays near the title.
+                // Video tiles are a grid; a video playlist is one column, so its order reads (and drags) top to bottom.
+                val asList = !video || listRows != null || groupList != null
+                val rowCols = if (video && listRows != null) 1 else ((maxWidth - 32.dp) / 420.dp).toInt().coerceIn(1, 2)
+                val sidePad = if (asList && rowCols == 1) maxOf(16.dp, (maxWidth - 600.dp) / 2) else 16.dp
                 if (groupList != null) LaunchedEffect(Unit) {
                     // Back from a group: focus the row that opened it (the scroll position is kept in groupGridState).
                     if (restoreKey == null) return@LaunchedEffect
@@ -616,43 +641,68 @@ internal fun MediaContent(
                     runCatching { restoreFocus.requestFocus() }
                     restoreKey = null
                 }
+                val gridState = if (groupList != null) groupGridState else rememberSafeGridState()
+                val drag = rememberPlaylistDrag(gridState)
+                drag.rows = listRows.orEmpty()
+                drag.onMove = { from, to -> if (pickedList != null) lists.onMove(pickedList.id, drag.rows, from, to) }
+                val touch = !isTelevision()
                 LazyVerticalGrid(
-                    state = if (groupList != null) groupGridState else rememberSafeGridState(),
-                    columns = if (audio) GridCells.Fixed(audioCols) else GridCells.Adaptive(168.dp),
+                    state = gridState,
+                    columns = if (asList) GridCells.Fixed(rowCols) else GridCells.Adaptive(168.dp),
                     modifier = Modifier.fillMaxSize(),
                     // Bottom space keeps the last row clear of the 64dp mini player.
                     contentPadding = PaddingValues(start = sidePad, end = sidePad, top = 4.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(if (state.kind == FileKind.Video) 16.dp else 4.dp)
+                    verticalArrangement = Arrangement.spacedBy(if (asList) 4.dp else 16.dp)
                 ) {
                     if (groupList != null) items(groupList, key = { it.key }) { g ->
                         GroupRow(
-                            g, browseModeOf(state.audioList) ?: BrowseMode.FOLDERS,
+                            g, browseModeOf(state.list) ?: BrowseMode.FOLDERS, video,
                             Modifier.animateItem().then(if (g.key == restoreKey) Modifier.focusRequester(restoreFocus) else Modifier),
                             onClick = { restoreKey = g.key; onOpenGroup(g.key) }
                         )
                     } else if (listRows != null && pickedList != null) items(listRows, key = { it.key }) { row ->
-                        val m = Modifier.animateItem()
+                        // The dragged row follows the finger; the others slide out of its way.
+                        val m = if (drag.key == row.key) Modifier.zIndex(1f).graphicsLayer {
+                            val o = drag.offsetOf(row.key)
+                            translationX = o.x; translationY = o.y
+                        } else Modifier.animateItem()
                         val hasStreams = listRows.any { it is PlaylistRow.YouTube }
+                        val at = listRows.indexOf(row)
+                        val moveUp: (() -> Unit)? = if (at > 0) ({ lists.onMove(pickedList.id, listRows, at, at - 1) }) else null
+                        val moveDown: (() -> Unit)? = if (at < listRows.lastIndex) ({ lists.onMove(pickedList.id, listRows, at, at + 1) }) else null
+                        val handle: (@Composable () -> Unit)? =
+                            if (touch && !selecting && listRows.size > 1) ({ DragHandle(drag, row.key) }) else null
                         when (row) {
                             is PlaylistRow.Download -> {
                                 val e = row.entity
+                                // Audio rows play as a queue from here; a video list does the same in the video player.
+                                val playHere = {
+                                    if (video) lists.onPlayVideo(listRows, at, false)
+                                    else if (hasStreams) lists.onPlayRows(listRows, at)
+                                    else onPlayAudio(items, items.indexOf(e))
+                                }
                                 MediaRow(
-                                    e, FileKind.Audio, e.id in state.selected, e.id == playingId, m,
+                                    e, state.kind, e.id in state.selected, e.id == playingId, m,
                                     onClick = {
                                         if (selecting) onToggle(e.id)
-                                        else if (hasStreams) lists.onPlayRows(listRows, listRows.indexOf(row))
-                                        else onPlayAudio(items, items.indexOf(e))
+                                        // With an external player set, a single video opens there, as in the grid.
+                                        else if (video && !internalPlayer) onOpenVideo(e)
+                                        else playHere()
                                     },
                                     onLong = { onToggle(e.id) },
-                                    onPlay = { if (hasStreams) lists.onPlayRows(listRows, listRows.indexOf(row)) else onPlayAudio(items, items.indexOf(e)) },
+                                    onPlay = playHere,
                                     onDelete = { confirm = listOf(e) },
-                                    onAddToQueue = { lists.onAddToQueue(e) },
-                                    favourite = e.id in state.lists.favourites,
-                                    onFavourite = { lists.onToggleFavourite(e.id) },
+                                    onPlayAsAudio = if (video) ({ lists.onPlayRows(listRows, at) }) else null,
+                                    onAddToQueue = if (video) null else ({ lists.onAddToQueue(e) }),
+                                    favourite = !video && e.id in state.lists.favourites,
+                                    onFavourite = if (video) null else ({ lists.onToggleFavourite(e.id) }),
                                     onAddToPlaylist = { addTo = listOf(e.id) },
-                                    onEditTags = { editTags = listOf(e) },
-                                    removeFrom = pickedList.name to { lists.onRemoveFrom(pickedList.id, e.id) }
+                                    onEditTags = if (video) null else ({ editTags = listOf(e) }),
+                                    removeFrom = pickedList.name to { lists.onRemoveFrom(pickedList.id, e.id) },
+                                    onMoveUp = moveUp,
+                                    onMoveDown = moveDown,
+                                    dragHandle = handle
                                 )
                             }
                             is PlaylistRow.YouTube -> YouTubeRow(
@@ -663,19 +713,24 @@ internal fun MediaContent(
                                 playlistName = pickedList.name,
                                 onClick = {
                                     if (selecting) Unit
+                                    else if (video) lists.onPlayVideo(listRows, at, false)
                                     else if (row.entry.mode == com.abhinavxt.debforge.data.playback.YouTubeMode.VIDEO) lists.onOpenVideo(row)
-                                    else lists.onPlayRows(listRows, listRows.indexOf(row))
+                                    else lists.onPlayRows(listRows, at)
                                 },
-                                onPlayAudio = { lists.onPlayRows(listRows, listRows.indexOf(row)) },
+                                onPlayAudio = { lists.onPlayRows(listRows, at) },
+                                onPlayVideo = if (video) ({ lists.onPlayVideo(listRows, at, false) }) else null,
                                 onDownload = if (row.entry in state.ytToDownload) ({ lists.onDownloadAll(listOf(row.entry)) }) else null,
-                                onRemove = { lists.onRemoveEntry(pickedList.id, row.entry) }
+                                onRemove = { lists.onRemoveEntry(pickedList.id, row.entry) },
+                                onMoveUp = moveUp,
+                                onMoveDown = moveDown,
+                                dragHandle = handle
                             )
                         }
                     } else items(items, key = { it.id }) { e ->
                         val selected = e.id in state.selected
                         val m = Modifier.animateItem()
                         when (state.kind) {
-                            FileKind.Video -> VideoTile(e, tileProgress(watch != null, internalPlayer, watch?.get(e.id)), selected, m, onClick = { if (selecting) onToggle(e.id) else onOpenVideo(e) }, onLong = { onToggle(e.id) }, onPlayAudio = { onPlayVideoAsAudio(e) }, showMenu = !selecting)
+                            FileKind.Video -> VideoTile(e, tileProgress(watch != null, internalPlayer, watch?.get(e.id)), selected, m, onClick = { if (selecting) onToggle(e.id) else onOpenVideo(e) }, onLong = { onToggle(e.id) }, onPlayAudio = { onPlayVideoAsAudio(e) }, onAddToPlaylist = { addTo = listOf(e.id) }, showMenu = !selecting)
                             FileKind.Audio -> MediaRow(
                                 e, FileKind.Audio, selected, e.id == playingId, m,
                                 onClick = { if (selecting) onToggle(e.id) else onPlayAudio(items, items.indexOf(e)) },
@@ -708,21 +763,26 @@ internal fun MediaContent(
 
     addTo?.let { ids ->
         AddToPlaylistDialog(
-            state.lists.playlists,
-            onPick = { lists.onAddTo(it.id, ids); onClearSelection(); tell(context.resources.getQuantityString(R.plurals.media_added_to_playlist_n, ids.size, ids.size, it.name)) },
+            state.playlists,
+            onPick = {
+                lists.onAddTo(it.id, ids); onClearSelection()
+                val added = if (video) R.plurals.media_added_videos_to_playlist_n else R.plurals.media_added_to_playlist_n
+                tell(context.resources.getQuantityString(added, ids.size, ids.size, it.name))
+            },
             onNew = { nameFor = null to ids },
-            onDismiss = { addTo = null }
+            onDismiss = { addTo = null },
+            kind = listKind
         )
     }
     nameFor?.let { (renaming, ids) ->
-        PlaylistNameDialog(
-            title = stringResource(if (renaming == null) R.string.media_new_playlist else R.string.media_playlist_rename),
-            initial = state.lists.playlists.firstOrNull { it.id == renaming }?.name.orEmpty(),
-            onSave = { n ->
+        nameDialog(
+            stringResource(if (renaming == null) R.string.media_new_playlist else R.string.media_playlist_rename),
+            state.playlists.firstOrNull { it.id == renaming }?.name.orEmpty(),
+            { n ->
                 if (renaming == null) { lists.onCreate(n, ids); if (ids.isNotEmpty()) onClearSelection(); tell(msgCreated) }
                 else { lists.onRename(renaming, n); tell(msgRenamed) }
             },
-            onDismiss = { nameFor = null }
+            { nameFor = null }
         )
     }
     editTags?.let { rows ->
@@ -737,7 +797,7 @@ internal fun MediaContent(
             onDismissRequest = { deleteList = null },
             icon = { Icon(Icons.Rounded.DeleteOutline, null, tint = cs.error) },
             title = { Text(stringResource(R.string.media_playlist_delete)) },
-            text = { Text(stringResource(R.string.media_playlist_delete_body, p.name)) },
+            text = { Text(stringResource(if (p.kind == ListKind.VIDEO) R.string.media_playlist_delete_body_video else R.string.media_playlist_delete_body, p.name)) },
             confirmButton = {
                 TextButton(onClick = { deleteList = null; lists.onDelete(p.id); tell(msgDeleted) }) { Text(stringResource(R.string.media_delete), color = cs.error) }
             },
@@ -846,6 +906,8 @@ private fun SortMenu(sort: SortOrder, onSort: (SortOrder) -> Unit, onRefresh: ()
             ).forEach { (o, label) ->
                 DropdownMenuItem(
                     text = { Text(stringResource(label), color = if (o == sort) MaterialTheme.colorScheme.primary else Color.Unspecified) },
+                    trailingIcon = if (o == sort) ({ Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null,
+                    modifier = Modifier.semantics { selected = o == sort },
                     onClick = { open = false; onSort(o) }
                 )
             }
@@ -898,7 +960,7 @@ private fun Art(e: DownloadEntity, modifier: Modifier, tag: String) {
 }
 
 @Composable
-private fun VideoTile(e: DownloadEntity, progress: WatchProgress, selected: Boolean, modifier: Modifier, onClick: () -> Unit, onLong: () -> Unit, onPlayAudio: () -> Unit, showMenu: Boolean) {
+private fun VideoTile(e: DownloadEntity, progress: WatchProgress, selected: Boolean, modifier: Modifier, onClick: () -> Unit, onLong: () -> Unit, onPlayAudio: () -> Unit, onAddToPlaylist: () -> Unit, showMenu: Boolean) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     var menu by remember { mutableStateOf(false) }
@@ -950,6 +1012,11 @@ private fun VideoTile(e: DownloadEntity, progress: WatchProgress, selected: Bool
                         leadingIcon = { Icon(Icons.Rounded.MusicNote, null) },
                         onClick = { menu = false; onPlayAudio() }
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.media_add_to_playlist_menu)) },
+                        leadingIcon = { Icon(Icons.Rounded.PlaylistAdd, null) },
+                        onClick = { menu = false; onAddToPlaylist() }
+                    )
                 }
             }
         }
@@ -975,7 +1042,11 @@ private fun MediaRow(
     onAddToPlaylist: (() -> Unit)? = null,
     removeFrom: Pair<String, () -> Unit>? = null,
     onExtract: (() -> Unit)? = null,
-    onEditTags: (() -> Unit)? = null
+    onEditTags: (() -> Unit)? = null,
+    onPlayAsAudio: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
+    dragHandle: (@Composable () -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
@@ -987,6 +1058,7 @@ private fun MediaRow(
         e.formatLabel().takeIf { kind == FileKind.Audio && it.isNotEmpty() },
         formatSize(e.filesize).takeIf { e.filesize > 0 }
     ).joinToString(" · ")
+    val video = kind == FileKind.Video
     Row(
         modifier.fillMaxWidth()
             .background(if (selected || playing) cs.primaryContainer.copy(alpha = if (selected) 0.6f else 0.3f) else Color.Transparent, shape)
@@ -997,8 +1069,8 @@ private fun MediaRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         val artShape = RoundedCornerShape(12.dp)
-        Box(Modifier.size(56.dp).clip(artShape), contentAlignment = Alignment.Center) {
-            if (kind == FileKind.Audio) {
+        Box(Modifier.size(width = if (video) 100.dp else 56.dp, height = 56.dp).clip(artShape), contentAlignment = Alignment.Center) {
+            if (kind != FileKind.File) {
                 Art(e, Modifier.fillMaxSize(), "")
             } else {
                 Box(Modifier.fillMaxSize().background(cs.surfaceContainerHigh), contentAlignment = Alignment.Center) {
@@ -1025,6 +1097,7 @@ private fun MediaRow(
             }
             if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        dragHandle?.invoke()
         Box {
             val menuSource = remember { MutableInteractionSource() }
             IconButton(
@@ -1035,9 +1108,15 @@ private fun MediaRow(
             DropdownMenu(menu, { menu = false }) {
                 if (onPlay != null) DropdownMenuItem(
                     text = { Text(stringResource(R.string.action_play)) },
-                    leadingIcon = { Icon(Icons.Rounded.MusicNote, null) },
+                    leadingIcon = { Icon(if (video) Icons.Rounded.PlayArrow else Icons.Rounded.MusicNote, null) },
                     onClick = { menu = false; onPlay() }
                 )
+                if (onPlayAsAudio != null) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.media_play_as_audio)) },
+                    leadingIcon = { Icon(Icons.Rounded.MusicNote, null) },
+                    onClick = { menu = false; onPlayAsAudio() }
+                )
+                MoveItems(onMoveUp, onMoveDown) { menu = false }
                 if (onAddToQueue != null) DropdownMenuItem(
                     text = { Text(stringResource(R.string.yt_add_to_queue_cd)) },
                     leadingIcon = { Icon(Icons.Rounded.QueueMusic, null) },
@@ -1080,7 +1159,7 @@ private fun MediaRow(
 
 /** One row of the Folders / Artists / Albums list. */
 @Composable
-private fun GroupRow(g: AudioGroup, mode: BrowseMode, modifier: Modifier, onClick: () -> Unit) {
+private fun GroupRow(g: AudioGroup, mode: BrowseMode, video: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
     val name = when (g.marker) {
@@ -1093,7 +1172,7 @@ private fun GroupRow(g: AudioGroup, mode: BrowseMode, modifier: Modifier, onClic
         BrowseMode.ARTISTS -> Icons.Rounded.Person
         BrowseMode.ALBUMS -> Icons.Rounded.Album
     }
-    val count = pluralStringResource(R.plurals.media_group_tracks, g.trackCount, g.trackCount)
+    val count = pluralStringResource(if (video) R.plurals.media_group_videos else R.plurals.media_group_tracks, g.trackCount, g.trackCount)
     Row(
         modifier.fillMaxWidth().mediaClickable(shape, false, onClick, onClick).padding(start = 8.dp, top = 6.dp, bottom = 6.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1148,7 +1227,7 @@ private fun GroupHeader(group: AudioGroup, mode: BrowseMode?, onBack: () -> Unit
     }
 }
 
-/** Play all and Download all for the open playlist; every control is a plain button, so the D-pad reaches it. */
+/** Play all (and for videos Shuffle and Play as audio) and Download all for the open playlist; every control is a plain button, so the D-pad reaches it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlaylistActionsRow(
@@ -1156,6 +1235,8 @@ private fun PlaylistActionsRow(
     toDownload: List<com.abhinavxt.debforge.data.playback.PlaylistEntry.YouTube>,
     running: Boolean,
     onPlayAll: () -> Unit,
+    onShuffle: (() -> Unit)?,
+    onPlayAsAudio: (() -> Unit)?,
     onDownloadAll: (List<com.abhinavxt.debforge.data.playback.PlaylistEntry.YouTube>) -> Unit
 ) {
     val cs = MaterialTheme.colorScheme
@@ -1169,12 +1250,23 @@ private fun PlaylistActionsRow(
             TextButton(onClick = onPlayAll, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Rounded.PlayArrow, null)
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.media_play_all))
+                Text(stringResource(if (onShuffle != null) R.string.action_play else R.string.media_play_all))
             }
-            if (hasStreams) Text(
+            // A video playlist plays as video; the hint is for Audio, where Play all turns videos into audio.
+            if (hasStreams && onPlayAsAudio == null) Text(
                 stringResource(R.string.media_play_all_hint), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                 modifier = Modifier.padding(start = 12.dp)
             )
+        }
+        if (onShuffle != null) TextButton(onClick = onShuffle, modifier = Modifier.heightIn(min = 48.dp).align(Alignment.CenterVertically)) {
+            Icon(Icons.Rounded.Shuffle, null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.media_shuffle))
+        }
+        if (onPlayAsAudio != null) TextButton(onClick = onPlayAsAudio, modifier = Modifier.heightIn(min = 48.dp).align(Alignment.CenterVertically)) {
+            Icon(Icons.Rounded.MusicNote, null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.media_play_as_audio))
         }
         if (toDownload.isNotEmpty()) TextButton(
             onClick = { onDownloadAll(toDownload) }, enabled = !running, modifier = Modifier.heightIn(min = 48.dp).align(Alignment.CenterVertically)
@@ -1196,7 +1288,11 @@ private fun YouTubeRow(
     onClick: () -> Unit,
     onPlayAudio: () -> Unit,
     onDownload: (() -> Unit)?,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onPlayVideo: (() -> Unit)? = null,
+    onMoveUp: (() -> Unit)? = null,
+    onMoveDown: (() -> Unit)? = null,
+    dragHandle: (@Composable () -> Unit)? = null
 ) {
     val cs = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
@@ -1247,6 +1343,7 @@ private fun YouTubeRow(
                 )
             }
         }
+        dragHandle?.invoke()
         Box {
             val menuSource = remember { MutableInteractionSource() }
             IconButton(
@@ -1255,8 +1352,13 @@ private fun YouTubeRow(
                 interactionSource = menuSource
             ) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.media_more)) }
             DropdownMenu(menu, { menu = false }) {
+                if (onPlayVideo != null) DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_play)) },
+                    leadingIcon = { Icon(Icons.Rounded.PlayArrow, null) },
+                    onClick = { menu = false; onPlayVideo() }
+                )
                 DropdownMenuItem(
-                    text = { Text(stringResource(if (video) R.string.media_play_as_audio else R.string.action_play)) },
+                    text = { Text(stringResource(if (video || onPlayVideo != null) R.string.media_play_as_audio else R.string.action_play)) },
                     leadingIcon = { Icon(Icons.Rounded.MusicNote, null) },
                     onClick = { menu = false; onPlayAudio() }
                 )
@@ -1265,6 +1367,7 @@ private fun YouTubeRow(
                     leadingIcon = { Icon(Icons.Rounded.Download, null) },
                     onClick = { menu = false; onDownload() }
                 )
+                MoveItems(onMoveUp, onMoveDown) { menu = false }
                 // Removes the item from this playlist only; downloaded files are never touched here.
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.action_remove_from, playlistName)) },
@@ -1275,6 +1378,26 @@ private fun YouTubeRow(
         }
     }
 }
+
+/** "Move up" / "Move down" of a playlist row's menu: how a remote (or a screen reader) reorders. */
+@Composable
+private fun MoveItems(onUp: (() -> Unit)?, onDown: (() -> Unit)?, close: () -> Unit) {
+    if (onUp != null) DropdownMenuItem(
+        text = { Text(stringResource(R.string.queue_move_up)) },
+        leadingIcon = { Icon(Icons.Rounded.ArrowUpward, null) },
+        onClick = { close(); onUp() }
+    )
+    if (onDown != null) DropdownMenuItem(
+        text = { Text(stringResource(R.string.queue_move_down)) },
+        leadingIcon = { Icon(Icons.Rounded.ArrowDownward, null) },
+        onClick = { close(); onDown() }
+    )
+}
+
+@Composable
+private fun isTelevision(): Boolean =
+    androidx.compose.ui.platform.LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK ==
+        android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
 
 // --- previews ---------------------------------------------------------------
 

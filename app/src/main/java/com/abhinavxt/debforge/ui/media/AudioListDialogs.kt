@@ -29,11 +29,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.data.local.DownloadEntity
+import com.abhinavxt.debforge.data.playback.ListKind
 import com.abhinavxt.debforge.data.playback.Playlist
 
-/** Everything the Audio list UI can ask the ViewModel to do. Defaults are no-ops (previews). */
+/** Everything the Audio and Videos list UI can ask the ViewModel to do. Defaults are no-ops (previews). */
 class AudioListActions(
     val onPick: (String?) -> Unit = {},
+    val onPickVideo: (String?) -> Unit = {},
+    /** Playlist id, the rows on screen, and the positions in them to move from and to. */
+    val onMove: (String, List<PlaylistRow>, Int, Int) -> Unit = { _, _, _, _ -> },
+    /** Plays rows as video from the given one; shuffled with start -1 picks a random first. */
+    val onPlayVideo: (List<PlaylistRow>, Int, Boolean) -> Unit = { _, _, _ -> },
     val onToggleFavourite: (String) -> Unit = {},
     val onAddToQueue: (DownloadEntity) -> Unit = {},
     val onCreate: (String, List<String>) -> Unit = { _, _ -> },
@@ -75,15 +81,17 @@ internal fun PlaylistNameDialog(title: String, initial: String, onSave: (String)
     )
 }
 
-/** Lists the playlists; tapping one adds the tracks, "New playlist" asks for a name first. */
+/** Lists the playlists of [kind]; tapping one adds the tracks, "New playlist" asks for a name first. */
 @Composable
-internal fun AddToPlaylistDialog(playlists: List<Playlist>, onPick: (Playlist) -> Unit, onNew: () -> Unit, onDismiss: () -> Unit) {
+internal fun AddToPlaylistDialog(
+    playlists: List<Playlist>, onPick: (Playlist) -> Unit, onNew: () -> Unit, onDismiss: () -> Unit, kind: ListKind = ListKind.AUDIO
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.media_add_to_playlist)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                playlists.forEach { p ->
+                playlists.filter { it.kind == kind }.forEach { p ->
                     TextButton(onClick = { onPick(p); onDismiss() }, Modifier.fillMaxWidth()) {
                         Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
