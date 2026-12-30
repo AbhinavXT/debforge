@@ -7,9 +7,11 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
+import com.abhinavxt.debforge.download.conditions.DownloadConditions
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -32,16 +34,18 @@ class DownloadService : Service() {
     @Inject lateinit var runner: DownloadQueueRunner
     @Inject lateinit var progressTracker: DownloadProgressTracker
     @Inject lateinit var scheduler: DownloadScheduler
+    @Inject lateinit var conditions: DownloadConditions
 
     private val hostScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: DownloadQueueRunner.Session? = null
 
-    /** Held while a session is live: without it the CPU sleeps with the screen off. */
+    /** Held while a session can make progress: without it the CPU sleeps with the screen off. */
     private val wakeLock by lazy {
         getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "debforge:downloads")
             .apply { setReferenceCounted(false) }
     }
+    private var wakeLockHolder: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -51,8 +55,6 @@ class DownloadService : Service() {
         DownloadNotifications.observe(this, hostScope, runner, progressTracker)
     }
 
-    // No timeout: a queue has no known length, and every way out releases it.
-    @SuppressLint("WakelockTimeout")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Must promote to foreground promptly after startForegroundService().
         // minSdk 30, so the typed overload (API 29) is always available.
@@ -76,9 +78,25 @@ class DownloadService : Service() {
                 hostScope.launch { onQueueIdle(cause) }
             }
             // Another host (the job) already runs the queue — nothing to do.
-            if (session == null) shutdown() else wakeLock.acquire()
+            if (session == null) shutdown() else holdWakeLockUnlessWaiting()
         }
         return START_STICKY
+    }
+
+    /** Lets the CPU sleep through a wait for Wi-Fi, a charger or the network, which can take hours. */
+    // No timeout: a queue has no known length, and every way out releases it.
+    @SuppressLint("WakelockTimeout")
+    private fun holdWakeLockUnlessWaiting() {
+        wakeLockHolder?.cancel()
+        wakeLockHolder = hostScope.launch {
+            conditions.blocked.collect { if (it?.waitInPlace == true) wakeLock.release() else wakeLock.acquire() }
+        }
+    }
+
+    /** Cancels the watcher first, so a condition that changes later cannot take the lock again. */
+    private fun releaseWakeLock() {
+        wakeLockHolder?.cancel()
+        wakeLock.release() // no-op when not held
     }
 
     private suspend fun onQueueIdle(cause: DownloadQueueRunner.StopCause) {
@@ -100,7 +118,7 @@ class DownloadService : Service() {
     }
 
     private fun shutdown() {
-        wakeLock.release() // no-op when not held
+        releaseWakeLock()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -115,7 +133,7 @@ class DownloadService : Service() {
             scheduler.recoverAfterStop()
         }
         session = null
-        wakeLock.release()
+        releaseWakeLock()
         hostScope.cancel()
         super.onDestroy()
     }
