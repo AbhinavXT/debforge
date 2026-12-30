@@ -319,7 +319,15 @@ class UpNextPlaybackTest {
         assertEquals("d1", session.identity?.itemId)
     }
 
-    @Test fun `a download that ended before its related list came goes on when it does`() {
+    @Test fun `a late next starts only while the video still waits at its end`() {
+        val ended = androidx.media3.common.Player.STATE_ENDED
+        assertTrue(com.abhinavxt.debforge.player.session.waitsAtEnd(ended, playWhenReady = true))
+        assertFalse(com.abhinavxt.debforge.player.session.waitsAtEnd(ended, playWhenReady = false)) // sleep timer, headphones out
+        assertFalse(com.abhinavxt.debforge.player.session.waitsAtEnd(androidx.media3.common.Player.STATE_READY, playWhenReady = true)) // sought back
+        assertFalse(com.abhinavxt.debforge.player.session.waitsAtEnd(null, playWhenReady = false)) // player released
+    }
+
+    @Test fun `a late related list does not start a video while the player is released`() {
         val list = kotlinx.coroutines.CompletableDeferred<YouTubeVideo>()
         runBlocking { dao.upsert(dao.getById("d1")!!.copy(id = "d2", sourceRef = YouTubeLinks.sourceRef("ddddddddddd", 137, 140))) }
         session.lookUpRelated = { list.await() }
@@ -329,8 +337,10 @@ class UpNextPlaybackTest {
         end()
         session.lookUpRelated = { throw java.io.IOException("offline") }
         list.complete(details("ddddddddddd", related(videoId)))
-        settle { session.identity?.itemId == "d1" }
-        assertEquals("d1", session.identity?.itemId)
+        settle { session.hasNext }
+        assertTrue(session.hasNext) // offered, not started
+        repeat(100) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(10)); Thread.sleep(2) }
+        assertEquals("d2", session.identity?.itemId)
     }
 
     // --- the quality sheet, and a tap the queue has overtaken ---

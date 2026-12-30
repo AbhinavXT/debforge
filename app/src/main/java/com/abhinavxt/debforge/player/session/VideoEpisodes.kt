@@ -106,8 +106,7 @@ internal class VideoEpisodes(private val s: VideoSession) {
         s.episodePlayer?.queueChanged()
         s.controls.hasNext = hasNext
         s.updatePip()
-        // Only if it is still sitting at its end (not sought back since).
-        if (endedWithoutNext && s.player.let { it == null || it.playbackState == Player.STATE_ENDED }) ended()
+        if (endedWithoutNext && s.player.let { waitsAtEnd(it?.playbackState, it?.playWhenReady == true) }) ended()
     }
 
     /** Prefetch near the end, then show the card and count down to the next episode. */
@@ -322,6 +321,12 @@ internal fun relatedQueue(related: List<YouTubeSearchResult>, played: Set<String
 /** At the end of a file: a show goes on to the next episode when "Autoplay next episode" is on, a playlist always; not after Cancel. */
 internal fun continuesAtEnd(autoplay: Boolean, playlist: Boolean, hasNext: Boolean, cancelled: Boolean) =
     (autoplay || playlist) && hasNext && !cancelled
+
+/**
+ * Whether a video that ended may still go on by itself when its next one is found late: not once it was sought back,
+ * paused (sleep timer, headphones unplugged) or its player released (screen locked, app left; [state] null).
+ */
+internal fun waitsAtEnd(state: Int?, playWhenReady: Boolean): Boolean = state == Player.STATE_ENDED && playWhenReady
 
 /**
  * The queue around the file playing: [next] and [previous] nearest first, and [current]. Positions are offsets
