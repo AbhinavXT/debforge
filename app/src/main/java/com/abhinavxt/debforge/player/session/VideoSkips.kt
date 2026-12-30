@@ -117,7 +117,7 @@ internal class VideoSkips(private val s: VideoSession) {
     /** Jumps past [segment]; credits running to the end go straight to the next episode. */
     private fun skipSegment(segment: IntroSkip.Segment) {
         val duration = s.durationOrNull() ?: return
-        if (com.abhinavxt.debforge.domain.SponsorSkip.endsVideo(segment.endMs, duration, END_SLACK_MS, s.goesOnAtEnd)) s.playNext()
+        if (com.abhinavxt.debforge.domain.SponsorSkip.endsVideo(segment.endMs, duration, END_SLACK_MS, s.skipMayAdvance)) s.playNext()
         else s.player?.seekTo(segment.endMs.coerceAtMost(duration))
     }
 

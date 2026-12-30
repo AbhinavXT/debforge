@@ -20,6 +20,7 @@ import com.abhinavxt.debforge.ui.youtube.isAudio
 import com.abhinavxt.debforge.domain.YouTubeFormats
 import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.domain.YouTubeSearchResult
+import com.abhinavxt.debforge.domain.YouTubeStream
 import com.abhinavxt.debforge.domain.YouTubeSubtitle
 import com.abhinavxt.debforge.domain.YouTubeVideo
 import com.abhinavxt.debforge.domain.pickDefaultChoice
@@ -85,7 +86,11 @@ class VideoHostViewModel @Inject constructor(
     /** The queue handed over with the file [itemId] (both sides of it); empty when there is none. */
     fun queueOf(itemId: String): UpNext.Queue = upNext.take(itemId)
 
-    private class PendingAsk(val video: YouTubeVideo, val choices: List<FormatChoice>, val selected: FormatChoice, val from: Long)
+    private data class PendingAsk(
+        val video: YouTubeVideo, val choices: List<FormatChoice>, val selected: FormatChoice, val from: Long,
+        /** The user changed the quality, so a download of another one does not stand in for it. */
+        val picked: Boolean = false,
+    )
 
     private val _ask = MutableStateFlow<PendingAsk?>(null)
 
@@ -125,26 +130,34 @@ class VideoHostViewModel @Inject constructor(
     fun playRelated(result: YouTubeSearchResult, loading: () -> Unit, failed: () -> Unit) {
         relatedJob?.cancel()
         val from = launcher.active.value?.token ?: return
+        val moves = launcher.session.moves
+        /** False once the video was closed or replaced, or the queue moved on: this older tap must not override that. */
+        fun wanted(): Boolean {
+            if (!relatedStillWanted(from, launcher.active.value?.token)) return false
+            if (moves == launcher.session.moves) return true
+            failed() // the loading state goes
+            return false
+        }
         loading()
         relatedJob = viewModelScope.launch {
             try {
                 val quality = settings.youTubeQualityFlow.first()
                 // Before the lookup, so a downloaded video plays offline and without the quality sheet.
-                if (playDownloaded(from, YouTubeLinks.videoId(result.url), quality == DefaultQuality.AUDIO)) return@launch
+                if (playDownloaded(::wanted, YouTubeLinks.videoId(result.url), quality == DefaultQuality.AUDIO)) return@launch
                 val video = resolver.resolve(result.url)
-                if (!relatedStillWanted(from, launcher.active.value?.token)) return@launch
+                if (!wanted()) return@launch
                 val choices = YouTubeFormats.choices(video.streams, Build.VERSION.SDK_INT, video.durationSec)
                 if (quality == DefaultQuality.ASK) {
                     // "Ask every time": the page shows the quality sheet; the tap plays once a row is chosen.
                     val first = pickDefaultChoice(choices, DefaultQuality.BEST) ?: choices.firstOrNull()
                     if (first == null) { toast(R.string.yt_err_unavailable); return@launch failed() }
-                    _ask.value = PendingAsk(video, choices, first, from)
+                    openAsk(video, choices, first, from)
                     return@launch failed()
                 }
                 val choice = YouTubeStreaming.quickPlayChoice(quality, choices)
                     ?: pickDefaultChoice(choices, quality)
                     ?: choices.firstOrNull { it.videoItag != null }
-                if (!relatedStillWanted(from, launcher.active.value?.token)) return@launch
+                if (!wanted()) return@launch
                 if (choice == null || !playChoice(video, choice)) {
                     toast(R.string.yt_err_unavailable)
                     failed()
@@ -152,7 +165,7 @@ class VideoHostViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (!relatedStillWanted(from, launcher.active.value?.token)) return@launch
+                if (!wanted()) return@launch
                 toast(R.string.yt_err_unavailable)
                 failed()
             }
@@ -163,7 +176,11 @@ class VideoHostViewModel @Inject constructor(
     val ask: StateFlow<WatchFormats?> = _ask.map { a -> a?.let { WatchFormats(it.choices, it.selected) } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    fun askSelect(choice: FormatChoice) = _ask.update { it?.let { a -> PendingAsk(a.video, a.choices, choice, a.from) } }
+    internal fun openAsk(video: YouTubeVideo, choices: List<FormatChoice>, selected: FormatChoice, from: Long) {
+        _ask.value = PendingAsk(video, choices, selected, from)
+    }
+
+    fun askSelect(choice: FormatChoice) = _ask.update { it?.copy(selected = choice, picked = true) }
 
     fun askMode(audio: Boolean) {
         val a = _ask.value ?: return
@@ -180,28 +197,33 @@ class VideoHostViewModel @Inject constructor(
         _ask.value = null
         if (!relatedStillWanted(a.from, launcher.active.value?.token)) return
         relatedJob?.cancel()
+        val moves = launcher.session.moves
+        fun wanted() = relatedStillWanted(a.from, launcher.active.value?.token) && moves == launcher.session.moves
         relatedJob = viewModelScope.launch {
-            // Only a copy in the picked quality: any other is streamed.
-            if (playDownloaded(a.from, a.video.id, a.selected.isAudio, a.selected)) return@launch
-            if (relatedStillWanted(a.from, launcher.active.value?.token) && !playChoice(a.video, a.selected)) toast(R.string.yt_err_unavailable)
+            // A picked quality takes only a copy that has it: any other is streamed.
+            if (playDownloaded(::wanted, a.video.id, a.selected.isAudio, a.selected.takeIf { a.picked }, a.video.streams)) return@launch
+            if (wanted() && !playChoice(a.video, a.selected)) toast(R.string.yt_err_unavailable)
         }
     }
 
     /**
-     * Plays the downloaded copy of [videoId] in place of the video [from]; false when there is none ([picked]: none
-     * in that quality). True also when the video was closed or replaced meanwhile: nothing more is to be done then.
+     * Plays the downloaded copy of [videoId] in place of the video shown; false when there is none that will do (see
+     * [com.abhinavxt.debforge.player.acceptsCopy]). True also when it is no longer [wanted]: nothing more to do then.
      */
-    private suspend fun playDownloaded(from: Long, videoId: String?, audio: Boolean, picked: FormatChoice? = null): Boolean {
+    private suspend fun playDownloaded(
+        wanted: () -> Boolean, videoId: String?, audio: Boolean, picked: FormatChoice? = null, streams: List<YouTubeStream> = emptyList(),
+    ): Boolean {
         if (videoId == null) return false
+        fun accept(ref: YouTubeLinks.Ref) = com.abhinavxt.debforge.player.acceptsCopy(ref, picked, streams)
         if (audio) {
-            val track = handoff.localAudioTrack(videoId, picked?.audioItag) ?: return false
-            if (relatedStillWanted(from, launcher.active.value?.token)) {
+            val track = handoff.localAudioTrack(videoId, ::accept) ?: return false
+            if (wanted()) {
                 launcher.close()
                 audioPlayer.play(listOf(track), 0)
             }
         } else {
-            val request = handoff.localVideoRequest(videoId, accept = { picked == null || it.videoItag == picked.videoItag }) ?: return false
-            if (relatedStillWanted(from, launcher.active.value?.token)) launcher.open(context, request)
+            val request = handoff.localVideoRequest(videoId, accept = ::accept) ?: return false
+            if (wanted()) launcher.open(context, request)
         }
         return true
     }

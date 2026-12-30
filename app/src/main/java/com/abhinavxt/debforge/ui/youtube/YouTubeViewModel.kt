@@ -1,12 +1,7 @@
 package com.abhinavxt.debforge.ui.youtube
 
 import com.abhinavxt.debforge.domain.YouTubeStream
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
-import com.abhinavxt.debforge.player.preferredLocalDownloads
-import com.abhinavxt.debforge.player.audioTrackFor
-import com.abhinavxt.debforge.player.YouTubeDownloadRow
-import com.abhinavxt.debforge.download.LocalFiles
 import com.abhinavxt.debforge.domain.PlaylistSelection
 import com.abhinavxt.debforge.domain.PlaylistVideo
 import com.abhinavxt.debforge.download.youtube.PlaylistVideoStatus
@@ -1116,19 +1111,9 @@ class YouTubeViewModel @Inject constructor(
         subtitle: YouTubeSubtitle? = null
     ): Boolean {
         if (videoId == null) return false
-        fun accept(ref: YouTubeLinks.Ref) = wanted == null ||
-            if (wanted.isAudio) ref.audioItag == wanted.audioItag
-            else ref.videoItag == wanted.videoItag || streams.firstOrNull { it.itag == ref.videoItag }?.height == wanted.height
+        fun accept(ref: YouTubeLinks.Ref) = com.abhinavxt.debforge.player.acceptsCopy(ref, wanted, streams)
         if (audio) {
-            val track = withContext(Dispatchers.IO) {
-                val rows = downloadDao.completed().filter { row ->
-                    val ref = YouTubeLinks.parseSourceRef(row.sourceRef)
-                    ref != null && ref.videoId == videoId && accept(ref) &&
-                        row.finalFilePath?.let { LocalFiles.exists(it) } == true
-                }
-                val id = preferredLocalDownloads(rows.map { YouTubeDownloadRow(it.id, it.sourceRef) })[videoId]
-                rows.firstOrNull { it.id == id }?.let { audioTrackFor(context, it) }
-            } ?: return false
+            val track = videoHandoff.localAudioTrack(videoId, ::accept) ?: return false
             audioPlayer.play(listOf(track), 0)
             return true
         }

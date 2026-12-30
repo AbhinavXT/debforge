@@ -188,9 +188,8 @@ internal class VideoPip(
             val label = activity.getString(if (playing) R.string.action_pause else R.string.action_play)
             add(action(if (playing) R.drawable.ic_action_pause else R.drawable.ic_action_play, label, ACTION_PLAY_PAUSE, 2))
             val room = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) activity.maxNumPictureInPictureActions else 0
-            val next = session.hasNext && room >= 3
-            // Most phones hold three: Next then takes Forward's place.
-            if (!next || room > 3) add(action(R.drawable.ic_action_forward, activity.getString(R.string.audio_forward_n, SKIP_MS / 1000), ACTION_FORWARD, 3))
+            val (forward, next) = pipSkips(session.hasNext, session.nextTakesForward, room)
+            if (forward) add(action(R.drawable.ic_action_forward, activity.getString(R.string.audio_forward_n, SKIP_MS / 1000), ACTION_FORWARD, 3))
             if (next) {
                 add(action(R.drawable.ic_action_next, activity.getString(R.string.player_next_episode), ACTION_NEXT, 4))
             }
@@ -218,4 +217,13 @@ internal class VideoPip(
         const val ACTION_NEXT = "com.abhinavxt.debforge.video.PIP_NEXT"
         const val SKIP_MS = 10_000L
     }
+}
+
+/**
+ * Whether the floating window gets Forward and Next, with [room] for that many actions. Most phones hold three: Next
+ * then takes Forward's place where [nextTakesForward], else it is left out.
+ */
+internal fun pipSkips(hasNext: Boolean, nextTakesForward: Boolean, room: Int): Pair<Boolean, Boolean> {
+    val next = hasNext && (room > 3 || room == 3 && nextTakesForward)
+    return (!next || room > 3) to next
 }

@@ -156,7 +156,9 @@ enum class WatchListKind { RELATED, EPISODES, PLAYLIST }
 
 fun listKindFor(state: VideoUiState, details: WatchDetails): WatchListKind? = if (state.playlist && state.episodes.isNotEmpty()) WatchListKind.PLAYLIST else when (state.kind) {
     VideoKind.YOUTUBE -> if (details.related.isNotEmpty()) WatchListKind.RELATED else null
-    else -> if (state.episodes.isNotEmpty()) WatchListKind.EPISODES else null
+    // A download of a YouTube video has related videos too.
+    VideoKind.DOWNLOAD -> if (state.episodes.isNotEmpty()) WatchListKind.EPISODES else if (details.related.isNotEmpty()) WatchListKind.RELATED else null
+    VideoKind.DEBRID -> if (state.episodes.isNotEmpty()) WatchListKind.EPISODES else null
 }
 
 /** 1234 -> "1.2K", 3_400_000 -> "3.4M", 2_100_000_000 -> "2.1B"; below 1000 as is. */

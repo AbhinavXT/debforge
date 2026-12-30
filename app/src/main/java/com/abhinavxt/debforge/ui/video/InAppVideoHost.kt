@@ -437,6 +437,8 @@ private fun ActiveVideoHost(
     val ask by vm.ask.collectAsStateWithLifecycle()
     val pageDetails = remember(details, state.kind, item, revision, session.controls.castAvailable, ask) {
         if (state.kind == VideoKind.YOUTUBE) details.copy(ask = ask) else details.copy(
+            video = session.relatedToDownload, // only its related videos show for a file
+            ask = ask,
             canDownload = state.kind == VideoKind.DEBRID && item != null && item.provider != com.abhinavxt.debforge.domain.ProviderId.LOCAL,
             canCast = session.controls.castAvailable,
             canOpenExternal = session.youtube == null && session.web == null,
@@ -1045,7 +1047,7 @@ private fun videoUiState(vm: VideoHostViewModel, session: VideoSession, item: co
         height = pictureHeight,
         container = fileName?.substringAfterLast('.', "")?.takeIf { it.length in 1..5 },
         canPlayAsAudio = canPlayAsAudio,
-        episodes = upcomingRows(session.upcomingEpisodes),
+        episodes = upcomingRows(session.listedEpisodes),
         playlist = session.isPlaylistQueue,
     )
 }

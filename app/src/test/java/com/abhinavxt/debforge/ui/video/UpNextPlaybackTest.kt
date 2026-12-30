@@ -11,6 +11,7 @@ import com.abhinavxt.debforge.data.provider.ProviderRegistry
 import com.abhinavxt.debforge.data.youtube.YouTubeResolver
 import com.abhinavxt.debforge.domain.DefaultQuality
 import com.abhinavxt.debforge.domain.DownloadState
+import com.abhinavxt.debforge.domain.FormatChoice
 import com.abhinavxt.debforge.domain.ProviderId
 import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.domain.YouTubeSearchResult
@@ -62,6 +63,7 @@ class UpNextPlaybackTest {
     @Inject lateinit var upNext: UpNext
     @Inject lateinit var handoff: VideoHandoff
     @Inject lateinit var dao: DownloadDao
+    @Inject lateinit var positions: com.abhinavxt.debforge.data.playback.PlaybackPositions
 
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val models = androidx.lifecycle.ViewModelStore()
@@ -87,6 +89,7 @@ class UpNextPlaybackTest {
         }
         vm = VideoHostViewModel(app, launcher, settings, caster, resolver, enqueuer, downloads, audio, lists, providers, space, upNext, handoff)
         models.put("vm", vm)
+        launcher.session.lookUpRelated = { throw java.io.IOException("offline") }
         launcher.open(app, stream("aaaaaaaaaaa"))
     }
 
@@ -159,8 +162,8 @@ class UpNextPlaybackTest {
     @Test fun `only a copy in the picked quality replaces the stream`() = runBlocking {
         assertNull(handoff.localVideoRequest(videoId, accept = { it.videoItag == 136 }))
         assertEquals("d1", handoff.localVideoRequest(videoId, accept = { it.videoItag == 137 })?.item?.id)
-        assertNull(handoff.localAudioTrack(videoId, 251))
-        assertEquals("d1", handoff.localAudioTrack(videoId, 140)?.id)
+        assertNull(handoff.localAudioTrack(videoId) { it.audioItag == 251 })
+        assertEquals("d1", handoff.localAudioTrack(videoId) { it.audioItag == 140 }?.id)
     }
 
     private fun details(id: String, vararg next: YouTubeSearchResult) = YouTubeVideo(
@@ -175,7 +178,7 @@ class UpNextPlaybackTest {
         session.offerRelated(details("aaaaaaaaaaa", related("aaaaaaaaaaa"), related("livelive000", 0), related("bbbbbbbbbbb")))
         assertEquals(listOf("ytstream:bbbbbbbbbbb"), session.upcomingEpisodes.map { it.item.id })
         assertFalse(session.hasPrevious)
-        assertFalse(session.goesOnAtEnd) // "Autoplay related videos" is off
+        assertFalse(session.skipMayAdvance) // "Autoplay related videos" is off
         launcher.open(app, stream("bbbbbbbbbbb"), video = details("bbbbbbbbbbb", related("aaaaaaaaaaa")))
         assertFalse("no loop back", session.hasNext)
     }
@@ -191,5 +194,184 @@ class UpNextPlaybackTest {
         queue.load(UpNext.Queue(current = items.first(), playlist = true))
         assertFalse(queue.loadRelated(items))
         assertTrue(queue.next.isEmpty())
+    }
+
+    // --- Next, the end of a video, and going on through a download ---
+
+    private val session get() = launcher.session
+    private val first = "ytstream:aaaaaaaaaaa"
+
+    /** The open stream with the downloaded video as its related one (so Next needs no network); settings loaded. */
+    private fun withDownloadNext() {
+        repeat(100) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(10)); Thread.sleep(2) }
+        session.offerRelated(details("aaaaaaaaaaa", related(videoId)))
+        assertTrue(session.hasNext)
+    }
+
+    private fun end() {
+        session.episodes.ended()
+        repeat(100) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(10)); Thread.sleep(2) }
+    }
+
+    @Test fun `Next plays the related video`() {
+        withDownloadNext()
+        session.playNext()
+        settle { session.identity?.itemId == "d1" }
+        assertEquals("d1", session.identity?.itemId)
+    }
+
+    @Test fun `the end of a video goes on with autoplay on`() {
+        withDownloadNext()
+        session.episodes.autoplayRelated = true
+        assertTrue(session.skipMayAdvance)
+        end()
+        assertEquals("d1", session.identity?.itemId)
+    }
+
+    @Test fun `the end of a video stays with autoplay off`() {
+        withDownloadNext()
+        session.episodes.autoplayRelated = false
+        assertFalse(session.skipMayAdvance)
+        end()
+        assertEquals(first, session.identity?.itemId)
+    }
+
+    @Test fun `Cancel stops both the end and a skip to the end`() {
+        withDownloadNext()
+        session.episodes.autoplayRelated = true
+        session.cancelNext()
+        assertFalse(session.skipMayAdvance)
+        end()
+        assertEquals(first, session.identity?.itemId)
+    }
+
+    @Test fun `the sleep timer stops a skip to the end`() {
+        withDownloadNext()
+        session.episodes.autoplayRelated = true
+        session.controls.sleepAtEnd = true
+        assertFalse(session.skipMayAdvance)
+    }
+
+    private fun queued(id: String) = com.abhinavxt.debforge.player.session.relatedQueue(listOf(related(id)), emptySet()).first()
+
+    @Test fun `a tapped playlist video follows the same rule when skipped to the end`() {
+        val key = "ytstream:ccccccccccc"
+        upNext.set(key, UpNext.Queue(queued("ccccccccccc"), next = listOf(queued(videoId)), playlist = true, followsAutoplay = true))
+        launcher.open(app, stream("ccccccccccc"))
+        session.episodes.autoplay = false
+        assertFalse(session.skipMayAdvance)
+        session.episodes.autoplay = true
+        assertTrue(session.skipMayAdvance)
+        session.cancelNext()
+        assertFalse(session.skipMayAdvance)
+    }
+
+    /** As if the player had been at 400 s of 1000 s. */
+    private fun atFourTenths(request: PlayRequest) {
+        session.open(com.abhinavxt.debforge.player.session.VideoTarget.from(request), resumeAtMs = 400_000)
+        com.abhinavxt.debforge.player.session.VideoSession::class.java.getDeclaredField("releasedDurationMs")
+            .apply { isAccessible = true }.setLong(session, 1_000_000)
+    }
+
+    private fun saved(id: String) = runBlocking { positions.get(id) }
+
+    @Test fun `Next on a single video keeps its resume point`() {
+        atFourTenths(stream("aaaaaaaaaaa"))
+        withDownloadNext()
+        session.playNext()
+        settle { session.identity?.itemId == "d1" }
+        settle { saved(first) != null }
+        assertEquals(400_000L, saved(first)?.positionMs)
+        assertFalse(saved(first)!!.finished)
+    }
+
+    @Test fun `Next on an episode still marks it watched`() {
+        val e1 = runBlocking { handoff.localVideoRequest(videoId)!! }
+        val item = e1.item!!
+        val e2 = com.abhinavxt.debforge.player.QueuedEpisode(item.copy(id = "e2", downloadUrl = e1.uri.toString()), "E2", null, emptyList())
+        upNext.set(item.id, UpNext.Queue(next = listOf(e2)))
+        atFourTenths(e1)
+        session.playNext()
+        settle { session.identity?.itemId == "e2" }
+        settle { saved("d1") != null }
+        assertTrue(saved("d1")!!.finished)
+    }
+
+    // --- a downloaded video's related videos ---
+
+    private fun openDownload() = launcher.open(app, runBlocking { handoff.localVideoRequest(videoId)!! })
+
+    @Test fun `a downloaded video lists its related videos and goes on to them`() {
+        session.lookUpRelated = { details(it, related("bbbbbbbbbbb")) }
+        openDownload()
+        settle { session.hasNext }
+        assertEquals(listOf("ytstream:bbbbbbbbbbb"), session.upcomingEpisodes.map { it.item.id })
+        val page = WatchDetails(video = session.relatedToDownload)
+        val state = VideoUiState(VideoKind.DOWNLOAD, "t", episodes = upcomingRows(session.listedEpisodes))
+        assertEquals(WatchListKind.RELATED, listKindFor(state, page)) // not "Next episodes"
+    }
+
+    @Test fun `offline a downloaded video just plays`() {
+        openDownload()
+        settle { false }
+        assertNull(session.relatedToDownload)
+        assertFalse(session.hasNext)
+        assertEquals("d1", session.identity?.itemId)
+    }
+
+    @Test fun `a download that ended before its related list came goes on when it does`() {
+        val list = kotlinx.coroutines.CompletableDeferred<YouTubeVideo>()
+        runBlocking { dao.upsert(dao.getById("d1")!!.copy(id = "d2", sourceRef = YouTubeLinks.sourceRef("ddddddddddd", 137, 140))) }
+        session.lookUpRelated = { list.await() }
+        launcher.open(app, runBlocking { handoff.localVideoRequest("ddddddddddd")!! })
+        repeat(100) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(10)); Thread.sleep(2) }
+        session.episodes.autoplayRelated = true
+        end()
+        session.lookUpRelated = { throw java.io.IOException("offline") }
+        list.complete(details("ddddddddddd", related(videoId)))
+        settle { session.identity?.itemId == "d1" }
+        assertEquals("d1", session.identity?.itemId)
+    }
+
+    // --- the quality sheet, and a tap the queue has overtaken ---
+
+    private val at137 = FormatChoice(137, 140, "mp4", 0, false, 1080, 30, com.abhinavxt.debforge.domain.Container.entries.first(), 0)
+    private val at136 = FormatChoice(136, 140, "mp4", 0, false, 720, 30, com.abhinavxt.debforge.domain.Container.entries.first(), 0)
+
+    private fun ask(pick: FormatChoice?) {
+        vm.openAsk(details(videoId), listOf(at137, at136), at136, session.token)
+        pick?.let(vm::askSelect)
+        vm.askPlay()
+        repeat(100) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(10)); Thread.sleep(2) }
+    }
+
+    @Test fun `Play in the sheet takes the download when the quality was not changed`() {
+        ask(null)
+        assertEquals("content", playingUri?.scheme)
+    }
+
+    @Test fun `Play in the sheet takes the download of the picked quality`() {
+        ask(at137)
+        assertEquals("content", playingUri?.scheme)
+    }
+
+    @Test fun `Play in the sheet does not replace another picked quality with the download`() {
+        ask(at136)
+        assertEquals("https", playingUri?.scheme)
+    }
+
+    @Test fun `a slow tap does not override a later Next`() {
+        session.offerRelated(details("aaaaaaaaaaa", related("bbbbbbbbbbb")))
+        tap()
+        session.playNext()
+        settle { false }
+        assertEquals("aaaaaaaaaaa", session.youtube?.videoId)
+    }
+
+    @Test fun `picture-in-picture trades Forward for Next only for youtube and playlists`() {
+        assertEquals(false to true, pipSkips(hasNext = true, nextTakesForward = true, room = 3))
+        assertEquals(true to false, pipSkips(hasNext = true, nextTakesForward = false, room = 3))
+        assertEquals(true to true, pipSkips(hasNext = true, nextTakesForward = false, room = 5))
+        assertEquals(true to false, pipSkips(hasNext = false, nextTakesForward = true, room = 3))
     }
 }

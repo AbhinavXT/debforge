@@ -180,6 +180,14 @@ class VideoSession @Inject constructor(
         private set
     /** YouTube videos opened since the app started: Next on a related video never loops back to one. */
     private val playedVideos = HashSet<String>()
+    /** Counts the queue's switches, so something asked for before one can tell it is out of date. */
+    internal var moves = 0
+    /** The details of the downloaded YouTube video playing, for its related videos; null until looked up (or offline). */
+    var relatedToDownload: com.abhinavxt.debforge.domain.YouTubeVideo? = null
+        private set
+    private var relatedToDownloadJob: Job? = null
+    internal var lookUpRelated: suspend (videoId: String) -> com.abhinavxt.debforge.domain.YouTubeVideo =
+        { youTubeResolver.resolve(com.abhinavxt.debforge.domain.YouTubeLinks.watchUrl(it)) }
 
     var uri: Uri = Uri.EMPTY
         internal set
@@ -306,6 +314,7 @@ class VideoSession @Inject constructor(
         controls.externalAvailable = youtube == null && web == null
         startFile()
         refreshAudioHandoff()
+        loadRelatedToDownload()
         scope.launch {
             episodes.autoplay = settings.autoplayNextFlow.first()
             episodes.autoplayRelated = settings.youTubeAutoplayFlow.first()
@@ -463,6 +472,7 @@ class VideoSession @Inject constructor(
         youtube = null
         web = null
         switchedTo = null
+        relatedToDownload = null
         uri = Uri.EMPTY
         title = ""
         subtitles = emptyList()
@@ -501,10 +511,14 @@ class VideoSession @Inject constructor(
 
     val hasNext get() = episodes.hasNext
     val hasPrevious get() = episodes.hasPrevious
-    /** See [VideoEpisodes.goesOnAtEnd]. */
-    val goesOnAtEnd get() = episodes.goesOnAtEnd
+    /** See [VideoEpisodes.skipMayAdvance]. */
+    val skipMayAdvance get() = episodes.skipMayAdvance
+    /** See [VideoEpisodes.nextTakesForward]. */
+    val nextTakesForward get() = episodes.nextTakesForward
     /** The episodes after this one, nearest first. */
     val upcomingEpisodes get() = episodes.upcoming
+    /** [upcomingEpisodes] to list on the watch page: none for related videos, which the page lists as such. */
+    val listedEpisodes get() = if (episodes.relatedQueued) emptyList() else episodes.upcoming
 
     /** The queue is a video playlist ([com.abhinavxt.debforge.player.VideoPlaylist]), not a show's episodes. */
     val isPlaylistQueue get() = episodes.playlist
@@ -822,11 +836,37 @@ class VideoSession @Inject constructor(
         refresher.resetBudget()
         notePlayed()
         episodes.offerRelated(video, playedVideos)
+        loadRelatedToDownload()
     }
 
+    private fun playingVideoId(): String? =
+        youtube?.videoId ?: identity?.sourceRef?.let { com.abhinavxt.debforge.domain.YouTubeLinks.parseSourceRef(it)?.videoId }
+
     private fun notePlayed() {
-        (youtube?.videoId ?: identity?.sourceRef?.let { com.abhinavxt.debforge.domain.YouTubeLinks.parseSourceRef(it)?.videoId })
-            ?.let(playedVideos::add)
+        playingVideoId()?.let(playedVideos::add)
+    }
+
+    /**
+     * A downloaded YouTube video has related videos too: looked up behind the playback, and silently left out when
+     * that fails (offline). Not on a TV, and not for a file that came with a queue.
+     */
+    private fun loadRelatedToDownload() {
+        relatedToDownloadJob?.cancel()
+        relatedToDownload = null
+        if (isTv || youtube != null || !isLocalFile() || episodes.hasQueue) return
+        val videoId = playingVideoId() ?: return
+        relatedToDownloadJob = scope.launch {
+            val video = try {
+                lookUpRelated(videoId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return@launch
+            }
+            relatedToDownload = video
+            episodes.offerRelated(video, playedVideos)
+            host?.youTubeVideoChanged(videoId, null) // the page reads the engine again
+        }
     }
 
     /** The details of the streamed video playing are known: see [VideoEpisodes.offerRelated]. */

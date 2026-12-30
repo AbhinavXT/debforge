@@ -3,6 +3,7 @@ package com.abhinavxt.debforge.player.session
 import android.net.Uri
 import android.widget.Toast
 import androidx.media3.common.C
+import androidx.media3.common.Player
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.domain.DataResult
 import com.abhinavxt.debforge.domain.Resume
@@ -73,8 +74,20 @@ internal class VideoEpisodes(private val s: VideoSession) {
 
     val hasNext get() = episodes.next.isNotEmpty()
     val hasPrevious get() = episodes.previous.isNotEmpty()
-    /** Whether the end of this file may move on to the next: not to a related video unless autoplay is on. */
-    val goesOnAtEnd get() = hasNext && (!episodes.related || autoplayRelated)
+    private val autoplaysAtEnd get() = if (episodes.related) autoplayRelated else autoplay || episodes.alwaysGoesOn
+    /**
+     * Whether skipping a segment that reaches the end moves on: in a show's episodes always (the skip asks for the
+     * next one); for YouTube and video playlists only where the end itself would ([ended], Cancel, the sleep timer).
+     */
+    val skipMayAdvance get() = hasNext &&
+        (!(episodes.related || playlist) || autoplaysAtEnd && !nextCancelled && !s.controls.sleepAtEnd)
+    /** Next takes a place in a full picture-in-picture window: YouTube videos and video playlists, not shows. */
+    val nextTakesForward get() = episodes.related || playlist
+    val relatedQueued get() = episodes.related
+    /** A queue of its own (episodes, a playlist), not related videos. */
+    val hasQueue get() = episodes.queued
+    /** This file ended with nothing to go on to: related videos still being looked up may yet come. */
+    private var endedWithoutNext = false
     /** A video playlist rather than a show's episodes. */
     val playlist get() = episodes.playlist
 
@@ -93,6 +106,8 @@ internal class VideoEpisodes(private val s: VideoSession) {
         s.episodePlayer?.queueChanged()
         s.controls.hasNext = hasNext
         s.updatePip()
+        // Only if it is still sitting at its end (not sought back since).
+        if (endedWithoutNext && s.player.let { it == null || it.playbackState == Player.STATE_ENDED }) ended()
     }
 
     /** Prefetch near the end, then show the card and count down to the next episode. */
@@ -101,7 +116,7 @@ internal class VideoEpisodes(private val s: VideoSession) {
         val p = s.player ?: return
         val next = episodes.next.firstOrNull()
         val duration = p.duration.takeIf { it != C.TIME_UNSET && it > 0 }
-        if (next == null || duration == null || nextCancelled || !goesOnAtEnd && episodes.related) return hideCard()
+        if (next == null || duration == null || nextCancelled || episodes.related && !autoplayRelated) return hideCard()
         val remaining = duration - p.currentPosition
         val atEnd = playlist || episodes.related // nothing to skip: these go on when the video ends
         if (remaining <= PREFETCH_BEFORE_END_MS) prefetch(next)
@@ -114,7 +129,7 @@ internal class VideoEpisodes(private val s: VideoSession) {
             // Goes on when this one ends ([ended]); the card counts down to that, unless the sleep timer stops here.
             val left = ((remaining + 999) / 1000).toInt()
             s.host?.setNextCountdown(
-                if (s.controls.sleepAtEnd || left <= 0 || !(autoplay || episodes.alwaysGoesOn)) null else s.context.resources.getQuantityString(R.plurals.player_next_in, left, left)
+                if (s.controls.sleepAtEnd || left <= 0 || !autoplaysAtEnd) null else s.context.resources.getQuantityString(R.plurals.player_next_in, left, left)
             )
             return
         }
@@ -145,8 +160,9 @@ internal class VideoEpisodes(private val s: VideoSession) {
     /** The file played to the end: on to the next one, if autoplay (always, in a playlist) and the user didn't cancel. */
     fun ended() {
         if (switching) return
+        endedWithoutNext = !hasNext
         val on = if (episodes.related) autoplayRelated else autoplay
-        if (continuesAtEnd(on, episodes.alwaysGoesOn, episodes.next.isNotEmpty(), nextCancelled)) playNext()
+        if (continuesAtEnd(on, episodes.alwaysGoesOn, hasNext, nextCancelled)) playNext()
     }
 
     /** Fetches the next episode's link and subtitles once, ahead of time. */
@@ -199,6 +215,7 @@ internal class VideoEpisodes(private val s: VideoSession) {
 
     /** A switch began: the card goes and the file pauses while the next one is looked up. Nothing is saved yet. */
     private fun beginLeaving() {
+        s.moves++
         hideCard()
         held.hold()
     }
@@ -208,8 +225,10 @@ internal class VideoEpisodes(private val s: VideoSession) {
      * history and Trakt. Only now, so a switch that is called off or fails leaves all that untouched.
      */
     private fun leaveCurrent(ended: Boolean) {
-        s.savePosition(ended = ended, orReleased = true)
-        s.scrobbleStopped(ended = ended)
+        // Next on a single video is not watching it through: its resume point stays, as with a tap on another.
+        val watched = ended && !episodes.related
+        s.savePosition(ended = watched, orReleased = true)
+        s.scrobbleStopped(ended = watched)
     }
 
     /**
@@ -241,6 +260,7 @@ internal class VideoEpisodes(private val s: VideoSession) {
     /** Plays [ready] (its episode is now the current one) in this same player. */
     private fun start(episode: QueuedEpisode, ready: Prepared) {
         prepared = null
+        endedWithoutNext = false
         s.episodePlayer?.queueChanged()
         s.switchFile(ready.request, ready.video)
         nextCancelled = false
@@ -320,10 +340,12 @@ internal class EpisodeQueue {
     /** [next] holds videos related to the one playing, not a queue it was opened with. */
     var related = false
         private set
+    /** A queue of its own: a playlist, or files around this one. A download on its own has only [current]. */
+    val queued get() = !related && (playlist || next.isNotEmpty() || previous.isNotEmpty())
 
     /** [items] as what follows the video playing, unless it has a queue of its own (then false). */
     fun loadRelated(items: List<QueuedEpisode>): Boolean {
-        if (!related && (current != null || next.isNotEmpty() || previous.isNotEmpty())) return false
+        if (queued) return false
         current = null
         previous.clear()
         next.clear()
