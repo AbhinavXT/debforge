@@ -447,8 +447,9 @@ private fun PausedRow(row: ActiveRow, vm: ActiveDownloadsViewModel, modifier: Mo
         modifier = modifier,
         labels = labels,
         filename = row.entity.filename,
+        // A video queued without a lookup has no size until it starts.
         statusOptions = listOf(
-            stringResource(
+            if (row.entity.filesize <= 0) stringResource(R.string.state_paused) else stringResource(
                 R.string.dl_paused_status,
                 "${(row.fraction * 100).toInt().coerceIn(0, 100)}%",
                 formatBytePair(row.bytesNow, row.entity.filesize)

@@ -100,6 +100,13 @@ class YouTubeSettleTest {
         assertEquals(queued, dao.getById("q"))
     }
 
+    @Test fun aFailedRowWithTheSameFormatDoesNotCount() = runBlocking {
+        dao.upsert(row("other", ref = "yt:vid00000001:247:251", name = "A.webm", state = DownloadState.FAILED))
+        val queued = row("q")
+        dao.upsert(queued)
+        assertEquals("yt:vid00000001:247:251", source.settle(queued, video).sourceRef)
+    }
+
     @Test fun rowsOfTheSameMillisecondKeepInsertionOrder() = runBlocking {
         // Ids in an order that neither sorting would give back.
         for (id in listOf("c", "a", "b")) dao.upsert(row(id, state = DownloadState.QUEUED))

@@ -24,10 +24,14 @@ import com.abhinavxt.debforge.ui.youtube.youTubeDownloadItem
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -113,33 +117,49 @@ class YouTubeEnqueuer @Inject constructor(
     @ApiHttpClient private val http: OkHttpClient,
     @ApplicationScope private val scope: CoroutineScope,
 ) {
+    /** Held while a batch inserts, so a second one queues after it instead of between its rows. */
+    private val batches = Mutex()
+
     /**
      * Queues [items] in order without looking any video up, so it is quick and needs no screen: cancelling the caller's
      * await does not stop it, cancelling the result does (rows already added stay). Thumbnails follow afterwards.
      */
     fun enqueueAll(
         items: List<BatchItem>, quality: DefaultQuality, audio: Boolean, onProgress: (Int, Int) -> Unit = { _, _ -> },
-    ): Deferred<BatchResult> = scope.async {
+    ): Deferred<BatchResult> = scope.async(start = CoroutineStart.UNDISPATCHED) { // undispatched: batches line up in call order
+        batches.withLock { insertAll(items, quality, audio, onProgress) }
+    }
+
+    private suspend fun insertAll(
+        items: List<BatchItem>, quality: DefaultQuality, audio: Boolean, onProgress: (Int, Int) -> Unit,
+    ): BatchResult {
         val wanted = if (audio) DefaultQuality.AUDIO else quality
         val organize = settings.organizeLibraryFlow.first()
         var added = 0; var already = 0; var failed = 0
         val thumbnails = mutableListOf<Pair<String?, String>>()
-        items.forEachIndexed { i, (video, naming) ->
-            ensureActive()
-            onProgress(i + 1, items.size)
-            val videoId = YouTubeLinks.videoId(video.url)
-            val item = videoId?.let { unsettledItem(video, it, wanted, naming, organize && naming != null) }
-            when (item?.let { insert(it, foreground = true) }) {
-                EnqueueResult.QUEUED -> { added++; thumbnails += video.thumbnailUrl to item.id }
-                EnqueueResult.ALREADY_QUEUED -> already++
-                else -> failed++
+        try {
+            items.forEachIndexed { i, (video, naming) ->
+                currentCoroutineContext().ensureActive()
+                onProgress(i + 1, items.size)
+                val videoId = YouTubeLinks.videoId(video.url)
+                val item = videoId?.let { unsettledItem(video, it, wanted, naming, organize && naming != null) }
+                // Listed before the insert: a cancel can land after the row is written.
+                item?.let { thumbnails += video.thumbnailUrl to it.id }
+                val result = item?.let { insert(it, foreground = true) }
+                when (result) {
+                    EnqueueResult.QUEUED -> added++
+                    EnqueueResult.ALREADY_QUEUED -> already++
+                    else -> failed++
+                }
+                if (item != null && result != EnqueueResult.QUEUED) thumbnails.removeAt(thumbnails.lastIndex)
+            }
+        } finally {
+            // Also after a cancel: the rows already added stay. A row that is not there gets no artwork file.
+            scope.launch {
+                thumbnails.forEach { (url, id) -> if (dao.getById(id) != null) saveYouTubeThumbnail(context, http, url, id) }
             }
         }
-        scope.launch {
-            // A row cancelled meanwhile gets no artwork file.
-            thumbnails.forEach { (url, id) -> if (dao.getById(id) != null) saveYouTubeThumbnail(context, http, url, id) }
-        }
-        BatchResult(added, already, failed)
+        return BatchResult(added, already, failed)
     }
 
     /**

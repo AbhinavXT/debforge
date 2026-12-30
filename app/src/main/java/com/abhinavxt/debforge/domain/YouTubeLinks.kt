@@ -128,7 +128,7 @@ object YouTubeLinks {
     fun isSourceRef(ref: String): Boolean = ref.startsWith(PREFIX)
 
     data class Ref(val videoId: String, val videoItag: Int?, val audioItag: Int) {
-        /** The quality still to be picked at the first run (see [pickRef]); null once the itags are real. */
+        /** The quality still to be picked at the first run (audio itag 0, see [pickVideoItag]); null once the itags are real. */
         val pick: DefaultQuality?
             get() = when {
                 audioItag != 0 -> null
@@ -144,9 +144,6 @@ object YouTubeLinks {
         DefaultQuality.ASK -> -DefaultQuality.P1080.height
         else -> -quality.height
     }
-
-    /** A ref that names the wanted quality instead of itags; audio itag 0 means "not picked yet". */
-    fun pickRef(videoId: String, quality: DefaultQuality): String = sourceRef(videoId, pickVideoItag(quality), 0)
 
     fun parseSourceRef(ref: String): Ref? {
         if (!isSourceRef(ref)) return null

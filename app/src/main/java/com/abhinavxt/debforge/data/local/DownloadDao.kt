@@ -222,8 +222,8 @@ interface DownloadDao {
     @Query("SELECT * FROM downloads WHERE state = 'QUEUED' AND originalLink NOT LIKE 'yt:%' ORDER BY createdAt ASC, rowid ASC LIMIT 1")
     suspend fun nextQueuedNotYouTube(): DownloadEntity?
 
-    /** True if a row other than [exceptId] has this source ref. */
-    @Query("SELECT EXISTS(SELECT 1 FROM downloads WHERE originalLink = :sourceRef AND rdId != :exceptId)")
+    /** True if a row other than [exceptId] has this source ref. A failed one holds nothing, so it does not count. */
+    @Query("SELECT EXISTS(SELECT 1 FROM downloads WHERE originalLink = :sourceRef AND rdId != :exceptId AND state != 'FAILED')")
     suspend fun isSourceRefUsed(sourceRef: String, exceptId: String): Boolean
 
     /** The format picked at a row's first run. Only while it is still running; returns rows changed. */

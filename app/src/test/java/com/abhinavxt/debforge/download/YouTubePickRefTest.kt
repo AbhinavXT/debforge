@@ -23,13 +23,13 @@ class YouTubePickRefTest {
             DefaultQuality.AUDIO to "yt:$id:-:0",
         )
         for ((quality, ref) in expected) {
-            assertEquals(ref, YouTubeLinks.pickRef(id, quality))
+            assertEquals(ref, YouTubeLinks.sourceRef(id, YouTubeLinks.pickVideoItag(quality), 0))
             val parsed = YouTubeLinks.parseSourceRef(ref)!!
             assertEquals(id, parsed.videoId)
             assertEquals(quality, parsed.pick)
             assertEquals(quality == DefaultQuality.AUDIO, parsed.videoItag == null)
         }
-        assertEquals("yt:$id:-1080:0", YouTubeLinks.pickRef(id, DefaultQuality.ASK))
+        assertEquals("yt:$id:-1080:0", YouTubeLinks.sourceRef(id, YouTubeLinks.pickVideoItag(DefaultQuality.ASK), 0))
     }
 
     @Test fun realItagsHaveNothingToPick() {

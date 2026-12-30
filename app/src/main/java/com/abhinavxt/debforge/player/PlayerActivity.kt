@@ -469,7 +469,7 @@ class PlayerActivity : ComponentActivity() {
                 com.abhinavxt.debforge.ui.youtube.youTubeSubtitleItem(item, com.abhinavxt.debforge.domain.YouTubeSubtitle(it.language!!, it.label, it.url, false))
             }
             val message = try {
-                if (downloadDao.getById(item.id) != null) R.string.yt_already_queued
+                if (downloadDao.getById(item.id) != null || downloadDao.isSourceRefUsed(item.sourceRef, item.id)) R.string.yt_already_queued
                 else { downloads.enqueue(item, foreground = true); R.string.yt_queued }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

@@ -2,6 +2,22 @@ package com.abhinavxt.debforge.download.youtube
 
 import com.abhinavxt.debforge.data.local.DownloadDao
 import com.abhinavxt.debforge.data.prefs.SettingsStore
+import com.abhinavxt.debforge.data.youtube.YouTubeResolver
+import com.abhinavxt.debforge.download.DownloadController
+import com.abhinavxt.debforge.download.artworkFile
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Assert.assertTrue
 import com.abhinavxt.debforge.domain.DefaultQuality
 import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.domain.YouTubeSearchResult
@@ -34,6 +50,8 @@ class YouTubeBatchTest {
     @Inject lateinit var enqueuer: YouTubeEnqueuer
     @Inject lateinit var settings: SettingsStore
     @Inject lateinit var dao: DownloadDao
+    @Inject lateinit var resolver: YouTubeResolver
+    @Inject lateinit var downloads: DownloadController
 
     private val items = (1..104).map {
         val id = "vid%08d".format(it)
@@ -60,6 +78,38 @@ class YouTubeBatchTest {
         assertEquals("yt:vid00000001:-720:0", first.sourceRef)
         assertEquals(1, first.trackNo)
         assertEquals(BatchResult(0, 104, 0), enqueuer.enqueueAll(items, DefaultQuality.P720, audio = false).await())
+    }
+
+    @Test fun cancellingTheBatchStillFetchesThumbnailsForTheRowsAdded() = runBlocking {
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("jpg".toResponseBody()).build()
+        }.build()
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val offline = YouTubeEnqueuer(app, resolver, downloads, dao, settings, http, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        val work = CompletableDeferred<Deferred<BatchResult>>()
+        val withThumbs = items.map { it.copy(video = it.video.copy(thumbnailUrl = "https://img.test/t.jpg")) }
+        work.complete(offline.enqueueAll(withThumbs, DefaultQuality.P720, audio = false) { i, _ ->
+            if (i == 3) runBlocking { work.await() }.cancel()
+        })
+        work.await().join()
+        assertTrue(work.await().isCancelled)
+        val ids = dao.allIds()
+        assertTrue(ids.size in 2..3)
+        withTimeout(10_000) { while (!ids.all { artworkFile(app, it).exists() }) delay(10) }
+    }
+
+    @Test fun aSecondBatchQueuesAfterTheFirst() = runBlocking {
+        val first = enqueuer.enqueueAll(items.take(20), DefaultQuality.P720, audio = false)
+        val second = enqueuer.enqueueAll(items.drop(20).take(20), DefaultQuality.P720, audio = false)
+        withTimeout(30_000) { first.await(); second.await() }
+        val order = mutableListOf<Int>()
+        repeat(40) {
+            val next = dao.nextInState()!!
+            order += next.trackNo!!
+            dao.delete(next.id)
+        }
+        assertEquals((1..40).toList(), order)
     }
 
     @Test fun aSettledRowCountsAsAlreadyQueuedForTheSameFormat() = runBlocking {
