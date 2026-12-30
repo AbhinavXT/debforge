@@ -1,5 +1,6 @@
 package com.abhinavxt.debforge.ui.youtube
 
+import com.abhinavxt.debforge.domain.YouTubeStream
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.abhinavxt.debforge.player.preferredLocalDownloads
@@ -91,7 +92,9 @@ sealed interface YouTubeUi {
     data object Resolving : YouTubeUi
     data class Preview(val video: YouTubeVideo, val choices: List<FormatChoice>, val selected: FormatChoice, val subtitle: YouTubeSubtitle? = null,
         /** The list the opened link also named (video + list links), offered as "Open whole playlist"; null for plain video links. */
-        val listId: String? = null) : YouTubeUi
+        val listId: String? = null,
+        /** The user changed the quality here, so a download of another quality does not stand in for it. */
+        val picked: Boolean = false) : YouTubeUi
     /** A search ([query] is the text) or, when [channelUrl] is set, a channel's videos ([query] is the channel name). */
     data class Results(val query: String, val items: List<YouTubeSearchResult>, val loadingMore: Boolean = false, val channelUrl: String? = null,
         /** The last page load failed: the list stops asking until the user scrolls again. */
@@ -158,8 +161,10 @@ sealed interface YouTubeEvent {
     data class PlaylistAdd(val result: YouTubeAddResult, val listName: String, val mode: YouTubeMode = YouTubeMode.AUDIO) : YouTubeEvent
 }
 
-/** A video to play, with the YouTube video a stream came from (the watch page shows its related videos); null for a download. */
-/** [external]: a downloaded file, to open with the "open with" chooser as the player setting says. */
+/**
+ * A video to play, with the YouTube video a stream came from (the watch page shows its related videos); null for a download.
+ * [external]: a downloaded file, to open with the "open with" chooser as the player setting says.
+ */
 data class StreamPlay(val request: PlayRequest, val video: YouTubeVideo?, val external: Boolean = false)
 
 /** What to tell the user after the video's own enqueue [video] and the chosen subtitle's [sub] (null: none chosen). */
@@ -912,12 +917,12 @@ class YouTubeViewModel @Inject constructor(
     }
 
     /** A resolved result waiting for its quality ("ask every time"). */
-    data class AskPlay(val video: YouTubeVideo, val choices: List<FormatChoice>, val selected: FormatChoice)
+    data class AskPlay(val video: YouTubeVideo, val choices: List<FormatChoice>, val selected: FormatChoice, val picked: Boolean = false)
 
     private val _ask = MutableStateFlow<AskPlay?>(null)
     val ask: StateFlow<AskPlay?> = _ask.asStateFlow()
 
-    fun askSelect(choice: FormatChoice) = _ask.update { it?.copy(selected = choice) }
+    fun askSelect(choice: FormatChoice) = _ask.update { it?.copy(selected = choice, picked = true) }
 
     fun askMode(audio: Boolean) {
         val a = _ask.value ?: return
@@ -931,11 +936,20 @@ class YouTubeViewModel @Inject constructor(
     fun askPlay() {
         val a = _ask.value ?: return
         _ask.value = null
-        viewModelScope.launch {
-            if (!playDownloaded(a.video.id, a.selected.isAudio) && !startStream(a.video, a.selected, emptyList())) {
-                _events.send(YouTubeEvent.StreamFailed(YouTubeErrorKind.UNAVAILABLE))
+        // As a tapped result: the same job and spinner, so Back calls it off.
+        streamJob?.cancel()
+        _streamingUrl.value = YouTubeLinks.watchUrl(a.video.id)
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                if (!playDownloaded(a.video.id, a.selected.isAudio, a.selected.takeIf { a.picked }, a.video.streams) &&
+                    !startStream(a.video, a.selected, emptyList())
+                ) _events.send(YouTubeEvent.StreamFailed(YouTubeErrorKind.UNAVAILABLE))
+            } finally {
+                if (streamJob === coroutineContext[Job]) _streamingUrl.value = null
             }
         }
+        streamJob = job
+        job.start()
     }
 
     private fun openPreview(result: YouTubeSearchResult, onResolved: (() -> Unit)? = null) {
@@ -1021,6 +1035,7 @@ class YouTubeViewModel @Inject constructor(
 
     fun reset() {
         cancelPlay()
+        streamJob?.cancel() // the preview's Play still looking for a download
         job?.cancel()
         moreJob?.cancel()
         batchJob?.cancel()
@@ -1063,7 +1078,7 @@ class YouTubeViewModel @Inject constructor(
     }
 
     fun select(choice: FormatChoice) {
-        (_ui.value as? YouTubeUi.Preview)?.let { _ui.value = it.copy(selected = choice) }
+        (_ui.value as? YouTubeUi.Preview)?.let { _ui.value = it.copy(selected = choice, picked = true) }
     }
 
     fun selectSubtitle(s: YouTubeSubtitle?) {
@@ -1085,21 +1100,30 @@ class YouTubeViewModel @Inject constructor(
         val subs = listOfNotNull(p.subtitle)
         // Held for a moment so a second tap can't open a second player; a failed start frees it at once.
         streamJob = viewModelScope.launch {
-            if (!playDownloaded(p.video.id, p.selected.isAudio) && !startStream(p.video, p.selected, subs)) _events.send(YouTubeEvent.StreamFailed(YouTubeErrorKind.GENERIC))
+            if (!playDownloaded(p.video.id, p.selected.isAudio, p.selected.takeIf { p.picked }, p.video.streams, p.subtitle) &&
+                !startStream(p.video, p.selected, subs)) _events.send(YouTubeEvent.StreamFailed(YouTubeErrorKind.GENERIC))
             else delay(1_500)
         }
     }
 
     /**
-     * Plays the downloaded copy of [videoId] instead of a stream, whatever quality was picked; false when there is none.
+     * Plays the downloaded copy of [videoId] instead of a stream; false when there is none that will do.
      * As video it takes a download with video; as [audio] an audio-only one, else a video file's sound.
+     * A [wanted] quality or [subtitle] the user picked must be what the copy has.
      */
-    private suspend fun playDownloaded(videoId: String?, audio: Boolean): Boolean {
+    private suspend fun playDownloaded(
+        videoId: String?, audio: Boolean, wanted: FormatChoice? = null, streams: List<YouTubeStream> = emptyList(),
+        subtitle: YouTubeSubtitle? = null
+    ): Boolean {
         if (videoId == null) return false
+        fun accept(ref: YouTubeLinks.Ref) = wanted == null ||
+            if (wanted.isAudio) ref.audioItag == wanted.audioItag
+            else ref.videoItag == wanted.videoItag || streams.firstOrNull { it.itag == ref.videoItag }?.height == wanted.height
         if (audio) {
             val track = withContext(Dispatchers.IO) {
                 val rows = downloadDao.completed().filter { row ->
-                    YouTubeLinks.parseSourceRef(row.sourceRef)?.videoId == videoId &&
+                    val ref = YouTubeLinks.parseSourceRef(row.sourceRef)
+                    ref != null && ref.videoId == videoId && accept(ref) &&
                         row.finalFilePath?.let { LocalFiles.exists(it) } == true
                 }
                 val id = preferredLocalDownloads(rows.map { YouTubeDownloadRow(it.id, it.sourceRef) })[videoId]
@@ -1108,7 +1132,12 @@ class YouTubeViewModel @Inject constructor(
             audioPlayer.play(listOf(track), 0)
             return true
         }
-        val request = videoHandoff.localVideoRequest(videoId) ?: return false
+        var request = videoHandoff.localVideoRequest(videoId, accept = ::accept) ?: return false
+        if (subtitle != null) {
+            val language = subtitle.languageCode.substringBefore('-')
+            val local = request.subtitles.firstOrNull { it.language?.substringBefore('-').equals(language, ignoreCase = true) } ?: return false
+            request = request.copy(subtitles = listOf(local))
+        }
         _playRequests.send(StreamPlay(request, null, external = !settings.internalPlayerFlow.first()))
         return true
     }

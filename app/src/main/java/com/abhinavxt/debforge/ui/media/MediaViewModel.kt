@@ -612,7 +612,7 @@ class MediaViewModel @Inject constructor(
         viewModelScope.launch {
             // In a playlist folder Next / Previous follow the list on screen, not the names' episode numbers.
             val exists = at >= 0 && withContext(Dispatchers.IO) { entity.finalFilePath?.let { com.abhinavxt.debforge.download.LocalFiles.exists(it) } == true }
-            val request = if (exists) videoPlaylist.start(folder.map { QueueSource.Local(it.id, it.displayTitle()) }, at, false)?.request
+            val request = if (exists) videoPlaylist.start(folder.map { QueueSource.Local(it.id, it.displayTitle()) }, at, false, followsAutoplay = true)?.request
             else localPlayback.requestFor(entity)
             if (request != null) _playRequests.send(request) else _messages.send(MediaMessage.FILE_MISSING)
         }

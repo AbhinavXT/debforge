@@ -14,6 +14,12 @@ import com.abhinavxt.debforge.domain.DefaultQuality
 import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.PlaylistVideo
 import com.abhinavxt.debforge.domain.ProviderId
+import com.abhinavxt.debforge.domain.Container
+import com.abhinavxt.debforge.domain.FormatChoice
+import com.abhinavxt.debforge.domain.StreamKind
+import com.abhinavxt.debforge.domain.YouTubeStream
+import com.abhinavxt.debforge.domain.YouTubeSubtitle
+import com.abhinavxt.debforge.domain.YouTubeVideo
 import com.abhinavxt.debforge.domain.YouTubeLinks
 import com.abhinavxt.debforge.domain.YouTubeSearchResult
 import com.abhinavxt.debforge.download.DownloadController
@@ -173,5 +179,49 @@ class YouTubeViewModelPlayTest {
         file.writeBytes(ByteArray(16))
         runBlocking { dao.upsert(row("a1", null, file.path)) }
         assertEquals(null, localVideo()) // audio-only download
+    }
+
+    @Test fun aTappedResultInAudioModePlaysTheDownloadsSound() {
+        val (vm, result) = viewModelOnResults(DefaultQuality.AUDIO)
+        vm.pick(result)
+        settle { audio.state.value.queue.isNotEmpty() }
+        assertEquals("d1", audio.state.value.queue.singleOrNull()?.id)
+        assertEquals(emptyList<StreamPlay>(), played)
+    }
+
+    /** The download is itag 137 (1080p) with audio 140. */
+    private fun choice(videoItag: Int, height: Int) = FormatChoice(videoItag, 140, "mp4", 1, false, height, 30, Container.MP4, 128_000)
+
+    private fun playFromPreview(pick: FormatChoice?, subtitle: YouTubeSubtitle? = null): StreamPlay {
+        val vm = viewModelOnAPlaylist()
+        @Suppress("UNCHECKED_CAST")
+        val ui = YouTubeViewModel::class.java.getDeclaredField("_ui").apply { isAccessible = true }.get(vm) as MutableStateFlow<YouTubeUi>
+        fun stream(itag: Int, kind: StreamKind, height: Int) = YouTubeStream(itag, "https://e.com/$itag", kind, Container.MP4, "avc", height)
+        val video = YouTubeVideo(videoId, "T", "C", 10, null,
+            listOf(stream(137, StreamKind.VIDEO, 1080), stream(136, StreamKind.VIDEO, 720), stream(140, StreamKind.AUDIO, 0)))
+        ui.value = YouTubeUi.Preview(video, listOf(choice(137, 1080), choice(136, 720)), choice(136, 720))
+        pick?.let(vm::select)
+        subtitle?.let(vm::selectSubtitle)
+        vm.play()
+        settle { played.isNotEmpty() }
+        return played.single()
+    }
+
+    @Test fun thePreviewPlaysTheFileWhenNothingWasChanged() = assertEquals("d1", playFromPreview(null).request.item?.id)
+
+    @Test fun thePreviewPlaysTheFileForTheQualityItHas() = assertEquals("d1", playFromPreview(choice(137, 1080)).request.item?.id)
+
+    @Test fun thePreviewStreamsAnotherPickedQuality() = assertEquals(720, playFromPreview(choice(136, 720)).request.youtube?.height)
+
+    @Test fun thePreviewStreamsForASubtitleTheDownloadLacks() =
+        assertEquals(1, playFromPreview(null, YouTubeSubtitle("de", "German", "https://e.com/de", false)).request.subtitles.size.also {
+            assertEquals(null, played.single().request.item)
+        })
+
+    @Test fun thePreviewPlaysTheFileWhenItHasThePickedSubtitle() {
+        File(android.os.Environment.getExternalStorageDirectory(), "v.en.vtt").writeText("WEBVTT")
+        val play = playFromPreview(null, YouTubeSubtitle("en", "English", "https://e.com/en", false))
+        assertEquals("d1", play.request.item?.id)
+        assertEquals(1, play.request.subtitles.size)
     }
 }

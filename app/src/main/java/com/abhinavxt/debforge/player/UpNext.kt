@@ -41,13 +41,15 @@ class UpNext @Inject constructor() {
 
     /**
      * [current] is the file starting; [next] and [previous] nearest first. [playlist]: a video playlist
-     * ([VideoPlaylist]), which always goes on to the next item and skips unavailable ones.
+     * ([VideoPlaylist]), which skips unavailable items and goes on to the next one at the end; with
+     * [followsAutoplay] (one video tapped, not "Play all") it goes on only if "Autoplay next episode" is on.
      */
     data class Queue(
         val current: QueuedEpisode? = null,
         val next: List<QueuedEpisode> = emptyList(),
         val previous: List<QueuedEpisode> = emptyList(),
-        val playlist: Boolean = false
+        val playlist: Boolean = false,
+        val followsAutoplay: Boolean = false
     )
 
     @Volatile private var forItemId: String? = null

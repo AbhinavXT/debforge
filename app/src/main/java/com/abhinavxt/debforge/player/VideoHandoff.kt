@@ -100,12 +100,13 @@ class VideoHandoff @Inject constructor(
 
     /**
      * A completed local video download of the YouTube video [videoId] whose file is still there (M16: local first); null when none.
-     * [setUpNext]: as in [LocalPlayback.requestFor].
+     * [setUpNext]: as in [LocalPlayback.requestFor]. [accept] narrows which downloads will do.
      */
-    suspend fun localVideoRequest(videoId: String, setUpNext: Boolean = true): PlayRequest? {
+    suspend fun localVideoRequest(videoId: String, setUpNext: Boolean = true, accept: (YouTubeLinks.Ref) -> Boolean = { true }): PlayRequest? {
         val rows = withContext(Dispatchers.IO) {
             downloadDao.completed().filter { row ->
-                YouTubeLinks.parseSourceRef(row.sourceRef)?.videoId == videoId && row.finalFilePath?.let { LocalFiles.exists(it) } == true
+                val ref = YouTubeLinks.parseSourceRef(row.sourceRef)
+                ref != null && ref.videoId == videoId && accept(ref) && row.finalFilePath?.let { LocalFiles.exists(it) } == true
             }
         }
         return preferredVideoDownload(rows.map { YouTubeDownloadRow(it.id, it.sourceRef) }, videoId)

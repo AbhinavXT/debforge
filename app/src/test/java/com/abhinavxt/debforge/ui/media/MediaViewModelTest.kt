@@ -321,4 +321,40 @@ class MediaViewModelTest {
         assertTrue("playlist:$videoList" !in ids)
         assertNull(onMain { carLibrary.children("playlist:$videoList") })
     }
+
+    private fun addNumbered(id: String, trackNo: Int, updatedAt: Long) = onMain {
+        dao.upsert(DownloadEntity(
+            id = id, provider = ProviderId.REAL_DEBRID, filename = "$id.mp4", sourceRef = "", downloadUrl = "", host = "",
+            filesize = 1, chunksAllowed = 1, state = DownloadState.COMPLETED, updatedAt = updatedAt, album = "Course",
+            trackNo = trackNo, finalFilePath = file("Course/$id.mp4").path
+        ))
+    }
+
+    @Test fun aTapInAPlaylistFolderQueuesItInOrderAndAPickedSortEndsWithTheFolder() {
+        addNumbered("p1", 1, 3); addNumbered("p2", 2, 1); addNumbered("p3", 3, 2)
+        val vm = model()
+        vm.selectVideoList(BROWSE_FOLDERS)
+        val key = vm.await { s -> s.groups?.any { it.name == "Course" } == true }.groups!!.first { it.name == "Course" }.key
+        fun ids() = vm.state.value.current.map { it.id }
+        vm.openGroup(key)
+        vm.await { it.inPlaylistOrder }
+        assertEquals(listOf("p1", "p2", "p3"), ids())
+
+        vm.play(vm.state.value.current[1])
+        val request = onMain { vm.playRequests.first() }
+        val queue = upNext.take(request.item!!.id)
+        assertEquals("p2", request.item!!.id)
+        assertEquals(listOf("p3"), queue.next.map { it.item.id })
+        assertEquals(listOf("p1"), queue.previous.map { it.item.id })
+        assertTrue(queue.playlist && queue.followsAutoplay)
+
+        vm.setSort(SortOrder.DATE_DESC)
+        vm.await { !it.inPlaylistOrder }
+        assertEquals(listOf("p1", "p3", "p2"), ids())
+        vm.closeGroup()
+        vm.await { it.openGroup == null }
+        vm.openGroup(key)
+        vm.await { it.inPlaylistOrder }
+        assertEquals(listOf("p1", "p2", "p3"), ids())
+    }
 }

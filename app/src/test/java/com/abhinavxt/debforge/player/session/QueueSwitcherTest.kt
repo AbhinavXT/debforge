@@ -370,4 +370,13 @@ class QueueSwitcherTest {
         held.release()
         assertFalse(playing) // a paused video stays paused when the switch is called off
     }
+
+    @Test fun aTappedPlaylistVideoGoesOnOnlyWithAutoplayOnButPlayAllAlways() {
+        val tapped = EpisodeQueue().apply { load(UpNext.Queue(playlist = true, followsAutoplay = true)) }
+        val all = EpisodeQueue().apply { load(UpNext.Queue(playlist = true)) }
+        assertTrue(tapped.playlist) // Next / Previous and skipping stay
+        assertFalse(continuesAtEnd(autoplay = false, playlist = tapped.alwaysGoesOn, hasNext = true, cancelled = false))
+        assertTrue(continuesAtEnd(autoplay = true, playlist = tapped.alwaysGoesOn, hasNext = true, cancelled = false))
+        assertTrue(continuesAtEnd(autoplay = false, playlist = all.alwaysGoesOn, hasNext = true, cancelled = false))
+    }
 }

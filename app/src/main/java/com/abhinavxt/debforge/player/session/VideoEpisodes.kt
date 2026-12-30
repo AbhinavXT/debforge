@@ -24,11 +24,11 @@ import kotlin.coroutines.coroutineContext
  * The episodes around the one playing in [VideoSession]: Next / Previous in the same player, the
  * "Next: …" card with its countdown, and fetching the next episode's links ahead of time. A video
  * playlist ([UpNext.Queue.playlist]) uses the same queue: its items are looked up just before they play,
- * it always goes on at the end, and unavailable items are skipped.
+ * "Play all" always goes on at the end, and unavailable items are skipped.
  */
 internal class VideoEpisodes(private val s: VideoSession) {
 
-    /** Settings → "Autoplay next episode". Off: the card still offers Play now, without a countdown. Not for playlists. */
+    /** Settings → "Autoplay next episode". Off: the card still offers Play now, without a countdown. Not for "Play all". */
     var autoplay = true
 
     private val episodes = EpisodeQueue()
@@ -94,7 +94,7 @@ internal class VideoEpisodes(private val s: VideoSession) {
             // Goes on when this one ends ([ended]); the card counts down to that, unless the sleep timer stops here.
             val left = ((remaining + 999) / 1000).toInt()
             s.host?.setNextCountdown(
-                if (s.controls.sleepAtEnd || left <= 0) null else s.context.resources.getQuantityString(R.plurals.player_next_in, left, left)
+                if (s.controls.sleepAtEnd || left <= 0 || !(autoplay || episodes.alwaysGoesOn)) null else s.context.resources.getQuantityString(R.plurals.player_next_in, left, left)
             )
             return
         }
@@ -125,7 +125,7 @@ internal class VideoEpisodes(private val s: VideoSession) {
     /** The file played to the end: on to the next one, if autoplay (always, in a playlist) and the user didn't cancel. */
     fun ended() {
         if (switching) return
-        if (continuesAtEnd(autoplay, playlist, episodes.next.isNotEmpty(), nextCancelled)) playNext()
+        if (continuesAtEnd(autoplay, episodes.alwaysGoesOn, episodes.next.isNotEmpty(), nextCancelled)) playNext()
     }
 
     /** Fetches the next episode's link and subtitles once, ahead of time. */
@@ -286,12 +286,16 @@ internal class EpisodeQueue {
         private set
     var playlist = false
         private set
+    /** A playlist that goes on whatever the autoplay setting says. */
+    var alwaysGoesOn = false
+        private set
 
     fun load(q: UpNext.Queue) {
         next.addAll(q.next)
         previous.addAll(q.previous)
         current = q.current
         playlist = q.playlist
+        alwaysGoesOn = q.playlist && !q.followsAutoplay
     }
 
     /** The item [offset] away (1 = next, -1 = previous); null when there is none or [offset] is 0. */

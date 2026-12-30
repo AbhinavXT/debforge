@@ -42,11 +42,11 @@ class VideoPlaylist @Inject constructor(
      * Resolves the item at [startIndex] (passing over up to [MAX_SKIPS] unavailable ones) and hands the rest to
      * the player as a playlist queue; null when nothing playable was found. With [shuffle] the start item plays
      * first and the rest in random order (a negative [startIndex] picks a random first item too); without it
-     * the items before the start one are Previous.
+     * the items before the start one are Previous. [followsAutoplay]: see [UpNext.Queue].
      */
-    suspend fun start(items: List<QueueSource>, startIndex: Int, shuffle: Boolean): Started? {
+    suspend fun start(items: List<QueueSource>, startIndex: Int, shuffle: Boolean, followsAutoplay: Boolean = false): Started? {
         val built = buildPlaylist(items, startIndex, shuffle, Random.Default) { resolve(it) } ?: return null
-        upNext.set(built.key, built.queue)
+        upNext.set(built.key, built.queue.copy(followsAutoplay = followsAutoplay))
         return built.started
     }
 
