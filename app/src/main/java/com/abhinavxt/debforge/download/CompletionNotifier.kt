@@ -5,6 +5,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
 import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
@@ -17,46 +19,87 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * "Downloaded" notification with Open/Play and Share, plus the helpers the
- * Downloads screen uses for the same actions on finished files.
+ * "Downloaded" notification with Open/Play and Share. Files that finish while it is
+ * still showing join it as a count, so a playlist leaves one notification.
  */
 @Singleton
 class CompletionNotifier @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    private val nm = context.getSystemService(NotificationManager::class.java)
+    private var count = 0
+    private var names = emptyList<String>()
+    private var postedAt = 0L
+
+    @Synchronized
     fun notifyCompleted(entity: DownloadEntity) {
         val path = entity.finalFilePath ?: return
         if (!LocalFiles.exists(path)) return
         DownloadNotifications.ensureChannel(context)
 
-        val requestBase = entity.id.hashCode()
-        val openIntent = LocalFiles.openIntent(context, path) ?: return
-        val shareIntent = LocalFiles.shareIntent(context, path) ?: return
-        val open = PendingIntent.getActivity(
-            context, requestBase, openIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val share = PendingIntent.getActivity(
-            context, requestBase + 1, shareIntent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val isVideo = LocalFiles.mimeType(LocalFiles.name(path)).startsWith("video/")
-        val n = NotificationCompat.Builder(context, DownloadNotifications.CHANNEL_ID)
+        val showing = runCatching { nm.activeNotifications.firstOrNull { it.id == DONE_ID } }.getOrNull()?.notification?.extras
+        if (showing != null) {
+            // After a process restart only the notification still knows what it lists.
+            if (count == 0) {
+                count = showing.getInt(EXTRA_COUNT)
+                names = showing.getStringArrayList(EXTRA_NAMES).orEmpty()
+            }
+        } else if (SystemClock.elapsedRealtime() - postedAt > POST_LAG_MS) {
+            count = 0
+            names = emptyList()
+        }
+        count++
+        names = (listOf(entity.filename) + names).take(MAX_NAMES)
+
+        val builder = NotificationCompat.Builder(context, DownloadNotifications.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_download)
             .setContentTitle(context.getString(R.string.notif_downloaded))
-            .setContentText(entity.filename)
             .setAutoCancel(true)
-            .setContentIntent(open)
-            .addAction(0, context.getString(if (isVideo) R.string.action_play else R.string.action_open), open)
-            .addAction(0, context.getString(R.string.action_share), share)
-            .build()
-        runCatching {
-            context.getSystemService(NotificationManager::class.java).notify(NOTIFY_BASE + (requestBase and 0xFFFF), n)
-        }
+            .addExtras(Bundle().apply {
+                putInt(EXTRA_COUNT, count)
+                putStringArrayList(EXTRA_NAMES, ArrayList(names))
+            })
+        if (count == 1) addFile(builder, entity, path) else addSummary(builder)
+        runCatching { nm.notify(DONE_ID, builder.build()) }
+        postedAt = SystemClock.elapsedRealtime()
     }
 
+    private fun addFile(builder: NotificationCompat.Builder, entity: DownloadEntity, path: String) {
+        builder.setContentText(entity.filename)
+        val open = LocalFiles.openIntent(context, path)?.let { activity(REQUEST_OPEN, it) }
+        val share = LocalFiles.shareIntent(context, path)?.let { activity(REQUEST_SHARE, it) }
+        if (open == null || share == null) {
+            builder.setContentIntent(DownloadNotifications.openAppIntent(context))
+            return
+        }
+        val isVideo = LocalFiles.mimeType(LocalFiles.name(path)).startsWith("video/")
+        builder.setContentIntent(open)
+            .addAction(0, context.getString(if (isVideo) R.string.action_play else R.string.action_open), open)
+            .addAction(0, context.getString(R.string.action_share), share)
+    }
+
+    private fun addSummary(builder: NotificationCompat.Builder) {
+        val files = context.resources.getQuantityString(R.plurals.n_files, count, count)
+        val style = NotificationCompat.InboxStyle().setSummaryText(files)
+        names.forEach(style::addLine)
+        builder.setContentText(files)
+            .setStyle(style)
+            .setContentIntent(DownloadNotifications.openAppIntent(context))
+    }
+
+    private fun activity(requestCode: Int, intent: Intent): PendingIntent = PendingIntent.getActivity(
+        context, requestCode, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+
     private companion object {
-        const val NOTIFY_BASE = 20_000
+        const val DONE_ID = 20_000
+        const val REQUEST_OPEN = 20_000
+        const val REQUEST_SHARE = 20_001
+        const val EXTRA_COUNT = "com.abhinavxt.debforge.extra.DONE_COUNT"
+        const val EXTRA_NAMES = "com.abhinavxt.debforge.extra.DONE_NAMES"
+        const val MAX_NAMES = 5
+        /** A notification just posted may not be listed as showing yet. */
+        const val POST_LAG_MS = 2_000L
     }
 }
 
