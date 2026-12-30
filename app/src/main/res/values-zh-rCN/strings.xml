@@ -1328,7 +1328,7 @@
     <string name="set_sponsorblock">跳过赞助片段（SponsorBlock）</string>
     <string name="set_sponsorblock_detail">跳过 YouTube 视频中的赞助片段。会向 sponsor.ajay.app 发送视频 ID 的简短哈希。</string>
     <string name="set_yt_autoplay">自动播放相关视频</string>
-    <string name="set_yt_autoplay_detail">流式播放的 YouTube 队列结束后，继续以音频播放一个相关视频。</string>
+    <string name="set_yt_autoplay_detail">流式播放的 YouTube 视频或队列结束后，继续播放一个相关视频。</string>
     <string name="set_yt_trending">在发现页显示热门</string>
     <string name="set_yt_trending_detail">关闭后，发现 > YouTube 不显示也不加载热门视频。</string>
     <string name="set_yt_new_feed">在 YouTube 显示新上传</string>

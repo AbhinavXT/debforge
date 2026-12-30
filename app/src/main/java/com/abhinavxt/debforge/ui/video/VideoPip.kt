@@ -187,10 +187,11 @@ internal class VideoPip(
             add(action(R.drawable.ic_action_replay, activity.getString(R.string.audio_back_n, SKIP_MS / 1000), ACTION_BACK, 1))
             val label = activity.getString(if (playing) R.string.action_pause else R.string.action_play)
             add(action(if (playing) R.drawable.ic_action_pause else R.drawable.ic_action_play, label, ACTION_PLAY_PAUSE, 2))
-            add(action(R.drawable.ic_action_forward, activity.getString(R.string.audio_forward_n, SKIP_MS / 1000), ACTION_FORWARD, 3))
-            if (session.hasNext && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                activity.maxNumPictureInPictureActions > 3
-            ) {
+            val room = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) activity.maxNumPictureInPictureActions else 0
+            val next = session.hasNext && room >= 3
+            // Most phones hold three: Next then takes Forward's place.
+            if (!next || room > 3) add(action(R.drawable.ic_action_forward, activity.getString(R.string.audio_forward_n, SKIP_MS / 1000), ACTION_FORWARD, 3))
+            if (next) {
                 add(action(R.drawable.ic_action_next, activity.getString(R.string.player_next_episode), ACTION_NEXT, 4))
             }
         }

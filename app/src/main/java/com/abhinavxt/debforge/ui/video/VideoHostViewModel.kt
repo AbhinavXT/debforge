@@ -79,6 +79,7 @@ class VideoHostViewModel @Inject constructor(
     private val providers: ProviderRegistry,
     private val space: DownloadSpace,
     private val upNext: UpNext,
+    private val handoff: com.abhinavxt.debforge.player.VideoHandoff,
 ) : ViewModel() {
 
     /** The queue handed over with the file [itemId] (both sides of it); empty when there is none. */
@@ -117,7 +118,8 @@ class VideoHostViewModel @Inject constructor(
         }
 
     /**
-     * A related video: resolved, then played in place (the one playing is saved first). A second tap replaces a
+     * A related video: its downloaded copy if there is one, else resolved, then played in place (the one playing is
+     * saved first). A second tap replaces a
      * first still resolving, and a result that arrives after the video was closed or replaced is dropped.
      */
     fun playRelated(result: YouTubeSearchResult, loading: () -> Unit, failed: () -> Unit) {
@@ -126,10 +128,12 @@ class VideoHostViewModel @Inject constructor(
         loading()
         relatedJob = viewModelScope.launch {
             try {
+                val quality = settings.youTubeQualityFlow.first()
+                // Before the lookup, so a downloaded video plays offline and without the quality sheet.
+                if (playDownloaded(from, YouTubeLinks.videoId(result.url), quality == DefaultQuality.AUDIO)) return@launch
                 val video = resolver.resolve(result.url)
                 if (!relatedStillWanted(from, launcher.active.value?.token)) return@launch
                 val choices = YouTubeFormats.choices(video.streams, Build.VERSION.SDK_INT, video.durationSec)
-                val quality = settings.youTubeQualityFlow.first()
                 if (quality == DefaultQuality.ASK) {
                     // "Ask every time": the page shows the quality sheet; the tap plays once a row is chosen.
                     val first = pickDefaultChoice(choices, DefaultQuality.BEST) ?: choices.firstOrNull()
@@ -175,7 +179,31 @@ class VideoHostViewModel @Inject constructor(
         val a = _ask.value ?: return
         _ask.value = null
         if (!relatedStillWanted(a.from, launcher.active.value?.token)) return
-        if (!playChoice(a.video, a.selected)) toast(R.string.yt_err_unavailable)
+        relatedJob?.cancel()
+        relatedJob = viewModelScope.launch {
+            // Only a copy in the picked quality: any other is streamed.
+            if (playDownloaded(a.from, a.video.id, a.selected.isAudio, a.selected)) return@launch
+            if (relatedStillWanted(a.from, launcher.active.value?.token) && !playChoice(a.video, a.selected)) toast(R.string.yt_err_unavailable)
+        }
+    }
+
+    /**
+     * Plays the downloaded copy of [videoId] in place of the video [from]; false when there is none ([picked]: none
+     * in that quality). True also when the video was closed or replaced meanwhile: nothing more is to be done then.
+     */
+    private suspend fun playDownloaded(from: Long, videoId: String?, audio: Boolean, picked: FormatChoice? = null): Boolean {
+        if (videoId == null) return false
+        if (audio) {
+            val track = handoff.localAudioTrack(videoId, picked?.audioItag) ?: return false
+            if (relatedStillWanted(from, launcher.active.value?.token)) {
+                launcher.close()
+                audioPlayer.play(listOf(track), 0)
+            }
+        } else {
+            val request = handoff.localVideoRequest(videoId, accept = { picked == null || it.videoItag == picked.videoItag }) ?: return false
+            if (relatedStillWanted(from, launcher.active.value?.token)) launcher.open(context, request)
+        }
+        return true
     }
 
     /**

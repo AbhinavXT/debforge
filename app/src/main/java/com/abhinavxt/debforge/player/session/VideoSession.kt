@@ -178,6 +178,8 @@ class VideoSession @Inject constructor(
      */
     var switchedTo: SwitchedVideo? = null
         private set
+    /** YouTube videos opened since the app started: Next on a related video never loops back to one. */
+    private val playedVideos = HashSet<String>()
 
     var uri: Uri = Uri.EMPTY
         internal set
@@ -297,6 +299,7 @@ class VideoSession @Inject constructor(
         resumePlayWhenReady = playWhenReady
         this.offeredFallback = offeredFallback
         identity?.let { episodes.load(upNext.take(it.itemId)) }
+        notePlayed()
         controls.title = title
         controls.castAvailable = !isTv && !isLocalFile() && youtube == null && web == null
         controls.subtitleFileAvailable = subtitleFileAllowed()
@@ -305,6 +308,7 @@ class VideoSession @Inject constructor(
         refreshAudioHandoff()
         scope.launch {
             episodes.autoplay = settings.autoplayNextFlow.first()
+            episodes.autoplayRelated = settings.youTubeAutoplayFlow.first()
             controls.showRemaining = settings.playerShowRemainingFlow.first()
             controls.subStyle = SubtitleStyle.decode(settings.subtitleStyleFlow.first())
             controls.background = settings.playerBackgroundFlow.first()
@@ -497,6 +501,8 @@ class VideoSession @Inject constructor(
 
     val hasNext get() = episodes.hasNext
     val hasPrevious get() = episodes.hasPrevious
+    /** See [VideoEpisodes.goesOnAtEnd]. */
+    val goesOnAtEnd get() = episodes.goesOnAtEnd
     /** The episodes after this one, nearest first. */
     val upcomingEpisodes get() = episodes.upcoming
 
@@ -814,6 +820,18 @@ class VideoSession @Inject constructor(
         refreshAudioHandoff()
         offeredFallback = false
         refresher.resetBudget()
+        notePlayed()
+        episodes.offerRelated(video, playedVideos)
+    }
+
+    private fun notePlayed() {
+        (youtube?.videoId ?: identity?.sourceRef?.let { com.abhinavxt.debforge.domain.YouTubeLinks.parseSourceRef(it)?.videoId })
+            ?.let(playedVideos::add)
+    }
+
+    /** The details of the streamed video playing are known: see [VideoEpisodes.offerRelated]. */
+    fun offerRelated(video: com.abhinavxt.debforge.domain.YouTubeVideo) {
+        if (youtube?.videoId == video.id && !episodes.switching) episodes.offerRelated(video, playedVideos)
     }
 
     /** A streamed YouTube video's chapters, once its details are known; the file's own (Matroska) read never has any. */

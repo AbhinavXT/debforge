@@ -103,14 +103,26 @@ class VideoHandoff @Inject constructor(
      * [setUpNext]: as in [LocalPlayback.requestFor]. [accept] narrows which downloads will do.
      */
     suspend fun localVideoRequest(videoId: String, setUpNext: Boolean = true, accept: (YouTubeLinks.Ref) -> Boolean = { true }): PlayRequest? {
-        val rows = withContext(Dispatchers.IO) {
-            downloadDao.completed().filter { row ->
-                val ref = YouTubeLinks.parseSourceRef(row.sourceRef)
-                ref != null && ref.videoId == videoId && accept(ref) && row.finalFilePath?.let { LocalFiles.exists(it) } == true
-            }
-        }
+        val rows = downloadsOf(videoId).filter { row -> YouTubeLinks.parseSourceRef(row.sourceRef)?.let(accept) == true }
         return preferredVideoDownload(rows.map { YouTubeDownloadRow(it.id, it.sourceRef) }, videoId)
             ?.let { localPlayback.requestFor(it, setUpNext) }
+    }
+
+    /**
+     * The downloaded copy of [videoId] to listen to: an audio-only one, else a video file's sound; null when none.
+     * [itag]: only a copy with that audio format.
+     */
+    suspend fun localAudioTrack(videoId: String, itag: Int? = null): AudioTrack? {
+        val rows = downloadsOf(videoId).filter { itag == null || YouTubeLinks.parseSourceRef(it.sourceRef)?.audioItag == itag }
+        val id = preferredLocalDownloads(rows.map { YouTubeDownloadRow(it.id, it.sourceRef) })[videoId]
+        return withContext(Dispatchers.IO) { rows.firstOrNull { it.id == id }?.let { audioTrackFor(context, it) } }
+    }
+
+    /** The completed downloads of the YouTube video [videoId] whose files are still there. */
+    private suspend fun downloadsOf(videoId: String) = withContext(Dispatchers.IO) {
+        downloadDao.completed().filter { row ->
+            YouTubeLinks.parseSourceRef(row.sourceRef)?.videoId == videoId && row.finalFilePath?.let { LocalFiles.exists(it) } == true
+        }
     }
 
     /** The streamed video of [videoId] at the user's default video quality; null when it cannot be resolved. */

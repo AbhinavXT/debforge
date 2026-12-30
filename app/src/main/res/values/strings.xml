@@ -1389,7 +1389,7 @@
     <string name="set_sponsorblock">Skip sponsors (SponsorBlock)</string>
     <string name="set_sponsorblock_detail">Skips sponsor segments in YouTube videos. Sends a short hash of the video ID to sponsor.ajay.app.</string>
     <string name="set_yt_autoplay">Autoplay related videos</string>
-    <string name="set_yt_autoplay_detail">When a streamed YouTube queue ends, keeps playing a related video as audio.</string>
+    <string name="set_yt_autoplay_detail">When a streamed YouTube video or queue ends, keeps playing a related video.</string>
     <string name="set_yt_trending">Show trending in Discover</string>
     <string name="set_yt_trending_detail">Off: Discover > YouTube shows no trending videos and does not load them.</string>
     <string name="set_yt_new_feed">Show new uploads on YouTube</string>

@@ -6,6 +6,10 @@ import androidx.media3.common.C
 import com.abhinavxt.debforge.R
 import com.abhinavxt.debforge.domain.DataResult
 import com.abhinavxt.debforge.domain.Resume
+import com.abhinavxt.debforge.domain.YouTubeLinks
+import com.abhinavxt.debforge.domain.YouTubeSearchResult
+import com.abhinavxt.debforge.player.QueueSource
+import com.abhinavxt.debforge.player.queuedFor
 import com.abhinavxt.debforge.domain.YouTubeVideo
 import com.abhinavxt.debforge.player.QueuedEpisode
 import com.abhinavxt.debforge.player.UpNext
@@ -30,6 +34,8 @@ internal class VideoEpisodes(private val s: VideoSession) {
 
     /** Settings → "Autoplay next episode". Off: the card still offers Play now, without a countdown. Not for "Play all". */
     var autoplay = true
+    /** Settings → "Autoplay related videos": whether a streamed video's related one starts when it ends. */
+    var autoplayRelated = false
 
     private val episodes = EpisodeQueue()
     /** The next episode with its links fetched ahead of time. */
@@ -67,6 +73,8 @@ internal class VideoEpisodes(private val s: VideoSession) {
 
     val hasNext get() = episodes.next.isNotEmpty()
     val hasPrevious get() = episodes.previous.isNotEmpty()
+    /** Whether the end of this file may move on to the next: not to a related video unless autoplay is on. */
+    val goesOnAtEnd get() = hasNext && (!episodes.related || autoplayRelated)
     /** A video playlist rather than a show's episodes. */
     val playlist get() = episodes.playlist
 
@@ -76,21 +84,33 @@ internal class VideoEpisodes(private val s: VideoSession) {
     /** The queue handed over with the file that starts ([UpNext.take]). */
     fun load(q: UpNext.Queue) = episodes.load(q)
 
+    /**
+     * The streamed video playing is [video] (null: not a stream with known details). Without a queue of its own, its
+     * first related video not yet [played] is the next one.
+     */
+    fun offerRelated(video: YouTubeVideo?, played: Set<String>) {
+        if (!episodes.loadRelated(relatedQueue(video?.related.orEmpty(), played))) return
+        s.episodePlayer?.queueChanged()
+        s.controls.hasNext = hasNext
+        s.updatePip()
+    }
+
     /** Prefetch near the end, then show the card and count down to the next episode. */
     fun update() {
         if (switching) return
         val p = s.player ?: return
         val next = episodes.next.firstOrNull()
         val duration = p.duration.takeIf { it != C.TIME_UNSET && it > 0 }
-        if (next == null || duration == null || nextCancelled) return hideCard()
+        if (next == null || duration == null || nextCancelled || !goesOnAtEnd && episodes.related) return hideCard()
         val remaining = duration - p.currentPosition
+        val atEnd = playlist || episodes.related // nothing to skip: these go on when the video ends
         if (remaining <= PREFETCH_BEFORE_END_MS) prefetch(next)
-        if (remaining > (if (playlist) PLAYLIST_CARD_BEFORE_END_MS else CARD_BEFORE_END_MS)) return hideCard() // e.g. seeked back
+        if (remaining > (if (atEnd) PLAYLIST_CARD_BEFORE_END_MS else CARD_BEFORE_END_MS)) return hideCard() // e.g. seeked back
         val shownAt = cardShownAt ?: android.os.SystemClock.elapsedRealtime().also {
             cardShownAt = it
             s.host?.showNextCard(s.string(R.string.player_next, next.title))
         }
-        if (playlist) {
+        if (atEnd) {
             // Goes on when this one ends ([ended]); the card counts down to that, unless the sleep timer stops here.
             val left = ((remaining + 999) / 1000).toInt()
             s.host?.setNextCountdown(
@@ -125,7 +145,8 @@ internal class VideoEpisodes(private val s: VideoSession) {
     /** The file played to the end: on to the next one, if autoplay (always, in a playlist) and the user didn't cancel. */
     fun ended() {
         if (switching) return
-        if (continuesAtEnd(autoplay, episodes.alwaysGoesOn, episodes.next.isNotEmpty(), nextCancelled)) playNext()
+        val on = if (episodes.related) autoplayRelated else autoplay
+        if (continuesAtEnd(on, episodes.alwaysGoesOn, episodes.next.isNotEmpty(), nextCancelled)) playNext()
     }
 
     /** Fetches the next episode's link and subtitles once, ahead of time. */
@@ -271,6 +292,13 @@ internal fun upcomingKeys(upcoming: List<QueuedEpisode>): List<String> {
     }
 }
 
+/** What can follow a streamed video: its [related] ones not [played] yet (live streams never), the first one first. */
+internal fun relatedQueue(related: List<YouTubeSearchResult>, played: Set<String>): List<QueuedEpisode> =
+    related.mapNotNull { r ->
+        val id = YouTubeLinks.videoId(r.url)?.takeIf { r.durationSec > 0 && it !in played } ?: return@mapNotNull null
+        queuedFor(QueueSource.YouTube(id, r.title, r.channel, r.durationSec.toInt()))
+    }.distinctBy { it.item.id }.take(VideoPlaylist.MAX_SKIPS + 1) // the spares stand in for unavailable ones
+
 /** At the end of a file: a show goes on to the next episode when "Autoplay next episode" is on, a playlist always; not after Cancel. */
 internal fun continuesAtEnd(autoplay: Boolean, playlist: Boolean, hasNext: Boolean, cancelled: Boolean) =
     (autoplay || playlist) && hasNext && !cancelled
@@ -289,6 +317,20 @@ internal class EpisodeQueue {
     /** A playlist that goes on whatever the autoplay setting says. */
     var alwaysGoesOn = false
         private set
+    /** [next] holds videos related to the one playing, not a queue it was opened with. */
+    var related = false
+        private set
+
+    /** [items] as what follows the video playing, unless it has a queue of its own (then false). */
+    fun loadRelated(items: List<QueuedEpisode>): Boolean {
+        if (!related && (current != null || next.isNotEmpty() || previous.isNotEmpty())) return false
+        current = null
+        previous.clear()
+        next.clear()
+        next.addAll(items)
+        related = items.isNotEmpty()
+        return true
+    }
 
     fun load(q: UpNext.Queue) {
         next.addAll(q.next)
@@ -417,7 +459,7 @@ internal class QueueSwitcher<R : Any>(
             began() // before the lookup is launched: it may finish (and start the new item) before launch returns
         }
         val gen = ++generation
-        val maxSkips = if (queue.playlist && offset > 0) VideoPlaylist.MAX_SKIPS else 0
+        val maxSkips = if ((queue.playlist || queue.related) && offset > 0) VideoPlaylist.MAX_SKIPS else 0
         // Assigned before it runs, so [switching] is already true while it runs (the main dispatcher runs it at once).
         val launched = scope().launch(start = CoroutineStart.LAZY) { run(gen, offset, maxSkips) }
         job = launched

@@ -87,6 +87,7 @@ class VideoLauncher @Inject constructor(
             replacing = false
         }
         _active.value = ActiveVideo(token, request, video)
+        video?.let(session::offerRelated)
         // On a phone held sideways the picture goes straight to full screen.
         val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         backClosesFull = openFull
@@ -125,6 +126,7 @@ class VideoLauncher @Inject constructor(
     /** A YouTube stream's details arrived after it started (its related videos, channel). */
     fun detailsArrived(token: Long, video: YouTubeVideo) {
         _active.value = _active.value?.takeIf { it.token == token }?.copy(video = video) ?: return
+        session.offerRelated(video)
     }
 
     fun changed() {
