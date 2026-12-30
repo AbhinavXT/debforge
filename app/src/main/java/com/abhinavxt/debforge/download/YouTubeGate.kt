@@ -20,6 +20,12 @@ class YouTubeGate @Inject constructor() {
 
     private var blocks = 0
     private var until = 0L
+    private var blockedAt = 0L
+
+    /** Counts the blocks; a lookup remembers it, so that only files looked up since the last one can reset the waits. */
+    @get:Synchronized
+    var generation = 0
+        private set
     private val _closed = MutableStateFlow(false)
     val closed: StateFlow<Boolean> = _closed.asStateFlow()
 
@@ -42,22 +48,30 @@ class YouTubeGate @Inject constructor() {
         if (waitMs() > 0) return // requests already out when the first refusal landed are the same block
         val wait = WAITS[minOf(blocks, WAITS.lastIndex)]
         blocks++
-        until = now() + wait
+        generation++
+        blockedAt = now()
+        until = blockedAt + wait
         _closed.value = true
         Log.i(TAG, "gate closed for ${wait / 60_000} min (block $blocks)")
     }
 
-    /** Resets the waits. While closed it's ignored: it comes from something that started before the block. */
+    /**
+     * Resets the waits. [lookedUpIn] is the [generation] of the file's lookup: a file looked up before the last
+     * block can go on downloading while YouTube still refuses lookups, so it says nothing.
+     */
     @Synchronized
-    fun onSuccess() {
-        if (waitMs() == 0L) blocks = 0
+    fun onSuccess(lookedUpIn: Int) {
+        if (lookedUpIn == generation) blocks = 0
     }
 
-    /** A new run of the queue after it gave up: one request may go out now. */
+    /**
+     * After giving up, one request may go out: at once for a resume the user asked for, otherwise no sooner
+     * than the first wait after the last refusal, however often the queue is started.
+     */
     @Synchronized
-    fun allowProbe() {
+    fun allowProbe(byUser: Boolean = false) {
         if (!exhausted) return
-        until = 0L
+        until = if (byUser) 0L else minOf(until, blockedAt + WAITS[0])
         waitMs()
     }
 

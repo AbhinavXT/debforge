@@ -35,6 +35,7 @@ class DownloadController @Inject constructor(
     private val runner: DownloadQueueRunner,
     private val scheduler: DownloadScheduler,
     private val paths: DownloadPaths,
+    private val youTubeGate: YouTubeGate,
     @ApplicationContext private val context: Context
 ) {
     /**
@@ -139,6 +140,7 @@ class DownloadController @Inject constructor(
         DownloadNotifications.cancelPausedByUser(context)
         if (ids.isEmpty()) return
         ids.forEach { downloadDao.updateState(it, DownloadState.QUEUED) }
+        youTubeGate.allowProbe(byUser = true)
         scheduler.ensureRunning(foreground = true)
     }
 
@@ -165,6 +167,7 @@ class DownloadController @Inject constructor(
     suspend fun resumeAll(): Int {
         val n = downloadDao.requeuePaused()
         DownloadNotifications.cancelPausedByUser(context)
+        youTubeGate.allowProbe(byUser = true)
         if (n > 0) scheduler.ensureRunning(foreground = true)
         return n
     }
@@ -172,6 +175,7 @@ class DownloadController @Inject constructor(
     suspend fun resume(id: String) {
         DownloadNotifications.cancelPausedByUser(context)
         downloadDao.updateState(id, DownloadState.QUEUED)
+        youTubeGate.allowProbe(byUser = true)
         scheduler.ensureRunning(foreground = true)
     }
 
@@ -198,6 +202,7 @@ class DownloadController @Inject constructor(
             RetryPlan.KEEP -> downloadDao.setFailed(id, message = null, state = DownloadState.QUEUED)
         }
         DownloadNotifications.cancelPausedByUser(context)
+        youTubeGate.allowProbe(byUser = true)
         scheduler.ensureRunning(foreground = true)
         return true
     }

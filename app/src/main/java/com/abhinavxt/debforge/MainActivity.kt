@@ -168,6 +168,9 @@ class MainActivity : ComponentActivity() {
     /** singleTop: a magnet tapped while DebForge is already open lands here. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // "Tap to resume" with the app already in front: no onStart follows.
+        DownloadNotifications.cancelStoppedBySystem(this)
+        lifecycleScope.launch { downloadScheduler.ensureRunning(foreground = true) }
         // Kept as the activity's intent: without the one-shot play request, so nothing later replays it.
         setIntent(Intent(intent).apply {
             removeExtra(com.abhinavxt.debforge.widget.PlayerWidget.EXTRA_PLAY_RESTORED)

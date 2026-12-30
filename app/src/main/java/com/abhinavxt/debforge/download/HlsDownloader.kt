@@ -78,8 +78,10 @@ class HlsDownloader @Inject constructor(
         var partPath = givenPart
         var finalPath = givenFinal
         val yt = YouTubeLinks.isSourceRef(entity.sourceRef)
+        var lookedUpIn = 0
         val tracks0 = try {
             if (yt) youtubeSource.tracks(entity).let { resolved ->
+                lookedUpIn = resolved.generation
                 partPath = resolved.entity.partFilePath!!
                 finalPath = resolved.entity.finalFilePath!!
                 resolved.media.mapIndexed { i, m -> Track(m, if (i == 0) partPath else "$partPath.audio") }
@@ -154,7 +156,7 @@ class HlsDownloader @Inject constructor(
                                 .also { written += bytes.size }
                         }
                         chunkDao.insertAll(rows)
-                        if (yt) gate.onSuccess()
+                        if (yt) gate.onSuccess(lookedUpIn)
                         val batchBytes = bodies.sumOf { it.size }
                         downloaded += batchBytes
                         usage.add(entity.provider, batchBytes)

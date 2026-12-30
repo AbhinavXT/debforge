@@ -69,6 +69,7 @@ class DownloadServiceWakeLockTest {
     @Inject lateinit var dao: DownloadDao
     @Inject lateinit var settings: SettingsStore
     @Inject lateinit var conditions: DownloadConditions
+    @Inject lateinit var tracker: DownloadProgressTracker
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val end = CompletableDeferred<DownloadOutcome>()
@@ -145,6 +146,32 @@ class DownloadServiceWakeLockTest {
         await("released") { !held() }
         block(false)
         await("taken again") { held() }
+    }
+
+    private fun finishing() = tracker.update("a", 100, 100, DownloadState.DOWNLOADING, finishing = true)
+
+    @Test fun keptWhileAFileIsFinishingThenReleasedIfStillBlocked() {
+        startHolding()
+        // Claiming the row writes its progress, which would replace what the test sets.
+        await("claimed") { "a" in tracker.progress.value }
+        finishing()
+        block(true)
+        assertTrue(held())
+        tracker.clear("a")
+        await("released") { !held() }
+        finishing()
+        await("taken for the join") { held() }
+    }
+
+    @Test fun finishingAfterDestroyDoesNotTakeIt() {
+        val c = startHolding()
+        await("claimed") { "a" in tracker.progress.value }
+        block(true)
+        c.destroy()
+        controller = null
+        finishing()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertFalse(held())
     }
 
     @Test fun aChangeAfterTimeoutDoesNotTakeIt() {

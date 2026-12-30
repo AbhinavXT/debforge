@@ -294,17 +294,7 @@ class DownloadQueueRunner @Inject constructor(
                         s.doze(hold)
                         continue
                     }
-                    onStep(Step.DRAINED, "")
-                    val exit = synchronized(lock) {
-                        if (kicked) {
-                            kicked = false
-                            false
-                        } else {
-                            if (session === s) session = null
-                            true
-                        }
-                    }
-                    if (!exit) continue
+                    if (!close(s)) continue
                     if (head != null) cause = StopCause.YOUTUBE_BLOCKED
                     break
                 }
@@ -323,6 +313,8 @@ class DownloadQueueRunner @Inject constructor(
                         s.doze(hold)
                         continue
                     }
+                    // Giving up on YouTube doesn't recheck, so work offered meanwhile must be seen here.
+                    if (hold > 0 && !close(s)) continue
                     cause = if (hold > 0) StopCause.YOUTUBE_BLOCKED else StopCause.STORAGE_FULL
                     break
                 }
@@ -339,6 +331,20 @@ class DownloadQueueRunner @Inject constructor(
                 _waitingOnYouTube.value = false
                 if (cause == StopCause.YOUTUBE_BLOCKED) DownloadNotifications.notifyYouTubeGaveUp(context)
                 s.onIdle(cause)
+            }
+        }
+    }
+
+    /** Ends [s] as the live session, unless work was offered since the loop last looked: then false. */
+    private suspend fun close(s: Session): Boolean {
+        onStep(Step.DRAINED, "")
+        return synchronized(lock) {
+            if (kicked) {
+                kicked = false
+                false
+            } else {
+                if (session === s) session = null
+                true
             }
         }
     }

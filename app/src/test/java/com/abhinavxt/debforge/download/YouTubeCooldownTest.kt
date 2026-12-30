@@ -71,10 +71,16 @@ class YouTubeGateTest {
     @Test fun oneSuccessResetsButNotWhileClosed() {
         gate.onBlocked()
         blockAfterWaiting()
-        gate.onSuccess() // from something that started before the block
+        val before = gate.generation - 1
+        gate.onSuccess(before) // from a file looked up before the last block
         assertEquals(5 * MIN, gate.waitMs())
-        time += 5 * MIN
-        gate.onSuccess()
+        time += gate.waitMs()
+        gate.onSuccess(before) // still downloading after the window: says nothing either
+        gate.onBlocked()
+        assertEquals(15 * MIN, gate.waitMs())
+        time += gate.waitMs()
+        gate.onSuccess(gate.generation)
+        assertEquals(0L, gate.waitMs())
         assertFalse(gate.closed.value)
         gate.onBlocked()
         assertEquals(2 * MIN, gate.waitMs())
@@ -85,10 +91,16 @@ class YouTubeGateTest {
         gate.allowProbe()
         assertEquals(2 * MIN, gate.waitMs())
         repeat(3) { blockAfterWaiting() }
+        // However often the queue is started, not within the first wait of the last refusal.
+        repeat(3) { gate.allowProbe() }
+        assertEquals(2 * MIN, gate.waitMs())
+        time += 2 * MIN
         gate.allowProbe()
         assertEquals(0L, gate.waitMs())
         gate.onBlocked()
         assertTrue(gate.exhausted)
+        gate.allowProbe(byUser = true)
+        assertEquals(0L, gate.waitMs())
     }
 }
 
@@ -109,6 +121,7 @@ class YouTubeCooldownTest {
     @Inject lateinit var conditions: DownloadConditions
     @Inject lateinit var rateLimiter: RateLimiter
     @Inject lateinit var usage: UsageRecorder
+    @Inject lateinit var settings: com.abhinavxt.debforge.data.prefs.SettingsStore
 
     @Volatile private var time = 1_000L
     private val lookups = AtomicInteger()
@@ -195,7 +208,14 @@ class YouTubeCooldownTest {
         assertEquals(4, lookups.get())
         listOf("1", "2", "3", "4").forEach { assertEquals(DownloadState.QUEUED, state(it)) }
 
-        // Opening the app: one probe, then it gives up again.
+        // Started again at once: no request.
+        causes.clear()
+        start()
+        await("gave up without asking") { causes.isNotEmpty() }
+        assertEquals(4, lookups.get())
+
+        // Opening the app later: one probe, then it gives up again.
+        time += 2 * MIN
         causes.clear()
         start()
         await("gave up again") { causes.isNotEmpty() }
@@ -235,28 +255,82 @@ class YouTubeCooldownTest {
         assertEquals(DownloadState.PAUSED, state("1"))
     }
 
-    @Test fun a429OnAPieceKeepsWhatWasDownloadedAndClosesTheGate() = runBlocking {
-        source.resolve = {
-            YouTubeVideo(
-                "vid00000001", "A", "C", 10, null,
-                listOf(
-                    YouTubeStream(247, "https://y.test/v", StreamKind.VIDEO, Container.WEBM, "vp9", height = 720, contentLength = 7),
-                    YouTubeStream(251, "https://y.test/a", StreamKind.AUDIO, Container.WEBM, "opus", contentLength = 3),
-                ),
-            )
+    @Test fun aUserResumeProbesAtOnce() {
+        add(row("1"), row("2"))
+        runBlocking { dao.updateState("2", DownloadState.PAUSED) }
+        repeat(4) { time += gate.waitMs(); gate.onBlocked() }
+        runBlocking { controller.resume("2") }
+        start()
+        await("gave up") { causes.isNotEmpty() }
+        assertEquals(1, lookups.get())
+    }
+
+    @Test fun aFileLookedUpBeforeABlockDoesNotResetTheWaits() = runBlocking {
+        source.resolve = { video }
+        // Another file's lookup is refused while this one's piece is on the way, and the window ends.
+        val client = client { isVideo ->
+            if (isVideo) { gate.onBlocked(); time += 2 * MIN }
+            if (isVideo) 206 else 500
         }
-        val client = OkHttpClient.Builder().addInterceptor { chain ->
-            val video = chain.request().url.encodedPath == "/v"
-            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).message("")
-                .code(if (video) 206 else 429).body(ByteArray(if (video) 7 else 0).toResponseBody(null)).build()
-        }.build()
-        val hls = HlsDownloader(client, dao, chunkDao, tracker, conditions, rateLimiter, usage, source, gate)
+        org.robolectric.shadows.ShadowStatFs.registerStats(dir, 1000, 1000, 1000)
+        val entity = row("1")
+        dao.upsert(entity.copy(state = DownloadState.DOWNLOADING))
+
+        hls(client).download(entity, entity.partFilePath!!, entity.finalFilePath!!)
+        assertEquals(listOf(7L), chunkDao.getForDownload("1").map { it.bytesWritten })
+        gate.onBlocked()
+        assertEquals(5 * MIN, gate.waitMs())
+    }
+
+    @Test fun workOfferedAsItGivesUpBehindTheStorageLimitIsSeen() {
+        add(row("1"), row("big", ref = "http://x/big").copy(filesize = 2_000_000_000))
+        runBlocking { settings.setStorageLimitGb(1) }
+        repeat(4) { time += gate.waitMs(); gate.onBlocked() }
+        var offered = false
+        runner.onStep = { at, _ ->
+            if (at == DownloadQueueRunner.Step.DRAINED && !offered) {
+                dao.updateState("big", DownloadState.PAUSED)
+                dao.upsert(row("small", ref = "http://x/small", at = 10))
+                offered = runner.offerWork()
+            }
+        }
+        try {
+            start()
+            await("the new file") { "small" in others }
+            assertTrue(offered)
+        } finally {
+            runBlocking { settings.setStorageLimitGb(0) }
+        }
+    }
+
+    private val video = YouTubeVideo(
+        "vid00000001", "A", "C", 10, null,
+        listOf(
+            YouTubeStream(247, "https://y.test/v", StreamKind.VIDEO, Container.WEBM, "vp9", height = 720, contentLength = 7),
+            YouTubeStream(251, "https://y.test/a", StreamKind.AUDIO, Container.WEBM, "opus", contentLength = 3),
+        ),
+    )
+
+    /** Answers each piece with [code] (asked whether it is the video's); a 206 carries the 7 video bytes. */
+    private fun client(code: (Boolean) -> Int) = OkHttpClient.Builder().addInterceptor { chain ->
+        val status = code(chain.request().url.encodedPath == "/v")
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).message("")
+            .code(status).body(ByteArray(if (status == 206) 7 else 0).toResponseBody(null)).build()
+    }.build()
+
+    private fun hls(client: OkHttpClient) =
+        HlsDownloader(client, dao, chunkDao, tracker, conditions, rateLimiter, usage, source, gate)
+
+    @Test fun a429OnAPieceKeepsWhatWasDownloadedAndClosesTheGate() = runBlocking {
+        source.resolve = { video }
+        val client = client { isVideo -> if (isVideo) 206 else 429 }
         // The shadow reports a full disk unless told otherwise.
         org.robolectric.shadows.ShadowStatFs.registerStats(dir, 1000, 1000, 1000)
         val entity = row("1")
         dao.upsert(entity.copy(state = DownloadState.DOWNLOADING))
 
-        assertEquals(DownloadOutcome.YouTubeBlocked, hls.download(entity, entity.partFilePath!!, entity.finalFilePath!!))
+        val engine = hls(client)
+        assertEquals(DownloadOutcome.YouTubeBlocked, engine.download(entity, entity.partFilePath!!, entity.finalFilePath!!))
         assertEquals(listOf(7L), chunkDao.getForDownload("1").map { it.bytesWritten })
         assertEquals(7L, File(entity.partFilePath!!).length())
         assertEquals(2 * MIN, gate.waitMs())

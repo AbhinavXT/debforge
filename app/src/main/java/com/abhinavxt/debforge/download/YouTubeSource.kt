@@ -46,7 +46,7 @@ class YouTubeSource @Inject constructor(
     internal var resolve: suspend (String) -> YouTubeVideo = { resolver.resolve(it) }
 
     /** The row as it is after settling, and its tracks: video first (absent for audio only), then audio. */
-    class Resolved(val entity: DownloadEntity, val media: List<HlsPlaylist.Media>)
+    class Resolved(val entity: DownloadEntity, val media: List<HlsPlaylist.Media>, val generation: Int)
 
     companion object {
         const val PIECE = 4_000_000L
@@ -71,8 +71,10 @@ class YouTubeSource @Inject constructor(
     /** Throws when it can't be downloaded. A row queued without resolving gets its format here, from the same lookup. */
     suspend fun tracks(entity: DownloadEntity): Resolved {
         var ref = YouTubeLinks.parseSourceRef(entity.sourceRef) ?: throw IOException("Bad YouTube link")
+        var generation = 0
         val video = resolving.withLock {
             if (gate.waitMs() > 0) throw YouTubeException.Blocked()
+            generation = gate.generation
             try {
                 resolve("https://www.youtube.com/watch?v=${ref.videoId}")
             } catch (e: YouTubeException.Blocked) {
@@ -92,7 +94,7 @@ class YouTubeSource @Inject constructor(
         val total = media.sumOf { m -> m.segments.sumOf { it.length ?: 0L } }
         val written = chunkDao.getForDownload(row.id).sumOf { it.bytesWritten }
         spaceError(total, DownloadFiles.availableBytes(row.partFilePath!!), written)?.let { throw IOException(it) }
-        return Resolved(row, media)
+        return Resolved(row, media, generation)
     }
 
     /**

@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -83,13 +85,18 @@ class DownloadService : Service() {
         return START_STICKY
     }
 
-    /** Lets the CPU sleep through a wait for Wi-Fi, a charger or the network, which can take hours. */
+    /**
+     * Lets the CPU sleep through a wait for Wi-Fi, a charger or the network, which can take hours. Not while
+     * a file is finishing: joining video and audio goes on without the network.
+     */
     // No timeout: a queue has no known length, and every way out releases it.
     @SuppressLint("WakelockTimeout")
     private fun holdWakeLockUnlessWaiting() {
         wakeLockHolder?.cancel()
         wakeLockHolder = hostScope.launch {
-            conditions.blocked.collect { if (it?.waitInPlace == true) wakeLock.release() else wakeLock.acquire() }
+            combine(conditions.blocked, progressTracker.progress) { block, files ->
+                block?.waitInPlace != true || files.values.any { it.finishing }
+            }.distinctUntilChanged().collect { if (it) wakeLock.acquire() else wakeLock.release() }
         }
     }
 
