@@ -21,6 +21,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.ui.platform.LocalView
+import com.abhinavxt.debforge.download.conditions.Block
 import com.abhinavxt.debforge.ui.components.MiddleEllipsisText
 import com.abhinavxt.debforge.ui.components.ReleaseLabels
 import com.abhinavxt.debforge.ui.media.releaseLabelsFor
@@ -410,7 +411,9 @@ private fun ScheduleNotice(startHour: Int) {
 
 @Composable
 private fun QueuedRow(row: ActiveRow, vm: ActiveDownloadsViewModel, modifier: Modifier = Modifier) {
-    val reason = vm.blocked.collectAsStateWithLifecycle().value?.labelRes
+    val blocked = vm.blocked.collectAsStateWithLifecycle().value
+    val limited = vm.youTubeLimited.collectAsStateWithLifecycle().value
+    val reason = (blocked ?: Block.YOUTUBE_LIMIT.takeIf { limited && row.entity.sourceRef.startsWith("yt:") })?.labelRes
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
     val labels = remember(row.entity.filename) { row.entity.releaseLabelsFor() }

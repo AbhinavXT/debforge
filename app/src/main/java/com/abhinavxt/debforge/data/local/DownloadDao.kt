@@ -48,6 +48,10 @@ interface DownloadDao {
         now: Long = System.currentTimeMillis()
     )
 
+    /** A user's pause of a row that isn't running; a finished file stays finished. Returns rows changed. */
+    @Query("UPDATE downloads SET state = 'PAUSED', updatedAt = :now WHERE rdId = :rdId AND state != 'COMPLETED'")
+    suspend fun pauseUnlessCompleted(rdId: String, now: Long = System.currentTimeMillis()): Int
+
     @Query(
         "UPDATE downloads SET state = :state, errorMessage = :message, updatedAt = :now WHERE rdId = :rdId"
     )

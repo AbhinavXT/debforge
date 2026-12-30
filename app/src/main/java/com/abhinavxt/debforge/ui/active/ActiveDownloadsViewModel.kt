@@ -76,8 +76,12 @@ class ActiveDownloadsViewModel @Inject constructor(
     private val downloadDao: DownloadDao,
     progressTracker: DownloadProgressTracker,
     private val controller: DownloadController,
-    conditions: DownloadConditions
+    conditions: DownloadConditions,
+    youTubeGate: com.abhinavxt.debforge.download.YouTubeGate
 ) : ViewModel() {
+
+    /** True while queued YouTube rows wait because YouTube is refusing requests. */
+    val youTubeLimited: StateFlow<Boolean> = youTubeGate.closed
 
     /** Why queued rows are waiting (network, Wi-Fi, charger, schedule), or null. */
     val blocked: StateFlow<Block?> = conditions.shownBlock

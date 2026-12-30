@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -64,6 +65,7 @@ class DownloadQueueRunner @Inject constructor(
     private val subtitleFetcher: SubtitleFetcher,
     private val localMetadata: LocalMetadata,
     private val settings: com.abhinavxt.debforge.data.prefs.SettingsStore,
+    private val gate: YouTubeGate,
     @ApplicationContext private val context: Context
 ) {
     /**
@@ -76,7 +78,9 @@ class DownloadQueueRunner @Inject constructor(
     ) {
         QUEUE_EMPTY, DEFERRED, HOST_STOPPED(recheck = false),
         /** The next file would go over the storage limit; it stays QUEUED. */
-        STORAGE_FULL
+        STORAGE_FULL,
+        /** YouTube kept refusing; its rows stay QUEUED until the app is opened again. */
+        YOUTUBE_BLOCKED(recheck = false)
     }
 
     /** A host's handle on the running queue. */
@@ -129,6 +133,10 @@ class DownloadQueueRunner @Inject constructor(
     private val _active = MutableStateFlow<List<ActiveFile>>(emptyList())
     val active: StateFlow<List<ActiveFile>> = _active.asStateFlow()
 
+    private val _waitingOnYouTube = MutableStateFlow(false)
+    /** True while the queue has nothing to do but wait for [YouTubeGate]. */
+    val waitingOnYouTube: StateFlow<Boolean> = _waitingOnYouTube.asStateFlow()
+
     /**
      * Starts the queue loop for a host. Returns null if a live session is
      * already running (the host should then stand down). If the previous
@@ -139,6 +147,7 @@ class DownloadQueueRunner @Inject constructor(
         if (prev != null && !prev.stopRequested) return null
         val s = Session(onIdle)
         session = s
+        gate.allowProbe()
         DownloadNotifications.cancelStoppedBySystem(context)
         kicked = false
         s.loop = scope.launch {
@@ -177,6 +186,7 @@ class DownloadQueueRunner @Inject constructor(
             if (session !== s || s.stopRequested) return
             s.stopRequested = true
         }
+        s.wake.trySend(Unit) // a wait for YouTube has no file whose end would wake it
         synchronized(switchLock) {
             running.values.forEach {
                 // A user's PAUSE / CANCEL that just landed must survive: YIELD
@@ -191,8 +201,7 @@ class DownloadQueueRunner @Inject constructor(
         if (interruptIfActive(id, Interrupt.PAUSE)) return
         scope.launch {
             // It may have finished since the tap (Pause all works from a list taken earlier).
-            if (downloadDao.getById(id)?.state == DownloadState.COMPLETED) return@launch
-            downloadDao.updateState(id, DownloadState.PAUSED)
+            if (downloadDao.pauseUnlessCompleted(id) == 0) return@launch
             clearStoppedNoticeIfIdle()
             wake() // the head of the queue may have changed
             // The loop may have picked this file up while the write was in
@@ -230,7 +239,8 @@ class DownloadQueueRunner @Inject constructor(
         if (!downloadDao.hasPendingWork()) DownloadNotifications.cancelStoppedBySystem(context)
     }
 
-    private fun wake() {
+    /** Makes the loop look at the queue again, after an edit made around the runner. */
+    internal fun wake() {
         synchronized(lock) { session?.wake?.trySend(Unit) }
     }
 
@@ -265,10 +275,14 @@ class DownloadQueueRunner @Inject constructor(
                     cause = StopCause.DEFERRED
                     break
                 }
-                val next = downloadDao.nextInState(DownloadState.QUEUED)
+                val head = downloadDao.nextInState(DownloadState.QUEUED)
+                // YouTube is refusing requests: its rows wait, anything else goes ahead.
+                val hold = if (head != null && isYouTube(head)) gate.waitMs() else 0L
+                val next = if (hold > 0) downloadDao.nextQueuedNotYouTube() else head
                 if (next == null) {
-                    if (busy.isNotEmpty()) {
-                        s.wake.receive()
+                    if (busy.isNotEmpty() || (hold > 0 && !gate.exhausted)) {
+                        _waitingOnYouTube.value = hold > 0 && busy.isEmpty()
+                        s.doze(hold)
                         continue
                     }
                     onStep(Step.DRAINED, "")
@@ -281,24 +295,29 @@ class DownloadQueueRunner @Inject constructor(
                             true
                         }
                     }
-                    if (exit) break else continue
+                    if (!exit) continue
+                    if (head != null) cause = StopCause.YOUTUBE_BLOCKED
+                    break
                 }
                 // A requeued row whose old run is still cleaning up must not start twice.
                 if (busy.any { it.id == next.id } || !canJoin(next, busy, maxFiles)) {
-                    s.wake.receive()
+                    s.doze(hold)
                     continue
                 }
                 // Storage limit: a file that has not started waits (row stays
                 // QUEUED, nothing is deleted). Only gates starts, so a running
                 // file is never interrupted.
                 if (conditions.freshStorageBlocks(next)) {
-                    if (busy.isNotEmpty()) {
-                        s.wake.receive() // space may be freed
+                    // Space may be freed. Held YouTube rows are still waiting too: ending with
+                    // STORAGE_FULL would restart the queue at once and ask YouTube again.
+                    if (busy.isNotEmpty() || (hold > 0 && !gate.exhausted)) {
+                        s.doze(hold)
                         continue
                     }
-                    cause = StopCause.STORAGE_FULL
+                    cause = if (hold > 0) StopCause.YOUTUBE_BLOCKED else StopCause.STORAGE_FULL
                     break
                 }
+                _waitingOnYouTube.value = false
                 files.removeAll { it.isCompleted }
                 startFile(s, next)?.let(files::add)
             }
@@ -308,9 +327,16 @@ class DownloadQueueRunner @Inject constructor(
                 files.joinAll()
                 synchronized(lock) { if (session === s) session = null }
                 if (s.stopRequested) cause = StopCause.HOST_STOPPED
+                _waitingOnYouTube.value = false
+                if (cause == StopCause.YOUTUBE_BLOCKED) DownloadNotifications.notifyYouTubeGaveUp(context)
                 s.onIdle(cause)
             }
         }
+    }
+
+    /** Until something changes, or for [hold] ms when the gate reopening is a change too. */
+    private suspend fun Session.doze(hold: Long) {
+        if (hold > 0) withTimeoutOrNull(hold) { wake.receive() } else wake.receive()
     }
 
     /** Claims [entity] and runs it; null if it was not started after all. */
@@ -434,6 +460,8 @@ class DownloadQueueRunner @Inject constructor(
                 downloadDao.updateState(id, DownloadState.QUEUED)
             }
             outcome is DownloadOutcome.Failure -> downloadDao.setFailed(id, outcome.message)
+            // Back in line with its pieces; the gate decides when it runs again.
+            outcome is DownloadOutcome.YouTubeBlocked -> downloadDao.updateState(id, DownloadState.QUEUED)
             // Not an error: back in line, resumes in the next window.
             outcome is DownloadOutcome.Deferred -> {
                 downloadDao.updateState(id, DownloadState.QUEUED)
@@ -466,6 +494,7 @@ private const val MAX_FILES = 3
 
 /** May [next] start beside [running]? Only YouTube files share the queue; anything else runs alone. */
 internal fun canJoin(next: DownloadEntity, running: Collection<DownloadEntity>, max: Int): Boolean {
-    fun youTube(e: DownloadEntity) = e.sourceRef.startsWith("yt:")
-    return running.isEmpty() || (running.size < max && youTube(next) && running.all(::youTube))
+    return running.isEmpty() || (running.size < max && isYouTube(next) && running.all(::isYouTube))
 }
+
+private fun isYouTube(e: DownloadEntity) = e.sourceRef.startsWith("yt:")

@@ -119,6 +119,7 @@ class DownloadController @Inject constructor(
      */
     suspend fun pauseAll(): Int {
         val queued = downloadDao.pauseQueued()
+        runner.wake() // it may be waiting for YouTube with nothing running to interrupt
         val running = downloadDao.downloadingIds()
         running.forEach { runner.pause(it) }
         if (running.isEmpty() && !downloadDao.hasPendingWork()) DownloadNotifications.cancelStoppedBySystem(context)

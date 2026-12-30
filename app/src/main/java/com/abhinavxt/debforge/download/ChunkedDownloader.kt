@@ -53,6 +53,9 @@ sealed interface DownloadOutcome {
      * caller puts the file back in the queue with its progress intact.
      */
     data class Deferred(val reason: String) : DownloadOutcome
+
+    /** Not failed either: YouTube is refusing requests. Back in the queue until [YouTubeGate] opens. */
+    data object YouTubeBlocked : DownloadOutcome
 }
 
 /** The downloaded video has no audio the .m4a can take: [res] is the string resource to show. */
@@ -158,7 +161,7 @@ class ChunkedDownloader @Inject constructor(
             }
 
             when (outcome) {
-                DownloadOutcome.Success, is DownloadOutcome.Deferred -> return outcome
+                DownloadOutcome.Success, DownloadOutcome.YouTubeBlocked, is DownloadOutcome.Deferred -> return outcome
                 is DownloadOutcome.Failure -> {
                     client.connectionPool.evictAll()
                     // If the failure happened because a condition stopped holding

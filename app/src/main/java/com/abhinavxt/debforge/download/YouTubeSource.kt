@@ -4,6 +4,7 @@ import android.os.Build
 import com.abhinavxt.debforge.data.local.ChunkDao
 import com.abhinavxt.debforge.data.local.DownloadDao
 import com.abhinavxt.debforge.data.local.DownloadEntity
+import com.abhinavxt.debforge.data.youtube.YouTubeException
 import com.abhinavxt.debforge.data.youtube.YouTubeResolver
 import com.abhinavxt.debforge.domain.HlsPlaylist
 import com.abhinavxt.debforge.domain.YouTubeFormats
@@ -13,6 +14,7 @@ import com.abhinavxt.debforge.domain.pickDefaultChoice
 import com.abhinavxt.debforge.ui.browse.formatSize
 import com.abhinavxt.debforge.ui.youtube.settledName
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import javax.inject.Inject
@@ -34,8 +36,14 @@ class YouTubeSource @Inject constructor(
     private val resolver: YouTubeResolver,
     private val chunkDao: ChunkDao,
     private val dao: DownloadDao,
-    private val paths: DownloadPaths
+    private val paths: DownloadPaths,
+    private val gate: YouTubeGate
 ) {
+    /** One lookup at a time, so a block costs one request rather than one per file. */
+    private val resolving = Mutex()
+
+    /** The lookup, replaceable in tests. */
+    internal var resolve: suspend (String) -> YouTubeVideo = { resolver.resolve(it) }
 
     /** The row as it is after settling, and its tracks: video first (absent for audio only), then audio. */
     class Resolved(val entity: DownloadEntity, val media: List<HlsPlaylist.Media>)
@@ -63,7 +71,15 @@ class YouTubeSource @Inject constructor(
     /** Throws when it can't be downloaded. A row queued without resolving gets its format here, from the same lookup. */
     suspend fun tracks(entity: DownloadEntity): Resolved {
         var ref = YouTubeLinks.parseSourceRef(entity.sourceRef) ?: throw IOException("Bad YouTube link")
-        val video = resolver.resolve("https://www.youtube.com/watch?v=${ref.videoId}")
+        val video = resolving.withLock {
+            if (gate.waitMs() > 0) throw YouTubeException.Blocked()
+            try {
+                resolve("https://www.youtube.com/watch?v=${ref.videoId}")
+            } catch (e: YouTubeException.Blocked) {
+                gate.onBlocked()
+                throw e
+            }
+        }
         val row = settle(entity, video)
         ref = YouTubeLinks.parseSourceRef(row.sourceRef) ?: throw IOException("Bad YouTube link")
         val media = listOfNotNull(ref.videoItag, ref.audioItag).map { itag ->

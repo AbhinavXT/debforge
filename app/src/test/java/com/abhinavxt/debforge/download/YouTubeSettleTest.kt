@@ -46,7 +46,7 @@ class YouTubeSettleTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         DownloadFiles.init(context)
         db = Room.inMemoryDatabaseBuilder(context, DebForgeDatabase::class.java).allowMainThreadQueries().build()
-        source = YouTubeSource(YouTubeResolver(OkHttpClient()), db.chunkDao(), dao, DownloadPaths(dao))
+        source = YouTubeSource(YouTubeResolver(OkHttpClient()), db.chunkDao(), dao, DownloadPaths(dao), YouTubeGate())
         dir = File(context.filesDir, "dl").apply { mkdirs() }
     }
 

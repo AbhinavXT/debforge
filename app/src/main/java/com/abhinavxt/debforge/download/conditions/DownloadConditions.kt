@@ -43,7 +43,9 @@ enum class Block(val message: String, @StringRes val labelRes: Int, val waitInPl
     NEEDS_CHARGER("Waiting for charger", R.string.wait_charger, true),
     OUTSIDE_SCHEDULE("Waiting for scheduled hours", R.string.wait_schedule, false),
     /** Only ever shown ([DownloadConditions.shownBlock]); never returned by [DownloadConditions.evaluate]. */
-    STORAGE_LIMIT("Storage limit reached", R.string.wait_storage, false)
+    STORAGE_LIMIT("Storage limit reached", R.string.wait_storage, false),
+    /** Only ever shown, on queued YouTube rows, while [com.abhinavxt.debforge.download.YouTubeGate] is closed. */
+    YOUTUBE_LIMIT("YouTube is limiting requests", R.string.notif_youtube_blocked, false)
 }
 
 /** Plugged-in state, tracked via sticky battery broadcasts. */

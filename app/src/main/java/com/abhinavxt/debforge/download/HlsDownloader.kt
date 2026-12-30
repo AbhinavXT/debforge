@@ -61,7 +61,8 @@ class HlsDownloader @Inject constructor(
     private val conditions: DownloadConditions,
     private val rateLimiter: RateLimiter,
     private val usage: UsageRecorder,
-    private val youtubeSource: YouTubeSource
+    private val youtubeSource: YouTubeSource,
+    private val gate: YouTubeGate
 ) {
     private companion object {
         const val PARALLEL = 4
@@ -88,6 +89,8 @@ class HlsDownloader @Inject constructor(
             )
         } catch (ce: CancellationException) {
             throw ce
+        } catch (e: YouTubeException.Blocked) {
+            return@withContext DownloadOutcome.YouTubeBlocked
         } catch (e: IOException) {
             return@withContext DownloadOutcome.Failure(e.message ?: "Couldn't load the stream", e is PermanentDownloadException)
         } catch (e: YouTubeException) {
@@ -151,6 +154,7 @@ class HlsDownloader @Inject constructor(
                                 .also { written += bytes.size }
                         }
                         chunkDao.insertAll(rows)
+                        if (yt) gate.onSuccess()
                         val batchBytes = bodies.sumOf { it.size }
                         downloaded += batchBytes
                         usage.add(entity.provider, batchBytes)
@@ -166,6 +170,10 @@ class HlsDownloader @Inject constructor(
             }
         } catch (ce: CancellationException) {
             throw ce
+        } catch (e: YouTubeException.Blocked) {
+            coroutineContext.ensureActive()
+            gate.onBlocked()
+            return@withContext DownloadOutcome.YouTubeBlocked
         } catch (e: Exception) {
             coroutineContext.ensureActive()
             return@withContext DownloadOutcome.Failure(e.message ?: "Download interrupted")
@@ -352,6 +360,7 @@ class HlsDownloader @Inject constructor(
         val call = client.newCall(req.build())
         return cancellableCall(call) {
             call.execute().use { resp ->
+                if (resp.code == 429 && YouTubeLinks.isSourceRef(entity.sourceRef)) throw YouTubeException.Blocked()
                 val expected = if (offset != null && length != null) 206 else 200
                 if (resp.code != expected) throw IOException("Server returned HTTP ${resp.code}")
                 val bytes = resp.body?.bytes() ?: throw IOException("Empty response body")

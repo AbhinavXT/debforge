@@ -75,7 +75,7 @@ object DownloadNotifications {
      * Ongoing progress notification. Filename as title; body is percent +
      * speed, "Waiting for network", or "Preparing" before the first file.
      */
-    fun ongoing(context: Context, progress: DownloadProgress?, filename: String?, ask: CancelAsk? = null): Notification {
+    fun ongoing(context: Context, progress: DownloadProgress?, filename: String?, ask: CancelAsk? = null, cancellable: Boolean = true): Notification {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_download)
             .setOngoing(true)
@@ -86,7 +86,8 @@ object DownloadNotifications {
         if (ask == null) {
             builder
                 .addAction(0, context.getString(R.string.notif_act_pause), pauseIntent ?: actionIntent(context, DownloadActionReceiver.ACTION_PAUSE, 10).also { pauseIntent = it })
-                .addAction(0, context.getString(R.string.notif_act_cancel), cancelAskIntent ?: actionIntent(context, DownloadActionReceiver.ACTION_CANCEL_ASK, 11).also { cancelAskIntent = it })
+            // Cancel asks about running files; with none it would do nothing.
+            if (cancellable) builder.addAction(0, context.getString(R.string.notif_act_cancel), cancelAskIntent ?: actionIntent(context, DownloadActionReceiver.ACTION_CANCEL_ASK, 11).also { cancelAskIntent = it })
         } else {
             // Yes carries only the ids captured when Cancel was tapped.
             builder
@@ -221,6 +222,20 @@ object DownloadNotifications {
 
     fun cancelStoppedBySystem(context: Context) {
         runCatching { context.getSystemService(NotificationManager::class.java).cancel(STOPPED_ID) }
+    }
+
+    /** The queue gave up waiting for YouTube. Same id as "stopped by the system": opening the app restarts both. */
+    fun notifyYouTubeGaveUp(context: Context) {
+        ensureChannel(context)
+        val n = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification_download)
+            .setContentTitle(context.getString(R.string.notif_youtube_blocked))
+            .setContentText(context.getString(R.string.notif_stopped_body))
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context))
+            .build()
+        runCatching { context.getSystemService(NotificationManager::class.java).notify(STOPPED_ID, n) }
     }
 
     /** The storage limit is holding the queue. One notification, updated in place. */
@@ -465,8 +480,17 @@ object DownloadNotifications {
         // The question lapses by itself after a while.
         launch { cancelAsk.collectLatest { if (it != null) { delay(CANCEL_ASK_TIMEOUT_MS); cancelAsk.compareAndSet(it, null) } } }
         try {
-            combine(runner.active, tracker.progress, cancelAsk) { active, map, ask -> Triple(active, map, ask) }
-                .collect { (active, map, askRaw) ->
+            combine(runner.active, tracker.progress, cancelAsk, runner.waitingOnYouTube) { active, map, ask, waiting ->
+                if (active.isEmpty() && waiting) null else Triple(active, map, ask)
+            }
+                .collect { shown ->
+                    if (shown == null) {
+                        lastIds = emptySet() // the next file posts at once
+                        val wait = DownloadProgress("", 0, 0, 0, DownloadState.DOWNLOADING, R.string.notif_youtube_blocked)
+                        runCatching { nm.notify(ONGOING_ID, ongoing(context, wait, null, cancellable = false)) }
+                        return@collect
+                    }
+                    val (active, map, askRaw) = shown
                     // The question is about specific downloads: once they are gone it must not apply to the next one.
                     val ids = active.mapTo(mutableSetOf()) { it.id }
                     val held = effectiveAsk(askRaw, ids)
