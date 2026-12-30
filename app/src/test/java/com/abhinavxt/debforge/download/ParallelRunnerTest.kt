@@ -61,8 +61,18 @@ class ParallelRulesTest {
         assertEquals(one, n.combined(listOf(one)))
         val all = n.combined(listOf(progress(10, 100), progress(30, 100), progress(5, 0)))!!
         assertEquals(40L, all.bytesDownloaded)
-        assertEquals(200L, all.totalBytes)
+        // One size is unknown, so the total is too.
+        assertEquals(0L, all.totalBytes)
         assertEquals(30L, all.bytesPerSecond)
+        assertEquals(200L, n.combined(listOf(progress(10, 100), progress(30, 100)))!!.totalBytes)
+    }
+
+    @Test fun combinedHasNoTotalWhileAFileIsUnaccountedFor() {
+        val n = DownloadNotifications
+        val done = progress(100, 100)
+        assertEquals(0L, n.combined(listOf(done), missing = true)!!.totalBytes)
+        assertEquals(0L, n.combined(listOf(done, done), missing = true)!!.totalBytes)
+        assertEquals(100L, n.combined(listOf(done))!!.totalBytes)
     }
 
     @Test fun combinedSaysFinishingOrWaitingOnlyWhenAllDo() {
@@ -81,6 +91,13 @@ class ParallelRulesTest {
 @Config(application = HiltTestApplication::class, sdk = [34])
 class ParallelRunnerTest {
     @get:Rule val hilt = HiltAndroidRule(this)
+
+    @Test fun anUnknownTotalShowsNoPercent() {
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val n = DownloadNotifications.ongoing(app, DownloadProgress("a", 100, 0, 2048, DownloadState.DOWNLOADING), "2 downloading")
+        assertEquals("2 KB/s", n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString())
+        assertTrue(n.extras.getBoolean(android.app.Notification.EXTRA_PROGRESS_INDETERMINATE))
+    }
     @Inject lateinit var runner: DownloadQueueRunner
     @Inject lateinit var dao: DownloadDao
     @Inject lateinit var settings: SettingsStore

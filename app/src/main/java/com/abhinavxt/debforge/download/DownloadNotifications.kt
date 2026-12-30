@@ -112,6 +112,10 @@ object DownloadNotifications {
                     context.getString(R.string.notif_waiting_resume, context.getString(progress.waitingReasonRes))
                 )
                 .setProgress(0, 0, true)
+            // Some file's size isn't known yet: no percent can be right.
+            progress.totalBytes <= 0 -> builder
+                .setContentText(formatSpeed(progress.bytesPerSecond))
+                .setProgress(0, 0, true)
             else -> {
                 val pct = (progress.fraction * 100).toInt()
                 percent = pct
@@ -498,7 +502,8 @@ object DownloadNotifications {
                     // A file's name can change on its first run: ask with the current one.
                     val ask = held?.let { a -> a.copy(names = a.ids.mapIndexed { i, id -> active.firstOrNull { it.id == id }?.filename ?: a.names.getOrElse(i) { id } }) }
                     if (active.isEmpty()) return@collect
-                    val p = combined(active.mapNotNull { map[it.id] })
+                    val files = active.mapNotNull { map[it.id] }
+                    val p = combined(files, missing = files.size < active.size)
                     val askChanged = ask != lastAsk
                     if (askChanged || p == null || p.state == DownloadState.DOWNLOADING) {
                         val now = android.os.SystemClock.elapsedRealtime()
@@ -522,15 +527,17 @@ object DownloadNotifications {
         else context.resources.getQuantityString(R.plurals.widget_n_downloading, active.size, active.size)
 
     /** Several files' progress as one; "Finishing" or a waiting reason only when all of them say so. */
-    internal fun combined(files: List<DownloadProgress>): DownloadProgress? {
-        if (files.size <= 1) return files.firstOrNull()
+    internal fun combined(files: List<DownloadProgress>, missing: Boolean = false): DownloadProgress? {
+        // The total is unknown (0) while any active file's is, including one with no progress yet ([missing]).
+        val unknown = missing || files.any { it.totalBytes <= 0 }
+        if (files.size <= 1) return files.firstOrNull()?.let { if (unknown) it.copy(totalBytes = 0) else it }
         val live = files.filter { it.state == DownloadState.DOWNLOADING }
         if (live.isEmpty()) return files.first()
         val sized = files.filter { it.totalBytes > 0 }
         return DownloadProgress(
             id = files.first().id,
             bytesDownloaded = sized.sumOf { it.bytesDownloaded },
-            totalBytes = sized.sumOf { it.totalBytes },
+            totalBytes = if (unknown) 0 else sized.sumOf { it.totalBytes },
             bytesPerSecond = live.sumOf { it.bytesPerSecond },
             state = DownloadState.DOWNLOADING,
             waitingReasonRes = files.first().waitingReasonRes.takeIf { files.all { it.waitingForNetwork } },
