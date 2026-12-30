@@ -58,6 +58,7 @@ class YouTubeViewModelPlayTest {
     @Inject lateinit var subscriptions: SubscriptionRepository
     @Inject lateinit var dao: DownloadDao
     @Inject lateinit var videoPlaylist: VideoPlaylist
+    @Inject lateinit var handoff: com.abhinavxt.debforge.player.VideoHandoff
 
     private val app = ApplicationProvider.getApplicationContext<android.app.Application>()
     private val collectors = CoroutineScope(Dispatchers.Unconfined)
@@ -93,7 +94,7 @@ class YouTubeViewModelPlayTest {
     private fun viewModelOnAPlaylist(): YouTubeViewModel {
         val vm = YouTubeViewModel(
             app, resolver, controller, enqueuer, settings, history, SavedStateHandle(), OkHttpClient(), audio, lists,
-            subscriptions, dao, videoPlaylist,
+            subscriptions, dao, videoPlaylist, handoff,
         )
         models.put("vm", vm)
         collectors.launch { vm.playRequests.collect { played += it } }
@@ -124,5 +125,53 @@ class YouTubeViewModelPlayTest {
         vm.submit("https://example.com/not-youtube") // no lookup of its own
         settle()
         assertEquals(emptyList<StreamPlay>(), played)
+    }
+
+    private fun viewModelOnResults(quality: DefaultQuality): Pair<YouTubeViewModel, YouTubeSearchResult> {
+        val vm = viewModelOnAPlaylist()
+        runBlocking { settings.setYouTubeQuality(quality) }
+        @Suppress("UNCHECKED_CAST")
+        val ui = YouTubeViewModel::class.java.getDeclaredField("_ui").apply { isAccessible = true }.get(vm) as MutableStateFlow<YouTubeUi>
+        ui.value = YouTubeUi.Empty
+        return vm to YouTubeSearchResult(url, "T", "C", 10, null)
+    }
+
+    // A tapped downloaded video opens from the file: nothing is looked up, so it works offline.
+    @Test fun aTappedDownloadedResultPlaysTheFile() {
+        val (vm, result) = viewModelOnResults(DefaultQuality.P720)
+        vm.pick(result)
+        settle { played.isNotEmpty() }
+        assertEquals("d1", played.single().request.item?.id)
+        assertEquals(false, played.single().external)
+    }
+
+    @Test fun askEveryTimeDoesNotAskForADownloadedVideoAndTheExternalPlayerSettingHolds() {
+        runBlocking { settings.setInternalPlayer(false) }
+        val (vm, result) = viewModelOnResults(DefaultQuality.ASK)
+        vm.pick(result)
+        settle { played.isNotEmpty() }
+        assertEquals(true, played.single().external)
+        assertEquals(null, vm.ask.value)
+        runBlocking { settings.setInternalPlayer(true) }
+    }
+
+    private fun localVideo() = runBlocking { handoff.localVideoRequest(videoId)?.item?.id }
+
+    private fun row(id: String, videoItag: Int?, path: String) = DownloadEntity(
+        id = id, provider = ProviderId.DIRECT, filename = File(path).name, sourceRef = YouTubeLinks.sourceRef(videoId, videoItag, 140),
+        downloadUrl = "", host = "", filesize = 16, chunksAllowed = 1, state = DownloadState.COMPLETED,
+        finalFilePath = path, updatedAt = 1,
+    )
+
+    @Test fun onlyADownloadWithVideoWhoseFileIsThereReplacesTheStream() {
+        assertEquals("d1", localVideo())
+        val file = File(runBlocking { dao.getById("d1") }!!.finalFilePath!!)
+        file.delete()
+        assertEquals(null, localVideo()) // file deleted
+        runBlocking { dao.delete("d1") }
+        assertEquals(null, localVideo()) // not downloaded
+        file.writeBytes(ByteArray(16))
+        runBlocking { dao.upsert(row("a1", null, file.path)) }
+        assertEquals(null, localVideo()) // audio-only download
     }
 }

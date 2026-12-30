@@ -90,6 +90,10 @@ data class MediaUiState(
     /** Videos segment: null = all, [BROWSE_FOLDERS], or a video playlist id. */
     val videoList: String? = null,
     val videoLists: List<Playlist> = emptyList(),
+    /** The open video folder holds one playlist: a tap plays on through [shown], in that order. */
+    val playlistFolder: Boolean = false,
+    /** [playlistFolder] and no sort picked since it was opened: [shown] is in playlist order, not in [sort]. */
+    val inPlaylistOrder: Boolean = false,
     /** Like [audioTotal], for videos. */
     val videoTotal: Int = 0
 ) {
@@ -192,6 +196,19 @@ internal fun browseView(rows: List<DownloadEntity>, pick: String?, openKey: Stri
     return BrowseView(groupsOf(rows, mode, root, query), null, emptyList())
 }
 
+/**
+ * Whether a folder's [rows] are one playlist's videos: the numbered ones share one album. A video without a number
+ * may carry that album or none; anything else makes it a mixed folder.
+ */
+internal fun isPlaylistFolder(rows: List<DownloadEntity>): Boolean {
+    val album = rows.firstOrNull { it.trackNo != null }?.album?.takeIf { it.isNotBlank() } ?: return false
+    return rows.all { it.album == album || (it.trackNo == null && it.album.isNullOrBlank()) }
+}
+
+/** A playlist folder's [tracks]: in playlist order (unnumbered last) unless the user picked a sort in it. */
+internal fun playlistFolderOrder(tracks: List<DownloadEntity>, userSorted: Boolean): List<DownloadEntity> =
+    if (userSorted) tracks else tracks.sortedBy { it.trackNo ?: Int.MAX_VALUE }
+
 /** Name shown for a download: its title (YouTube) or the cleaned release name. */
 fun DownloadEntity.displayTitle(): String =
     title?.takeIf { it.isNotBlank() }?.let { decodeEntities(it) } ?: releaseLabels(filename).title
@@ -223,7 +240,9 @@ class MediaViewModel @Inject constructor(
     /** [openGroup] belongs to [kind]'s segment (switching closes it). Audio and video sorts are in Settings; [fileSort] is not kept. */
     private data class Ui(
         val queries: Map<FileKind, String> = emptyMap(), val fileSort: SortOrder = SortOrder.DATE_DESC, val kind: FileKind = FileKind.Video,
-        val selected: Set<String> = emptySet(), val audioList: String? = null, val videoList: String? = null, val openGroup: String? = null
+        val selected: Set<String> = emptySet(), val audioList: String? = null, val videoList: String? = null, val openGroup: String? = null,
+        /** A sort was picked inside the open group: it beats playlist order until the group is left. */
+        val folderSorted: Boolean = false
     ) {
         val query get() = queries[kind].orEmpty()
         fun pick(k: FileKind) = when (k) {
@@ -328,10 +347,13 @@ class MediaViewModel @Inject constructor(
         if (browse != null && u.openGroup != null && browse.open == null) {
             ui.update { if (it.openGroup == u.openGroup) it.copy(openGroup = null) else it }
         }
+        // The root holds loose files too, so it is never taken for a playlist.
+        val playlistFolder = u.kind == FileKind.Video &&
+            browse?.open?.let { it.marker == null && isPlaylistFolder(it.tracks) } == true
         val view = shown.toMutableMap().also { m ->
             for (kind in listOf(FileKind.Audio, FileKind.Video)) {
                 val inBrowse = browses[kind]
-                if (inBrowse != null) m[kind] = inBrowse.tracks
+                if (inBrowse != null) m[kind] = if (kind == FileKind.Video && playlistFolder) playlistFolderOrder(inBrowse.tracks, u.folderSorted) else inBrowse.tracks
                 else if (u.pick(kind) != null) m[kind] = audioListView(m[kind].orEmpty(), lists, u.pick(kind), plays, listKindOf(kind))
             }
         }
@@ -351,7 +373,7 @@ class MediaViewModel @Inject constructor(
         MediaUiState(
             view, rows.size, u.query, sorts.getValue(u.kind), u.kind, selected, active, u.audioList, lists.copy(playlists = audioOnly),
             shown[FileKind.Audio].orEmpty().size, true, playlistRows, toDownload, browse?.groups, browse?.open, smart,
-            u.videoList, videoLists, shown[FileKind.Video].orEmpty().size
+            u.videoList, videoLists, playlistFolder, playlistFolder && !u.folderSorted, shown[FileKind.Video].orEmpty().size
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MediaUiState(loaded = false))
 
@@ -370,6 +392,7 @@ class MediaViewModel @Inject constructor(
     fun setQuery(q: String) = ui.update { it.copy(queries = it.queries + (it.kind to q)) }
     /** Sorts the current segment; remembered for Audio and Videos. */
     fun setSort(s: SortOrder) {
+        if (ui.value.openGroup != null) ui.update { it.copy(folderSorted = true) }
         when (ui.value.kind) {
             FileKind.Audio -> viewModelScope.launch { settings.setMediaSortAudio(s) }
             FileKind.Video -> viewModelScope.launch { settings.setMediaSortVideo(s) }
@@ -377,14 +400,14 @@ class MediaViewModel @Inject constructor(
         }
     }
     /** Selection belongs to one segment, so switching drops it. */
-    fun setKind(k: FileKind) = ui.update { it.copy(kind = k, selected = emptySet(), openGroup = null) }
+    fun setKind(k: FileKind) = ui.update { it.copy(kind = k, selected = emptySet(), openGroup = null, folderSorted = false) }
 
     /** Changing the chip closes any open group. */
-    fun selectAudioList(pick: String?) = ui.update { it.copy(audioList = pick, selected = emptySet(), openGroup = null) }
+    fun selectAudioList(pick: String?) = ui.update { it.copy(audioList = pick, selected = emptySet(), openGroup = null, folderSorted = false) }
     /** Videos: null, [BROWSE_FOLDERS] or a video playlist id. */
-    fun selectVideoList(pick: String?) = ui.update { it.copy(videoList = pick, selected = emptySet(), openGroup = null) }
-    fun openGroup(key: String) = ui.update { it.copy(openGroup = key, selected = emptySet()) }
-    fun closeGroup() = ui.update { it.copy(openGroup = null, selected = emptySet()) }
+    fun selectVideoList(pick: String?) = ui.update { it.copy(videoList = pick, selected = emptySet(), openGroup = null, folderSorted = false) }
+    fun openGroup(key: String) = ui.update { it.copy(openGroup = key, selected = emptySet(), folderSorted = false) }
+    fun closeGroup() = ui.update { it.copy(openGroup = null, selected = emptySet(), folderSorted = false) }
     fun toggleFavourite(id: String) { viewModelScope.launch { audioLists.toggleFavourite(id) } }
     /** A new playlist of [kind] (the current segment's by default), holding [addIds]. */
     fun createPlaylist(name: String, addIds: Collection<String> = emptyList(), kind: ListKind = listKindOf(ui.value.kind)) {
@@ -584,8 +607,13 @@ class MediaViewModel @Inject constructor(
     fun clearSelection() = ui.update { it.copy(selected = emptySet()) }
 
     fun play(entity: DownloadEntity) {
+        val folder = state.value.takeIf { it.playlistFolder }?.current.orEmpty()
+        val at = folder.indexOfFirst { it.id == entity.id }
         viewModelScope.launch {
-            val request = localPlayback.requestFor(entity)
+            // In a playlist folder Next / Previous follow the list on screen, not the names' episode numbers.
+            val exists = at >= 0 && withContext(Dispatchers.IO) { entity.finalFilePath?.let { com.abhinavxt.debforge.download.LocalFiles.exists(it) } == true }
+            val request = if (exists) videoPlaylist.start(folder.map { QueueSource.Local(it.id, it.displayTitle()) }, at, false)?.request
+            else localPlayback.requestFor(entity)
             if (request != null) _playRequests.send(request) else _messages.send(MediaMessage.FILE_MISSING)
         }
     }

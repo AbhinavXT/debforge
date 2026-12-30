@@ -484,7 +484,7 @@ internal fun MediaContent(
                     clearDescription = stringResource(R.string.media_search_clear),
                     modifier = Modifier.weight(1f)
                 )
-                SortMenu(state.sort, onSort, onRefresh, onDeleteWatched = if (state.kind == FileKind.Video) ({
+                SortMenu(state.sort.takeUnless { state.inPlaylistOrder }, onSort, onRefresh, onDeleteWatched = if (state.kind == FileKind.Video) ({
                     val inUse = openVideoId()
                     val watched = watchedVideos(state.current, watch, inUse)
                     val kept = inUse != null && watchedVideos(state.current, watch).size > watched.size
@@ -904,7 +904,7 @@ private fun PullableMessage(refreshing: Boolean, onRefresh: () -> Unit, content:
 private data class WatchedConfirm(val videos: List<DownloadEntity>, val keptInUse: Boolean, val query: String)
 
 @Composable
-private fun SortMenu(sort: SortOrder, onSort: (SortOrder) -> Unit, onRefresh: () -> Unit, onDeleteWatched: (() -> Unit)? = null) {
+private fun SortMenu(sort: SortOrder?, onSort: (SortOrder) -> Unit, onRefresh: () -> Unit, onDeleteWatched: (() -> Unit)? = null) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.Sort, stringResource(R.string.media_sort)) }

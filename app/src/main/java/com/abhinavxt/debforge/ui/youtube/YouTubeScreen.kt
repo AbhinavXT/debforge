@@ -2,6 +2,7 @@
 
 package com.abhinavxt.debforge.ui.youtube
 
+import com.abhinavxt.debforge.ui.browse.playExternally
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.CircularProgressIndicator
@@ -314,8 +315,15 @@ fun YouTubeScreen(
     val viewDownloads = stringResource(R.string.yt_view_downloads)
 
     val videoLauncher = com.abhinavxt.debforge.player.rememberVideoLauncher()
+    val msgNoPlayer = stringResource(R.string.msg_no_player)
     LaunchedEffect(Unit) {
-        viewModel.playRequests.collect { videoLauncher.open(context, it.request, video = it.video) }
+        viewModel.playRequests.collect {
+            if (!it.external) videoLauncher.open(context, it.request, video = it.video)
+            else if (!context.playExternally(it.request)) {
+                snackbar.currentSnackbarData?.dismiss()
+                launch { snackbar.showSnackbar(msgNoPlayer) }
+            }
+        }
     }
     val streamingUrl by viewModel.streamingUrl.collectAsStateWithLifecycle()
     // A tapped result still resolving: Back (registered after the one above, so it wins) and leaving the tab drop it.
