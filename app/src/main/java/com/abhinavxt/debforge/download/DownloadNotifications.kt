@@ -469,8 +469,10 @@ object DownloadNotifications {
                 .collect { (active, map, askRaw) ->
                     // The question is about specific downloads: once they are gone it must not apply to the next one.
                     val ids = active.mapTo(mutableSetOf()) { it.id }
-                    val ask = effectiveAsk(askRaw, ids)
-                    if (askRaw != null && ask == null) cancelAsk.compareAndSet(askRaw, null)
+                    val held = effectiveAsk(askRaw, ids)
+                    if (askRaw != null && held == null) cancelAsk.compareAndSet(askRaw, null)
+                    // A file's name can change on its first run: ask with the current one.
+                    val ask = held?.let { a -> a.copy(names = a.ids.mapIndexed { i, id -> active.firstOrNull { it.id == id }?.filename ?: a.names.getOrElse(i) { id } }) }
                     if (active.isEmpty()) return@collect
                     val p = combined(active.mapNotNull { map[it.id] })
                     val askChanged = ask != lastAsk

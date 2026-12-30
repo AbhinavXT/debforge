@@ -100,6 +100,8 @@ class DownloadQueueRunner @Inject constructor(
 
     private class Running(val entity: DownloadEntity, val job: Job) {
         @Volatile var interrupt: Interrupt? = null
+        /** Can change on the first run, when the format is picked. */
+        @Volatile var filename = entity.filename
     }
 
     private val running = LinkedHashMap<String, Running>() // guarded by switchLock
@@ -109,6 +111,10 @@ class DownloadQueueRunner @Inject constructor(
     // shortcut: pieces are buffered whole (about 32 MB a file), stream them to disk to allow more files.
     internal var maxFiles: Int = context.getSystemService(ActivityManager::class.java)
         .let { if (it.isLowRamDevice || it.memoryClass < 192) 1 else MAX_FILES }
+
+    /** Points where tests hold the runner to make a race happen. */
+    internal enum class Step { DRAINED, CLAIMING, SETTLED, DELETING }
+    internal var onStep: suspend (Step, String) -> Unit = { _, _ -> }
 
     /** The engine call, replaceable in tests. */
     internal var download: suspend (DownloadEntity) -> DownloadOutcome = { downloader.download(it) }
@@ -184,6 +190,8 @@ class DownloadQueueRunner @Inject constructor(
     fun pause(id: String) {
         if (interruptIfActive(id, Interrupt.PAUSE)) return
         scope.launch {
+            // It may have finished since the tap (Pause all works from a list taken earlier).
+            if (downloadDao.getById(id)?.state == DownloadState.COMPLETED) return@launch
             downloadDao.updateState(id, DownloadState.PAUSED)
             clearStoppedNoticeIfIdle()
             wake() // the head of the queue may have changed
@@ -200,6 +208,10 @@ class DownloadQueueRunner @Inject constructor(
             val entity = downloadDao.getById(id)
             // A file that finished meanwhile belongs to Media now: deleting its row would orphan it.
             if (entity?.state == DownloadState.COMPLETED) return@launch
+            // Out of QUEUED before the (slow) deletes, so the loop can't claim it; if it just did, it cancels.
+            downloadDao.updateState(id, DownloadState.PAUSED)
+            if (interruptIfActive(id, Interrupt.CANCEL)) return@launch
+            onStep(Step.DELETING, id)
             chunkDao.deleteForDownload(id)
             // Files first, row last: while the row exists, no other file can be given this path.
             DownloadFiles.deletePart(entity?.partFilePath)
@@ -210,7 +222,6 @@ class DownloadQueueRunner @Inject constructor(
             progressTracker.clear(id)
             clearStoppedNoticeIfIdle()
             wake()
-            interruptIfActive(id, Interrupt.CANCEL) // same race as pause
         }
     }
 
@@ -227,7 +238,8 @@ class DownloadQueueRunner @Inject constructor(
     private fun interruptIfActive(id: String, why: Interrupt): Boolean {
         synchronized(switchLock) {
             val entry = running[id] ?: return false
-            entry.interrupt = why
+            // A cancel is never downgraded (Pause all can land after it).
+            if (entry.interrupt != Interrupt.CANCEL) entry.interrupt = why
             entry.job.cancel()
             return true
         }
@@ -259,6 +271,7 @@ class DownloadQueueRunner @Inject constructor(
                         s.wake.receive()
                         continue
                     }
+                    onStep(Step.DRAINED, "")
                     val exit = synchronized(lock) {
                         if (kicked) {
                             kicked = false
@@ -317,51 +330,86 @@ class DownloadQueueRunner @Inject constructor(
             running[entity.id] = entry
             publishActive()
         }
+        var handedOff = false
+        try {
+            // Guards: a non-active cancel/pause may have raced ahead and deleted
+            // or paused this row, or the host may have asked us to stop.
+            val fresh = downloadDao.getById(entity.id)
+            onStep(Step.CLAIMING, entity.id)
+            // markDownloading is a compare-and-set: a pause between the read above and this write wins.
+            if (fresh == null || fresh.state == DownloadState.PAUSED || s.stopRequested || downloadDao.markDownloading(entity.id) == 0) {
+                job.cancel()
+                finish(s, entry, started = false, outcome = null)
+                return null
+            }
 
-        // Guards: a non-active cancel/pause may have raced ahead and deleted
-        // or paused this row, or the host may have asked us to stop.
-        val fresh = downloadDao.getById(entity.id)
-        // markDownloading is a compare-and-set: a pause between the read above and this write wins.
-        if (fresh == null || fresh.state == DownloadState.PAUSED || s.stopRequested || downloadDao.markDownloading(entity.id) == 0) {
-            job.cancel()
-            progressTracker.clear(entity.id)
-            unpublish(entry)
-            return null
-        }
+            progressTracker.update(
+                entity.id, entity.bytesDownloaded, entity.filesize, DownloadState.DOWNLOADING
+            )
 
-        progressTracker.update(
-            entity.id, entity.bytesDownloaded, entity.filesize, DownloadState.DOWNLOADING
-        )
-
-        return scope.launch {
-            try {
-                job.start()
-                job.join()
-                finishFile(s, entry, result[0])
-            } finally {
+            return scope.launch {
+                val names = launch {
+                    downloadDao.observeById(entity.id).collect { row ->
+                        if (row != null && row.filename != entry.filename) {
+                            entry.filename = row.filename
+                            synchronized(switchLock) { publishActive() }
+                        }
+                    }
+                }
+                try {
+                    job.start()
+                    job.join()
+                    finish(s, entry, started = true, outcome = result[0])
+                } finally {
+                    names.cancel()
+                    unpublish(entry)
+                    s.wake.trySend(Unit)
+                }
+            }.also { handedOff = true }
+        } finally {
+            if (!handedOff) {
+                job.cancel()
                 unpublish(entry)
-                s.wake.trySend(Unit)
             }
         }
     }
 
-    /** Applies what happened to a file that has stopped running. */
-    private suspend fun finishFile(s: Session, entry: Running, outcome: DownloadOutcome?) {
+    /**
+     * Applies what happened to a file that has stopped running (or, not [started], was never claimed), then
+     * unpublishes it. A pause or cancel that arrives while this is busy is applied before the entry goes.
+     */
+    private suspend fun finish(s: Session, entry: Running, started: Boolean, outcome: DownloadOutcome?) {
+        var first = true
+        var applied: Interrupt? = null
+        while (true) {
+            val why = synchronized(switchLock) {
+                val why = entry.interrupt
+                // Checked and removed in one step: after this, pause and cancel edit the database themselves.
+                if (!first && why == applied) {
+                    running.remove(entry.entity.id, entry)
+                    publishActive()
+                    return
+                }
+                why
+            }
+            // Later rounds, and rows never claimed, only have a user's tap left to honour.
+            if ((first && started) || why == Interrupt.PAUSE || why == Interrupt.CANCEL) {
+                apply(s, entry, why, first && started, outcome)
+            }
+            applied = why
+            first = false
+            onStep(Step.SETTLED, entry.entity.id)
+        }
+    }
+
+    private suspend fun apply(s: Session, entry: Running, why: Interrupt?, justRan: Boolean, outcome: DownloadOutcome?) {
         val id = entry.entity.id
         // Name and paths may have changed during the run.
         val entity = downloadDao.getById(id) ?: entry.entity
-        // An interrupt that lands after the file already completed must not
-        // flip a COMPLETED row back to PAUSED/QUEUED.
-        val completed = outcome is DownloadOutcome.Success
-        when (entry.interrupt) {
-            Interrupt.PAUSE -> if (!completed) {
-                downloadDao.updateState(id, DownloadState.PAUSED)
-            }
-            Interrupt.YIELD -> if (!completed) {
-                Log.i("DownloadQueue", "Requeued $id: host stopped (yield)")
-                downloadDao.updateState(id, DownloadState.QUEUED)
-            }
-            Interrupt.CANCEL -> {
+        // An interrupt during the last steps throws the engine's Success away; the row still says it finished.
+        val completed = outcome is DownloadOutcome.Success || entity.state == DownloadState.COMPLETED
+        when {
+            why == Interrupt.CANCEL -> {
                 chunkDao.deleteForDownload(id)
                 // Files first, row last: while the row exists, no other file can be given this path.
                 DownloadFiles.deletePart(entity.partFilePath)
@@ -372,24 +420,27 @@ class DownloadQueueRunner @Inject constructor(
                 DownloadFiles.pruneTitleFolders(entity.finalFilePath, settings.downloadDirFlow.first())
                 downloadDao.delete(id)
             }
-            null -> when (outcome) {
-                is DownloadOutcome.Failure -> downloadDao.setFailed(id, outcome.message)
-                // Not an error: back in line, resumes in the next window.
-                is DownloadOutcome.Deferred -> {
-                    downloadDao.updateState(id, DownloadState.QUEUED)
-                    s.deferred = true
-                }
-                is DownloadOutcome.Success -> {
-                    completionNotifier.notifyCompleted(entity)
-                    serviceCleaner.onCompleted(entity)
-                    prefetchSponsorSegments(entity)
-                    scope.launch { subtitleFetcher.fetchFor(entity) }
-                    scope.launch { runCatching { localMetadata.fillFrame(entity) } }
-                }
-                null -> Unit
+            // Nothing puts a finished file back; its completion steps run once, right after the run.
+            completed -> if (justRan) {
+                completionNotifier.notifyCompleted(entity)
+                serviceCleaner.onCompleted(entity)
+                prefetchSponsorSegments(entity)
+                scope.launch { subtitleFetcher.fetchFor(entity) }
+                scope.launch { runCatching { localMetadata.fillFrame(entity) } }
+            }
+            why == Interrupt.PAUSE -> downloadDao.updateState(id, DownloadState.PAUSED)
+            why == Interrupt.YIELD -> {
+                Log.i("DownloadQueue", "Requeued $id: host stopped (yield)")
+                downloadDao.updateState(id, DownloadState.QUEUED)
+            }
+            outcome is DownloadOutcome.Failure -> downloadDao.setFailed(id, outcome.message)
+            // Not an error: back in line, resumes in the next window.
+            outcome is DownloadOutcome.Deferred -> {
+                downloadDao.updateState(id, DownloadState.QUEUED)
+                s.deferred = true
             }
         }
-        if (!completed || entry.interrupt == Interrupt.CANCEL) progressTracker.clear(id)
+        progressTracker.clear(id)
     }
 
     /** A finished YouTube download gets its SponsorBlock segments cached so it skips offline. Best effort, off the queue. */
@@ -407,7 +458,7 @@ class DownloadQueueRunner @Inject constructor(
 
     /** Call with [switchLock] held. */
     private fun publishActive() {
-        _active.value = running.values.map { ActiveFile(it.entity.id, it.entity.filename) }
+        _active.value = running.values.map { ActiveFile(it.entity.id, it.filename) }
     }
 }
 

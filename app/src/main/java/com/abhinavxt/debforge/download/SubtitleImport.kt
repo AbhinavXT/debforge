@@ -199,7 +199,7 @@ class SubtitleImporter @Inject constructor(
 
     private fun writeToAppStorage(videoId: String, name: String, bytes: ByteArray): Uri {
         val dir = fallbackDir(videoId)
-        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("no app folder")
+        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) throw IOException("no app folder")
         val file = File(dir, name)
         file.writeBytes(bytes)
         return Uri.fromFile(file)

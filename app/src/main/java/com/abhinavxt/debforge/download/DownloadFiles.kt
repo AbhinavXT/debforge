@@ -261,10 +261,13 @@ object DownloadFiles {
     // --- helpers -----------------------------------------------------------------
 
     private fun ensureParent(file: File) {
-        file.parentFile?.let { dir ->
-            if (!dir.exists() && !dir.mkdirs()) {
-                throw IOException("Could not create directory: ${dir.absolutePath}")
-            }
+        file.parentFile?.let(::ensureDir)
+    }
+
+    /** mkdirs() also answers false when another file of the same new folder created it just now. */
+    internal fun ensureDir(dir: File) {
+        if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory) {
+            throw IOException("Could not create directory: ${dir.absolutePath}")
         }
     }
 
