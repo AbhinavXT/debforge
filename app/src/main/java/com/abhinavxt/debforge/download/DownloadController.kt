@@ -9,7 +9,6 @@ import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.domain.DownloadState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -35,15 +34,9 @@ class DownloadController @Inject constructor(
     private val settingsStore: SettingsStore,
     private val runner: DownloadQueueRunner,
     private val scheduler: DownloadScheduler,
+    private val paths: DownloadPaths,
     @ApplicationContext private val context: Context
 ) {
-    /**
-     * Serializes path resolution + insert. Without it, two quick enqueues of
-     * same-named files (common with TorBox: many torrents contain "Sample.mkv"
-     * or identically named episodes) could both pick the same free path.
-     */
-    private val enqueueLock = Mutex()
-
     /**
      * Queues an item for download. Resolves the destination path now (so it's
      * stable even if the user later changes the folder setting) and starts the
@@ -52,7 +45,7 @@ class DownloadController @Inject constructor(
      * watchers and other background callers leave it false.
      */
     suspend fun enqueue(item: DownloadItem, foreground: Boolean = false) {
-        enqueueLock.withLock {
+        paths.lock.withLock {
             if (downloadDao.getById(item.id) != null) {
                 // Already tracked — just make sure the engine is running.
                 scheduler.ensureRunning(foreground)
@@ -62,7 +55,7 @@ class DownloadController @Inject constructor(
             val name = sanitizeFilename(item.filename)
             // Optional Plex/Jellyfin layout, decided from the release name.
             val sub = subfolderFor(item, settingsStore.organizeLibraryFlow.first()) { libraryFolderFor(item.filename, isYouTubeSubtitleId(item.id)) }
-            val finalPath = uniquePath(root, sub, name)
+            val finalPath = paths.unique(root, sub, name)
             val partPath = DownloadFiles.partPathFor(finalPath)
 
             downloadDao.upsert(
@@ -194,9 +187,9 @@ class DownloadController @Inject constructor(
         when (retryPlan(entity?.finalFilePath, StorageAccess.canWrite(context, root))) {
             RetryPlan.NEEDS_STORAGE -> return false
             RetryPlan.REPAIR -> if (entity != null) {
-                enqueueLock.withLock {
+                paths.lock.withLock {
                     val sub = repairSubfolder(entity.finalFilePath, root) ?: if (settingsStore.organizeLibraryFlow.first()) libraryFolderFor(entity.filename, isYouTubeSubtitleId(entity.id)) else ""
-                    val finalPath = uniquePath(root, sub, sanitizeFilename(entity.filename))
+                    val finalPath = paths.unique(root, sub, sanitizeFilename(entity.filename))
                     chunkDao.deleteForDownload(id)
                     downloadDao.repathAndRequeue(id, DownloadFiles.partPathFor(finalPath), finalPath)
                 }
@@ -233,38 +226,6 @@ class DownloadController @Inject constructor(
     private fun sanitizeFilename(raw: String): String {
         val cleaned = raw.replace(Regex("[/\\\\:*?\"<>|]"), "_").trim()
         return cleaned.ifBlank { "download_${System.currentTimeMillis()}" }
-    }
-
-    /**
-     * If "dir/name" is taken, insert " (1)", " (2)", ... before the extension.
-     * "Taken" means: a file (or its .part) exists on disk, OR another tracked
-     * download already targets that path. The DB check matters because queued
-     * items don't create their .part until they start — previously two queued
-     * files with the same name got the same path and the second one to finish
-     * silently replaced the first (verifyAndPromote deletes an existing final).
-     *
-     * [root] is a plain folder path or a folder picked with the system picker
-     * (tree URI); [sub] is the optional library subfolder ("" for none).
-     */
-    private suspend fun uniquePath(root: String, sub: String, name: String): String {
-        fun pathFor(fileName: String): String = downloadPathIn(root, sub, fileName)
-
-        suspend fun taken(path: String): Boolean =
-            withContext(Dispatchers.IO) {
-                DownloadFiles.exists(path) || DownloadFiles.exists(DownloadFiles.partPathFor(path))
-            } || downloadDao.isFinalPathClaimed(path)
-
-        val base = pathFor(name)
-        if (!taken(base)) return base
-        val dot = name.lastIndexOf('.')
-        val stem = if (dot > 0) name.substring(0, dot) else name
-        val ext = if (dot > 0) name.substring(dot) else ""
-        var i = 1
-        while (true) {
-            val candidate = pathFor("$stem ($i)$ext")
-            if (!taken(candidate)) return candidate
-            i++
-        }
     }
 }
 

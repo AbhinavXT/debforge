@@ -72,11 +72,16 @@ class HlsDownloader @Inject constructor(
         val pieces = listOfNotNull(media.init) + media.segments
     }
 
-    suspend fun download(entity: DownloadEntity, partPath: String, finalPath: String): DownloadOutcome = withContext(Dispatchers.IO) {
+    suspend fun download(entity: DownloadEntity, givenPart: String, givenFinal: String): DownloadOutcome = withContext(Dispatchers.IO) {
+        // A YouTube row picking its format now gets a new name; everything below uses the settled paths.
+        var partPath = givenPart
+        var finalPath = givenFinal
         val yt = YouTubeLinks.isSourceRef(entity.sourceRef)
         val tracks0 = try {
-            if (yt) youtubeSource.tracks(entity, partPath).mapIndexed { i, m ->
-                Track(m, if (i == 0) partPath else "$partPath.audio")
+            if (yt) youtubeSource.tracks(entity).let { resolved ->
+                partPath = resolved.entity.partFilePath!!
+                finalPath = resolved.entity.finalFilePath!!
+                resolved.media.mapIndexed { i, m -> Track(m, if (i == 0) partPath else "$partPath.audio") }
             } else listOfNotNull(
                 Track(media(entity, entity.downloadUrl), partPath),
                 entity.audioUrl?.let { Track(media(entity, it), "$partPath.audio") }
@@ -84,7 +89,7 @@ class HlsDownloader @Inject constructor(
         } catch (ce: CancellationException) {
             throw ce
         } catch (e: IOException) {
-            return@withContext DownloadOutcome.Failure(e.message ?: "Couldn't load the stream")
+            return@withContext DownloadOutcome.Failure(e.message ?: "Couldn't load the stream", e is PermanentDownloadException)
         } catch (e: YouTubeException) {
             // Retrying can't fix these; a dropped connection can.
             val permanent = e is YouTubeException.SignInRequired || e is YouTubeException.Unavailable || e is YouTubeException.PlaylistOnly

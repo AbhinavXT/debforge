@@ -71,7 +71,14 @@ fun fileNameFor(title: String, isAudio: Boolean, height: Int, extension: String,
     val budget = (MAX_TITLE_BYTES - prefix.toByteArray(Charsets.UTF_8).size).coerceAtLeast(0)
     val clean = truncateUtf8(title.replace(Regex("[/\\\\:*?\"<>|\\p{Cntrl}]"), "").replace(Regex("\\s+"), " ").trim(), budget)
         .trim().trimEnd('.').ifBlank { fallback }
-    return if (isAudio) "$prefix$clean.$extension" else "$prefix$clean [${height}p].$extension"
+    return if (isAudio || height <= 0) "$prefix$clean.$extension" else "$prefix$clean [${height}p].$extension"
+}
+
+/** The name of a row queued without resolving once [c] is picked; [taggedHeight] is the height tag it was queued with (0 = none). */
+fun settledName(oldName: String, taggedHeight: Int, c: FormatChoice): String {
+    var stem = oldName.substringBeforeLast('.')
+    if (taggedHeight > 0) stem = stem.removeSuffix(" [${taggedHeight}p]")
+    return if (c.isAudio || c.height <= 0) "$stem.${c.extension}" else "$stem [${c.height}p].${c.extension}"
 }
 
 /** "007 - " for track [index] in a playlist of up to [width] digits. */

@@ -212,6 +212,8 @@ class YouTubeViewModel @Inject constructor(
     private var job: Job? = null
     private var enqueueJob: Job? = null
     private var batchJob: Job? = null
+    /** The running batch's work; it outlives the screen, only Cancel stops it. */
+    private var batch: kotlinx.coroutines.Deferred<com.abhinavxt.debforge.download.youtube.BatchResult>? = null
     private var moreJob: Job? = null
     /** Extractor cursor for the shown search results; null when there are no more. */
     private var nextPage: Page? = null
@@ -1179,7 +1181,7 @@ class YouTubeViewModel @Inject constructor(
         EnqueueResult.FAILED, EnqueueResult.NO_FORMAT -> YouTubeEvent.QUEUE_FAILED
     }
 
-    /** Adds the ticked playlist videos, one at a time, each in its own best-matching format. */
+    /** Queues the ticked playlist videos; each picks its own best-matching format when it starts. */
     fun downloadPlaylist() {
         val p = _ui.value as? YouTubeUi.Playlist ?: return
         val chosen = p.items.filter { it.result.url in p.selected && !it.unavailable }
@@ -1196,31 +1198,26 @@ class YouTubeViewModel @Inject constructor(
 
     /** Stops a running playlist batch and keeps the list (videos already added stay queued). */
     fun cancelBatch() {
+        batch?.cancel()
         batchJob?.cancel()
         _ui.update { (it as? YouTubeUi.Playlist)?.copy(progress = null) ?: it }
     }
 
     private fun startBatch(chosen: List<PlaylistVideo>, p: YouTubeUi.Playlist) {
         batchJob = viewModelScope.launch {
-            var added = 0; var already = 0; var failed = 0
-            chosen.forEachIndexed { i, r ->
-                _ui.update { (it as? YouTubeUi.Playlist)?.copy(progress = i + 1 to chosen.size) ?: it }
-                try {
-                    val mode = if (p.audioOnly) EnqueueMode.AUDIO else EnqueueMode.DEFAULT
-                    when (enqueuer.enqueue(r.result.url, mode, p.quality, naming = playlistNamingFor(p, r))) {
-                        EnqueueResult.QUEUED -> added++
-                        EnqueueResult.ALREADY_QUEUED -> already++
-                        else -> failed++
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    ensureActive() // Back cancelled: stop, don't count it
-                    failed++
-                }
+            val progress = MutableStateFlow(1 to chosen.size)
+            val shown = launch {
+                progress.collect { done -> _ui.update { (it as? YouTubeUi.Playlist)?.copy(progress = done) ?: it } }
             }
+            val work = enqueuer.enqueueAll(
+                chosen.map { com.abhinavxt.debforge.download.youtube.BatchItem(it.result, playlistNamingFor(p, it)) },
+                p.quality, p.audioOnly,
+            ) { i, n -> progress.value = i to n }
+            batch = work
+            val result = work.await()
+            shown.cancel()
             _ui.update { (it as? YouTubeUi.Playlist)?.copy(progress = null) ?: it }
-            _events.send(YouTubeEvent.BatchDone(added, already, failed))
+            _events.send(YouTubeEvent.BatchDone(result.added, result.already, result.failed))
         }
     }
 

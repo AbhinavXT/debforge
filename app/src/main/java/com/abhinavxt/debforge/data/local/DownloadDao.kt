@@ -38,7 +38,7 @@ interface DownloadDao {
      * Next item the engine should pick up. Single active download model:
      * oldest QUEUED item wins. Returns null when the queue is empty.
      */
-    @Query("SELECT * FROM downloads WHERE state = :state ORDER BY createdAt ASC LIMIT 1")
+    @Query("SELECT * FROM downloads WHERE state = :state ORDER BY createdAt ASC, rowid ASC LIMIT 1")
     suspend fun nextInState(state: DownloadState = DownloadState.QUEUED): DownloadEntity?
 
     @Query("UPDATE downloads SET state = :state, updatedAt = :now WHERE rdId = :rdId")
@@ -215,8 +215,31 @@ interface DownloadDao {
     suspend fun reservedBytes(): Long
 
     /** The file the queue would start next (oldest QUEUED), or null. */
-    @Query("SELECT * FROM downloads WHERE state = 'QUEUED' ORDER BY createdAt ASC LIMIT 1")
+    @Query("SELECT * FROM downloads WHERE state = 'QUEUED' ORDER BY createdAt ASC, rowid ASC LIMIT 1")
     fun observeNextQueued(): Flow<DownloadEntity?>
+
+    /** The oldest queued file that is not a YouTube video, or null. */
+    @Query("SELECT * FROM downloads WHERE state = 'QUEUED' AND originalLink NOT LIKE 'yt:%' ORDER BY createdAt ASC, rowid ASC LIMIT 1")
+    suspend fun nextQueuedNotYouTube(): DownloadEntity?
+
+    /** True if a row other than [exceptId] has this source ref. */
+    @Query("SELECT EXISTS(SELECT 1 FROM downloads WHERE originalLink = :sourceRef AND rdId != :exceptId)")
+    suspend fun isSourceRefUsed(sourceRef: String, exceptId: String): Boolean
+
+    /** The format picked at a row's first run. Only while it is still running; returns rows changed. */
+    @Query(
+        "UPDATE downloads SET originalLink = :sourceRef, filename = :filename, partFilePath = :part, finalFilePath = :final, " +
+            "filesize = :filesize, updatedAt = :now WHERE rdId = :rdId AND state = 'DOWNLOADING'"
+    )
+    suspend fun settleYouTube(
+        rdId: String,
+        sourceRef: String,
+        filename: String,
+        part: String,
+        final: String,
+        filesize: Long,
+        now: Long = System.currentTimeMillis()
+    ): Int
 
     @Query("DELETE FROM downloads WHERE rdId = :rdId")
     suspend fun delete(rdId: String)

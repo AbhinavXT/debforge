@@ -419,7 +419,10 @@ private fun QueuedRow(row: ActiveRow, vm: ActiveDownloadsViewModel, modifier: Mo
         modifier = modifier,
         labels = labels,
         filename = row.entity.filename,
-        statusOptions = reason?.let {
+        // A video queued without a lookup has no size until it starts.
+        statusOptions = if (row.entity.filesize <= 0) {
+            listOf(stringResource(reason ?: R.string.dl_waiting))
+        } else reason?.let {
             listOf(stringResource(R.string.dl_waiting_reason_size, stringResource(it), formatBytes(row.entity.filesize)))
         } ?: listOf(stringResource(R.string.dl_waiting_size, formatBytes(row.entity.filesize))),
         icon = Icons.Rounded.Schedule,

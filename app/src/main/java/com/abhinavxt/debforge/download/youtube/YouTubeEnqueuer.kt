@@ -7,12 +7,14 @@ import com.abhinavxt.debforge.data.local.YouTubeRefState
 import com.abhinavxt.debforge.data.prefs.SettingsStore
 import com.abhinavxt.debforge.data.youtube.YouTubeResolver
 import com.abhinavxt.debforge.di.ApiHttpClient
+import com.abhinavxt.debforge.di.ApplicationScope
 import com.abhinavxt.debforge.domain.DefaultQuality
 import com.abhinavxt.debforge.domain.DownloadItem
 import com.abhinavxt.debforge.domain.FormatChoice
 import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.domain.YouTubeFormats
 import com.abhinavxt.debforge.domain.YouTubeLinks
+import com.abhinavxt.debforge.domain.YouTubeSearchResult
 import com.abhinavxt.debforge.domain.YouTubeVideo
 import com.abhinavxt.debforge.domain.pickDefaultChoice
 import com.abhinavxt.debforge.download.DownloadController
@@ -21,6 +23,11 @@ import com.abhinavxt.debforge.ui.youtube.saveYouTubeThumbnail
 import com.abhinavxt.debforge.ui.youtube.youTubeDownloadItem
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import javax.inject.Inject
@@ -52,6 +59,24 @@ internal fun playlistStatusMap(rows: List<YouTubeRefState>): Map<String, Playlis
 
 /** What to download: the user's default quality, audio only, or the best video. */
 enum class EnqueueMode { DEFAULT, AUDIO, VIDEO }
+
+/** One ticked playlist row and where its file goes. */
+data class BatchItem(val video: YouTubeSearchResult, val naming: PlaylistNaming?)
+
+data class BatchResult(val added: Int, val already: Int, val failed: Int)
+
+/** The row for a video queued from its list entry alone; the engine picks the format when it starts (see YouTubeSource). */
+internal fun unsettledItem(video: YouTubeSearchResult, videoId: String, quality: DefaultQuality, naming: PlaylistNaming?, organize: Boolean): DownloadItem {
+    val audio = quality == DefaultQuality.AUDIO
+    val videoItag = YouTubeLinks.pickVideoItag(quality)
+    return youTubeDownloadItem(
+        videoId = videoId, title = video.title, uploader = video.channel?.ifBlank { null }, videoItag = videoItag, audioItag = 0,
+        extension = if (audio) "m4a" else "mp4", height = -(videoItag ?: 0), estimatedBytes = 0, url = null,
+        subfolder = naming?.let { playlistSubfolder(it.folder, audio, organize) },
+        album = naming?.album, trackNo = naming?.index,
+        namePrefix = naming?.index?.let { playlistPrefix(it, naming.width) }.orEmpty(),
+    )
+}
 
 /** What happened to a queued item. */
 enum class EnqueueResult {
@@ -86,7 +111,37 @@ class YouTubeEnqueuer @Inject constructor(
     private val dao: DownloadDao,
     private val settings: SettingsStore,
     @ApiHttpClient private val http: OkHttpClient,
+    @ApplicationScope private val scope: CoroutineScope,
 ) {
+    /**
+     * Queues [items] in order without looking any video up, so it is quick and needs no screen: cancelling the caller's
+     * await does not stop it, cancelling the result does (rows already added stay). Thumbnails follow afterwards.
+     */
+    fun enqueueAll(
+        items: List<BatchItem>, quality: DefaultQuality, audio: Boolean, onProgress: (Int, Int) -> Unit = { _, _ -> },
+    ): Deferred<BatchResult> = scope.async {
+        val wanted = if (audio) DefaultQuality.AUDIO else quality
+        val organize = settings.organizeLibraryFlow.first()
+        var added = 0; var already = 0; var failed = 0
+        val thumbnails = mutableListOf<Pair<String?, String>>()
+        items.forEachIndexed { i, (video, naming) ->
+            ensureActive()
+            onProgress(i + 1, items.size)
+            val videoId = YouTubeLinks.videoId(video.url)
+            val item = videoId?.let { unsettledItem(video, it, wanted, naming, organize && naming != null) }
+            when (item?.let { insert(it, foreground = true) }) {
+                EnqueueResult.QUEUED -> { added++; thumbnails += video.thumbnailUrl to item.id }
+                EnqueueResult.ALREADY_QUEUED -> already++
+                else -> failed++
+            }
+        }
+        scope.launch {
+            // A row cancelled meanwhile gets no artwork file.
+            thumbnails.forEach { (url, id) -> if (dao.getById(id) != null) saveYouTubeThumbnail(context, http, url, id) }
+        }
+        BatchResult(added, already, failed)
+    }
+
     /**
      * Resolves [videoUrlOrId] and queues it per [mode]. [quality] overrides the default-quality setting.
      * Resolve failures throw (callers map them to messages); queueing failures return [EnqueueResult.FAILED], and a video with nothing to download [EnqueueResult.NO_FORMAT].
@@ -126,16 +181,24 @@ class YouTubeEnqueuer @Inject constructor(
 
     /** Queues [item] and says what happened: QUEUED, ALREADY_QUEUED or FAILED. */
     suspend fun tryEnqueue(item: DownloadItem, thumbnailUrl: String?, foreground: Boolean = true): EnqueueResult {
+        val result = insert(item, foreground)
+        if (result == EnqueueResult.QUEUED) saveYouTubeThumbnail(context, http, thumbnailUrl, item.id)
+        return result
+    }
+
+    private suspend fun insert(item: DownloadItem, foreground: Boolean): EnqueueResult {
         try {
             // enqueue ignores an id it already has, so ask first and report what really happens.
-            if (dao.getById(item.id) != null) return EnqueueResult.ALREADY_QUEUED
+            // A row that picked its format after queueing holds that ref under another id.
+            if (dao.getById(item.id) != null ||
+                YouTubeLinks.isSourceRef(item.sourceRef) && dao.isSourceRefUsed(item.sourceRef, item.id)
+            ) return EnqueueResult.ALREADY_QUEUED
             downloads.enqueue(item, foreground = foreground)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             return EnqueueResult.FAILED
         }
-        saveYouTubeThumbnail(context, http, thumbnailUrl, item.id)
         return EnqueueResult.QUEUED
     }
 }
