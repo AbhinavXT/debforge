@@ -117,6 +117,7 @@ class YouTubeCooldownTest {
     @Inject lateinit var source: YouTubeSource
     @Inject lateinit var gate: YouTubeGate
     @Inject lateinit var downloader: ChunkedDownloader
+    @Inject lateinit var repository: com.abhinavxt.debforge.data.repository.DownloadsRepository
     @Inject lateinit var tracker: DownloadProgressTracker
     @Inject lateinit var conditions: DownloadConditions
     @Inject lateinit var rateLimiter: RateLimiter
@@ -311,11 +312,11 @@ class YouTubeCooldownTest {
         ),
     )
 
-    /** Answers each piece with [code] (asked whether it is the video's); a 206 carries the 7 video bytes. */
+    /** Answers each piece with [code] (asked whether it is the video's); a 206 carries that stream's bytes. */
     private fun client(code: (Boolean) -> Int) = OkHttpClient.Builder().addInterceptor { chain ->
         val status = code(chain.request().url.encodedPath == "/v")
         Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).message("")
-            .code(status).body(ByteArray(if (status == 206) 7 else 0).toResponseBody(null)).build()
+            .code(status).body(ByteArray(if (status != 206) 0 else if (chain.request().url.encodedPath == "/v") 7 else 3).toResponseBody(null)).build()
     }.build()
 
     private fun hls(client: OkHttpClient) =
@@ -334,5 +335,32 @@ class YouTubeCooldownTest {
         assertEquals(listOf(7L), chunkDao.getForDownload("1").map { it.bytesWritten })
         assertEquals(7L, File(entity.partFilePath!!).length())
         assertEquals(2 * MIN, gate.waitMs())
+    }
+
+    /** The engine's tries against a 403 on every piece, or from the [ok]th lookup a working link. */
+    private fun refusedRun(ok: Int): Pair<DownloadOutcome, List<Long>> = runBlocking {
+        source.resolve = { lookups.incrementAndGet(); video }
+        val waits = mutableListOf<Long>()
+        org.robolectric.shadows.ShadowStatFs.registerStats(dir, 1000, 1000, 1000)
+        val entity = row("1")
+        dao.upsert(entity.copy(state = DownloadState.DOWNLOADING))
+        val client = client { _ -> if (lookups.get() >= ok) 206 else 403 }
+        val engine = ChunkedDownloader(client, dao, chunkDao, repository, tracker, conditions, rateLimiter, usage, hls(client), ApplicationProvider.getApplicationContext())
+        engine.pause = { waits += it }
+        engine.download(entity) to waits
+    }
+
+    @Test fun a403GetsMoreFreshLinksThanOtherFailuresAndThenGivesUp() {
+        val (outcome, waits) = refusedRun(ok = Int.MAX_VALUE)
+        assertEquals(DownloadOutcome.Failure("Server returned HTTP 403", refused = true), outcome)
+        assertEquals(listOf(2_000L, 5_000L, 10_000L, 30_000L), waits)
+        assertEquals(5, lookups.get())
+        assertEquals("a 403 is no rate limit", 0L, gate.waitMs())
+    }
+
+    @Test fun a403OnceIsRetriedAndBothTracksArrive() {
+        val (_, waits) = refusedRun(ok = 2)
+        assertEquals(2_000L, waits.first())
+        assertEquals(listOf(7L, 3L), runBlocking { chunkDao.getForDownload("1") }.map { it.bytesWritten })
     }
 }

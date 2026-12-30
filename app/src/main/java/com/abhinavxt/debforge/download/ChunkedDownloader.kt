@@ -45,8 +45,11 @@ import kotlin.math.min
 /** Terminal result of a single file download (cancellation is thrown, not returned). */
 sealed interface DownloadOutcome {
     data object Success : DownloadOutcome
-    /** [permanent]: retrying cannot help, so the runner fails the row at once. */
-    data class Failure(val message: String, val permanent: Boolean = false) : DownloadOutcome
+    /**
+     * [permanent]: retrying cannot help, so the runner fails the row at once.
+     * [refused]: YouTube answered a fresh link with 403; it gets more tries.
+     */
+    data class Failure(val message: String, val permanent: Boolean = false, val refused: Boolean = false) : DownloadOutcome
 
     /**
      * Not failed — a rule (e.g. the download schedule) says "not now". The
@@ -94,15 +97,20 @@ class ChunkedDownloader @Inject constructor(
         val DEAD_LINK_CODES = setOf(401, 403, 404, 410)
 
         /**
-         * Total tries (including the first). After 3 attempts a real failure
-         * is surfaced to the UI, where the user can hit Retry manually. Total
-         * wall-clock added by the backoffs below is at most 7s, so a short
-         * Wi-Fi blip is invisible to the user while a sustained outage
-         * surfaces quickly.
+         * Waits between tries, so there is one try more than waits. After the last, a real failure is
+         * surfaced to the UI, where the user can hit Retry manually. These add at most 7s, so a short
+         * Wi-Fi blip is invisible to the user while a sustained outage surfaces quickly.
          */
-        const val MAX_ATTEMPTS = 3
-        val BACKOFF_MS = longArrayOf(2_000L, 5_000L) // between attempts 1→2 and 2→3
+        val BACKOFF_MS = longArrayOf(2_000L, 5_000L)
+        /**
+         * For [DownloadOutcome.Failure.refused]: YouTube refuses requests of some fresh links, about as often
+         * after a minute as after seconds, so it is more links that help, not longer waits.
+         */
+        val REFUSED_BACKOFF_MS = longArrayOf(2_000L, 5_000L, 10_000L, 30_000L)
     }
+
+    /** The wait between attempts, replaceable in tests. */
+    internal var pause: suspend (Long) -> Unit = { delay(it) }
 
     /**
      * Public entry. Loop semantics:
@@ -110,7 +118,7 @@ class ChunkedDownloader @Inject constructor(
      *    instead of failing. The DB row stays DOWNLOADING but the live progress
      *    surfaces a "waitingForNetwork" flag so the UI can show "Waiting for
      *    network…" rather than a stuck progress bar.
-     *  - The retry budget ([MAX_ATTEMPTS]) is consumed only by failures that
+     *  - The retry budget ([BACKOFF_MS], [REFUSED_BACKOFF_MS]) is consumed only by failures that
      *    happen WHILE online. Network recovery resets the counter — every time
      *    you come back online you get a fresh budget. This way a phone bouncing
      *    in and out of dead zones (commute, elevator, basement) never gives up.
@@ -169,8 +177,9 @@ class ChunkedDownloader @Inject constructor(
                     // don't count it — loop back and wait/defer.
                     if (conditions.currentBlock() != null) continue
                     consecutiveOnlineFailures++
-                    if (outcome.permanent || consecutiveOnlineFailures >= MAX_ATTEMPTS) return outcome
-                    delay(BACKOFF_MS[consecutiveOnlineFailures - 1])
+                    val waits = if (outcome.refused) REFUSED_BACKOFF_MS else BACKOFF_MS
+                    if (outcome.permanent || consecutiveOnlineFailures > waits.size) return outcome
+                    pause(waits[consecutiveOnlineFailures - 1])
                 }
             }
         }

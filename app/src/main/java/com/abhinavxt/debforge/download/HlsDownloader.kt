@@ -36,6 +36,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
 
+/** YouTube answered 403 to a link it had just handed out. */
+private class LinkRefusedException(message: String) : IOException(message)
+
 /**
  * Downloads an HLS stream (the row's [DownloadEntity.downloadUrl] is its
  * media playlist) by joining its pieces, in order, into one file. Pieces are
@@ -178,7 +181,7 @@ class HlsDownloader @Inject constructor(
             return@withContext DownloadOutcome.YouTubeBlocked
         } catch (e: Exception) {
             coroutineContext.ensureActive()
-            return@withContext DownloadOutcome.Failure(e.message ?: "Download interrupted")
+            return@withContext DownloadOutcome.Failure(e.message ?: "Download interrupted", refused = e is LinkRefusedException)
         } finally {
             withContext(NonCancellable) { downloadDao.updateBytes(entity.id, downloaded) }
         }
@@ -364,7 +367,11 @@ class HlsDownloader @Inject constructor(
             call.execute().use { resp ->
                 if (resp.code == 429 && YouTubeLinks.isSourceRef(entity.sourceRef)) throw YouTubeException.Blocked()
                 val expected = if (offset != null && length != null) 206 else 200
-                if (resp.code != expected) throw IOException("Server returned HTTP ${resp.code}")
+                if (resp.code != expected) {
+                    Log.i("HlsDownloader", "HTTP ${resp.code} on itag=${resp.request.url.queryParameter("itag")} offset=$offset")
+                    val message = "Server returned HTTP ${resp.code}"
+                    throw if (resp.code == 403 && YouTubeLinks.isSourceRef(entity.sourceRef)) LinkRefusedException(message) else IOException(message)
+                }
                 val bytes = resp.body?.bytes() ?: throw IOException("Empty response body")
                 if (expected == 206 && bytes.size.toLong() != length) throw IOException("Short piece: ${bytes.size} of $length bytes")
                 bytes
