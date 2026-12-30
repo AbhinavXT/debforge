@@ -10,12 +10,14 @@ import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
 import com.abhinavxt.debforge.data.local.DownloadDao
+import com.abhinavxt.debforge.domain.DownloadState
 import com.abhinavxt.debforge.download.conditions.Block
 import com.abhinavxt.debforge.download.conditions.DownloadConditions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,6 +82,15 @@ class DownloadScheduler @Inject constructor(
                 }
                 previous = now
             }
+        }
+    }
+
+    /** Logged here because the host that ran the session may already be destroyed. */
+    internal fun logSessionEnd(cause: DownloadQueueRunner.StopCause) {
+        scope.launch {
+            val left = downloadDao.observeAll().first()
+                .count { it.state == DownloadState.QUEUED || it.state == DownloadState.DOWNLOADING }
+            Log.i(TAG, "Session end: $cause, $left rows left")
         }
     }
 

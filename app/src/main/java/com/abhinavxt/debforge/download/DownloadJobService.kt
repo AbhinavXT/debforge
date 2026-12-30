@@ -2,15 +2,19 @@ package com.abhinavxt.debforge.download
 
 import android.app.job.JobParameters
 import android.app.job.JobService
+import android.net.TrafficStats
 import android.os.Build
+import android.os.Process
 import android.util.Log
 import androidx.annotation.RequiresApi
+import com.abhinavxt.debforge.data.local.DownloadDao
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -35,10 +39,12 @@ class DownloadJobService : JobService() {
     @Inject lateinit var runner: DownloadQueueRunner
     @Inject lateinit var progressTracker: DownloadProgressTracker
     @Inject lateinit var scheduler: DownloadScheduler
+    @Inject lateinit var downloadDao: DownloadDao
 
     private val hostScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var session: DownloadQueueRunner.Session? = null
     private var observer: Job? = null
+    private var reporter: Job? = null
     private var stopped = false
 
     override fun onStartJob(params: JobParameters): Boolean {
@@ -51,17 +57,34 @@ class DownloadJobService : JobService() {
             JOB_END_NOTIFICATION_POLICY_REMOVE
         )
         val s = runner.start { cause ->
+            scheduler.logSessionEnd(cause)
             hostScope.launch { onQueueIdle(params, cause) }
         } ?: return false // another host already runs the queue
 
         session = s
         observer = DownloadNotifications.observe(this, hostScope, runner, progressTracker)
+        reporter?.cancel()
+        reporter = reportBytes(params)
         return true
+    }
+
+    /** Tells JobScheduler how far the transfer is. Counts all of the app's traffic, which is close enough for a hint. */
+    private fun reportBytes(params: JobParameters): Job = hostScope.launch {
+        val atStart = TrafficStats.getUidRxBytes(Process.myUid())
+        while (true) {
+            delay(BYTES_INTERVAL_MS)
+            val remaining = downloadDao.remainingPendingBytes()
+            val (transferred, estimate) =
+                networkBytes(atStart, TrafficStats.getUidRxBytes(Process.myUid()), remaining) ?: continue
+            updateTransferredNetworkBytes(params, transferred, 0)
+            estimate?.let { updateEstimatedNetworkBytes(params, it, 0) }
+        }
     }
 
     private suspend fun onQueueIdle(params: JobParameters, cause: DownloadQueueRunner.StopCause) {
         session = null
         observer?.cancel()
+        reporter?.cancel() // nothing may be reported after jobFinished
         if (stopped) return // onStopJob already told the system what to do
         jobFinished(params, false)
         // Deferred -> ensureRunning sets the schedule wake-up alarm.
@@ -75,6 +98,7 @@ class DownloadJobService : JobService() {
         session?.let(runner::stop)
         session = null
         observer?.cancel()
+        reporter?.cancel()
         // Let the system retry (e.g. when the network returns) unless the user
         // deliberately stopped DebForge from the Task Manager.
         if (!userStop) scheduler.recoverAfterStop()
@@ -83,10 +107,23 @@ class DownloadJobService : JobService() {
 
     private companion object {
         const val TAG = "DownloadJob"
+        const val BYTES_INTERVAL_MS = 5_000L
     }
 
     override fun onDestroy() {
         hostScope.cancel()
         super.onDestroy()
     }
+}
+
+/**
+ * Bytes received since the job started, and the expected total (null when the
+ * queue's remaining size is unknown). Null altogether when the device does not
+ * count traffic per app.
+ */
+internal fun networkBytes(atStart: Long, now: Long, remaining: Long): Pair<Long, Long?>? {
+    val unsupported = TrafficStats.UNSUPPORTED.toLong()
+    if (atStart == unsupported || now == unsupported) return null
+    val transferred = (now - atStart).coerceAtLeast(0)
+    return transferred to if (remaining > 0) transferred + remaining else null
 }
