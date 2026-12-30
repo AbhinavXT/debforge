@@ -217,6 +217,43 @@ class RunnerRaceTest {
         await { state("a") == null }
     }
 
+    @Test fun aCancelledRowResumedDuringTheDeletesIsStillStopped() {
+        holdAt(Step.DELETING)
+        runner.cancel("a")
+        await { held.isCompleted }
+        runBlocking { dao.updateState("a", DownloadState.QUEUED) } // Resume
+        start()
+        running()
+        release.complete(Unit)
+        // The engine never ends by itself: only the cancel can free the slot.
+        finished()
+        assertEquals(null, state("a"))
+    }
+
+    @Test fun aCancelDuringTheCompletionStepsKeepsTheFile() {
+        completesEarly = true
+        tapWhileSettling(DownloadOutcome.Success) { runner.cancel("a") }
+        assertEquals(DownloadState.COMPLETED, state("a"))
+        assertEquals("done", file.readText())
+    }
+
+    @Test fun pauseResumePauseBeforeTheFileIsLetGoStaysPaused() {
+        engineCleanup = CompletableDeferred()
+        var rounds = 0
+        runner.onStep = { at, _ -> if (at == Step.SETTLED && rounds++ == 0) { held.complete(Unit); release.await() } }
+        start()
+        running()
+        runner.pause("a")
+        engineCleanup!!.complete(Unit)
+        await { held.isCompleted }
+        runBlocking { dao.updateState("a", DownloadState.QUEUED) } // Resume
+        runner.pause("a")
+        release.complete(Unit)
+        finished()
+        assertEquals(DownloadState.PAUSED, state("a"))
+        assertEquals(1, started.size)
+    }
+
     // the guards already there
 
     @Test fun workOfferedAsTheQueueDrainsIsPickedUpByTheSameSession() {

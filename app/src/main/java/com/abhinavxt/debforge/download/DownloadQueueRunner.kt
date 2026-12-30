@@ -104,6 +104,10 @@ class DownloadQueueRunner @Inject constructor(
 
     private class Running(val entity: DownloadEntity, val job: Job) {
         @Volatile var interrupt: Interrupt? = null
+        /** Counts taps, so pause, resume, pause is seen as a new pause. */
+        @Volatile var taps = 0
+        /** The completion steps have started: too late to cancel. */
+        var completing = false
         /** Can change on the first run, when the format is picked. */
         @Volatile var filename = entity.filename
     }
@@ -214,12 +218,11 @@ class DownloadQueueRunner @Inject constructor(
     fun cancel(id: String) {
         if (interruptIfActive(id, Interrupt.CANCEL)) return
         scope.launch {
-            val entity = downloadDao.getById(id)
-            // A file that finished meanwhile belongs to Media now: deleting its row would orphan it.
-            if (entity?.state == DownloadState.COMPLETED) return@launch
             // Out of QUEUED before the (slow) deletes, so the loop can't claim it; if it just did, it cancels.
-            downloadDao.updateState(id, DownloadState.PAUSED)
+            // No row changed: a file that finished meanwhile belongs to Media now, deleting its row would orphan it.
+            if (downloadDao.pauseUnlessCompleted(id) == 0) return@launch
             if (interruptIfActive(id, Interrupt.CANCEL)) return@launch
+            val entity = downloadDao.getById(id)
             onStep(Step.DELETING, id)
             chunkDao.deleteForDownload(id)
             // Files first, row last: while the row exists, no other file can be given this path.
@@ -228,6 +231,8 @@ class DownloadQueueRunner @Inject constructor(
             DownloadFiles.deletePending(id)
             artworkFile(context, id).delete()
             downloadDao.delete(id)
+            // A Resume during the deletes can have let the loop claim it.
+            interruptIfActive(id, Interrupt.CANCEL)
             progressTracker.clear(id)
             clearStoppedNoticeIfIdle()
             wake()
@@ -248,8 +253,12 @@ class DownloadQueueRunner @Inject constructor(
     private fun interruptIfActive(id: String, why: Interrupt): Boolean {
         synchronized(switchLock) {
             val entry = running[id] ?: return false
+            if (why == Interrupt.CANCEL && entry.completing) return true
             // A cancel is never downgraded (Pause all can land after it).
-            if (entry.interrupt != Interrupt.CANCEL) entry.interrupt = why
+            if (entry.interrupt != Interrupt.CANCEL) {
+                entry.interrupt = why
+                entry.taps++
+            }
             entry.job.cancel()
             return true
         }
@@ -406,23 +415,22 @@ class DownloadQueueRunner @Inject constructor(
      */
     private suspend fun finish(s: Session, entry: Running, started: Boolean, outcome: DownloadOutcome?) {
         var first = true
-        var applied: Interrupt? = null
+        var applied = 0
         while (true) {
             val why = synchronized(switchLock) {
-                val why = entry.interrupt
                 // Checked and removed in one step: after this, pause and cancel edit the database themselves.
-                if (!first && why == applied) {
+                if (!first && entry.taps == applied) {
                     running.remove(entry.entity.id, entry)
                     publishActive()
                     return
                 }
-                why
+                applied = entry.taps
+                entry.interrupt
             }
             // Later rounds, and rows never claimed, only have a user's tap left to honour.
             if ((first && started) || why == Interrupt.PAUSE || why == Interrupt.CANCEL) {
                 apply(s, entry, why, first && started, outcome)
             }
-            applied = why
             first = false
             onStep(Step.SETTLED, entry.entity.id)
         }
@@ -447,7 +455,8 @@ class DownloadQueueRunner @Inject constructor(
                 downloadDao.delete(id)
             }
             // Nothing puts a finished file back; its completion steps run once, right after the run.
-            completed -> if (justRan) {
+            // A cancel that got in just before is left to the next round, which deletes the file.
+            completed -> if (justRan && synchronized(switchLock) { (entry.interrupt != Interrupt.CANCEL).also { entry.completing = it } }) {
                 completionNotifier.notifyCompleted(entity)
                 serviceCleaner.onCompleted(entity)
                 prefetchSponsorSegments(entity)
