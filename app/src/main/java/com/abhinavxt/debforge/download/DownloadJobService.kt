@@ -47,7 +47,7 @@ class DownloadJobService : JobService() {
         setNotification(
             params,
             DownloadNotifications.ONGOING_ID,
-            DownloadNotifications.ongoing(this, null, runner.active.value?.filename),
+            DownloadNotifications.ongoing(this, null, DownloadNotifications.title(this, runner.active.value)),
             JOB_END_NOTIFICATION_POLICY_REMOVE
         )
         val s = runner.start { cause ->
@@ -65,7 +65,7 @@ class DownloadJobService : JobService() {
         if (stopped) return // onStopJob already told the system what to do
         jobFinished(params, false)
         // Deferred -> ensureRunning sets the schedule wake-up alarm.
-        if (cause != DownloadQueueRunner.StopCause.HOST_STOPPED) scheduler.ensureRunning()
+        if (cause.recheck) scheduler.ensureRunning()
     }
 
     override fun onStopJob(params: JobParameters): Boolean {

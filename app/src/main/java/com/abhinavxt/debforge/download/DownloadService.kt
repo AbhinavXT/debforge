@@ -46,7 +46,7 @@ class DownloadService : Service() {
         // minSdk 30, so the typed overload (API 29) is always available.
         startForeground(
             DownloadNotifications.ONGOING_ID,
-            DownloadNotifications.ongoing(this, null, runner.active.value?.filename),
+            DownloadNotifications.ongoing(this, null, DownloadNotifications.title(this, runner.active.value)),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         )
         if (session == null) {
@@ -65,7 +65,7 @@ class DownloadService : Service() {
         // Close the tiny window where an enqueue saw "running" just as the
         // loop decided to exit.
         // Deferred -> ensureRunning sets the schedule wake-up alarm.
-        if (cause != DownloadQueueRunner.StopCause.HOST_STOPPED) scheduler.ensureRunning()
+        if (cause.recheck) scheduler.ensureRunning()
     }
 
     /** Android 15+: daily dataSync budget exhausted while in the background. */

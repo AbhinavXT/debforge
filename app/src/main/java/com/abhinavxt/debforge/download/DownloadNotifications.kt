@@ -458,7 +458,7 @@ object DownloadNotifications {
         val nm = context.getSystemService(NotificationManager::class.java)
         // A host is running again: the "stopped" / "time limit" / "ready to start" notices are done.
         runCatching { nm.cancel(STOPPED_ID); nm.cancel(INFO_ID) }
-        var lastId: String? = null
+        var lastIds = emptySet<String>()
         var lastAt = 0L
         var lastAsk: CancelAsk? = null
         cancelAsk.value = null
@@ -468,20 +468,21 @@ object DownloadNotifications {
             combine(runner.active, tracker.progress, cancelAsk) { active, map, ask -> Triple(active, map, ask) }
                 .collect { (active, map, askRaw) ->
                     // The question is about specific downloads: once they are gone it must not apply to the next one.
-                    val ask = effectiveAsk(askRaw, active?.id)
+                    val ids = active.mapTo(mutableSetOf()) { it.id }
+                    val ask = effectiveAsk(askRaw, ids)
                     if (askRaw != null && ask == null) cancelAsk.compareAndSet(askRaw, null)
-                    val active1 = active ?: return@collect
-                    val p = map[active1.id]
+                    if (active.isEmpty()) return@collect
+                    val p = combined(active.mapNotNull { map[it.id] })
                     val askChanged = ask != lastAsk
                     if (askChanged || p == null || p.state == DownloadState.DOWNLOADING) {
                         val now = android.os.SystemClock.elapsedRealtime()
-                        if (!askChanged && !shouldPost(if (active1.id == lastId) lastAt else null, now, p)) return@collect
-                        lastId = active1.id
+                        if (!askChanged && !shouldPost(if (ids == lastIds) lastAt else null, now, p)) return@collect
+                        lastIds = ids
                         lastAt = now
                         lastAsk = ask
                         // notify() can throw SecurityException if the user revoked
                         // notifications mid-run; the download must not die for it.
-                        runCatching { nm.notify(ONGOING_ID, ongoing(context, p, active1.filename, ask)) }
+                        runCatching { nm.notify(ONGOING_ID, ongoing(context, p, title(context, active), ask)) }
                     }
                 }
         } finally {
@@ -489,9 +490,31 @@ object DownloadNotifications {
         }
     }
 
-    /** The asked-about downloads, as long as one of them is still the active file. */
-    internal fun effectiveAsk(ask: CancelAsk?, activeId: String?): CancelAsk? =
-        ask?.takeIf { activeId != null && activeId in it.ids }
+    /** The file's name when one is downloading, "3 downloading" for several, null when none. */
+    internal fun title(context: Context, active: List<DownloadQueueRunner.ActiveFile>): String? =
+        if (active.size <= 1) active.firstOrNull()?.filename
+        else context.resources.getQuantityString(R.plurals.widget_n_downloading, active.size, active.size)
+
+    /** Several files' progress as one; "Finishing" or a waiting reason only when all of them say so. */
+    internal fun combined(files: List<DownloadProgress>): DownloadProgress? {
+        if (files.size <= 1) return files.firstOrNull()
+        val live = files.filter { it.state == DownloadState.DOWNLOADING }
+        if (live.isEmpty()) return files.first()
+        val sized = files.filter { it.totalBytes > 0 }
+        return DownloadProgress(
+            id = files.first().id,
+            bytesDownloaded = sized.sumOf { it.bytesDownloaded },
+            totalBytes = sized.sumOf { it.totalBytes },
+            bytesPerSecond = live.sumOf { it.bytesPerSecond },
+            state = DownloadState.DOWNLOADING,
+            waitingReasonRes = files.first().waitingReasonRes.takeIf { files.all { it.waitingForNetwork } },
+            finishing = files.all { it.finishing }
+        )
+    }
+
+    /** The asked-about downloads, as long as one of them is still downloading. */
+    internal fun effectiveAsk(ask: CancelAsk?, activeIds: Set<String>): CancelAsk? =
+        ask?.takeIf { it.ids.any(activeIds::contains) }
 
     /** Progress ticks are throttled to ~1/s; the first update, the end, and state changes always go through. */
     internal fun shouldPost(lastAtMs: Long?, nowMs: Long, p: DownloadProgress?): Boolean =

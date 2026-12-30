@@ -71,13 +71,16 @@ class DownloadActionReceiverTest {
     private val ask = CancelAsk(listOf("a"), listOf("A.mkv"))
 
     @Test fun questionHoldsWhileAskedFileIsActive() =
-        assertEquals(ask, DownloadNotifications.effectiveAsk(ask, "a"))
+        assertEquals(ask, DownloadNotifications.effectiveAsk(ask, setOf("a")))
+
+    @Test fun questionHoldsWhileOneOfSeveralAskedIsActive() =
+        assertEquals(ask, DownloadNotifications.effectiveAsk(ask, setOf("b", "a")))
 
     @Test fun questionVanishesWhenAnotherFileTakesOver() =
-        assertEquals(null, DownloadNotifications.effectiveAsk(ask, "b"))
+        assertEquals(null, DownloadNotifications.effectiveAsk(ask, setOf("b")))
 
     @Test fun questionVanishesWhenNothingIsActiveOrAsked() {
-        assertEquals(null, DownloadNotifications.effectiveAsk(ask, null))
-        assertEquals(null, DownloadNotifications.effectiveAsk(null, "a"))
+        assertEquals(null, DownloadNotifications.effectiveAsk(ask, emptySet()))
+        assertEquals(null, DownloadNotifications.effectiveAsk(null, setOf("a")))
     }
 }

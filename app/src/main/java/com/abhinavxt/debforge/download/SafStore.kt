@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal object SafStore {
 
     private val dirCache = ConcurrentHashMap<String, Uri>()
+    private val createLock = Any()
 
     private fun rootDoc(tree: Uri): Uri =
         DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
@@ -49,8 +50,10 @@ internal object SafStore {
                 cached
             } else {
                 val found = findChild(context, tree, current, segment)
-                    ?: if (create) {
-                        DocumentsContract.createDocument(context.contentResolver, current, Document.MIME_TYPE_DIR, segment)
+                    ?: if (create) synchronized(createLock) {
+                        // Looked up again under the lock: two files creating one folder would get "Name (1)".
+                        findChild(context, tree, current, segment)
+                            ?: DocumentsContract.createDocument(context.contentResolver, current, Document.MIME_TYPE_DIR, segment)
                             ?: throw IOException("Could not create folder \"$segment\"")
                     } else {
                         return null
